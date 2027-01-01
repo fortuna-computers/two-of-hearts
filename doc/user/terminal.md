@@ -1,6 +1,6 @@
 # terminal
 
-Opens a text program in full screen: shows on the monitor what it writes, and gives it the keys.
+Opens a text program in full screen: shows on the monitor what it writes, and gives it the keys and the mouse.
 
 ![screenshot: a prompt below a band with the 256 colors](img/terminal.png)
 
@@ -17,7 +17,8 @@ and it ends when the program ends.
 
 - It turns [the text mode](../internals/screen.md#devscreensettings) on and empties the screen. At the end the text stays,
   and the text mode too.
-- It reads the keyboard, so only one terminal runs at a time.
+- It reads the keyboard, so only one terminal runs at a time. If somebody else reads the mouse, it works without, and the
+  log says so.
 - The program gets a [pty](../internals/pty.md) as `input`, `output` and `error`, the pty's folder in the variable
   `TERMINAL`, and `TERM=xterm-256color`. The codes that it can write are
   [those of xterm](../developer/terminal.md#what-it-understands).
@@ -38,7 +39,7 @@ the colors of 24 bits.
 
 ## Keys
 
-All go to the program, as [the codes of xterm](../developer/terminal.md#keys). These do something before, in the
+All but two go to the program, as [the codes of xterm](../developer/terminal.md#keys). These do something before, in the
 [pty](../internals/pty.md#input), unless the program turned it off:
 
 | Key | |
@@ -46,6 +47,29 @@ All go to the program, as [the codes of xterm](../developer/terminal.md#keys). T
 | Backspace, Ctrl-W, Ctrl-U | remove a character, a word, or all of the line that is being typed |
 | Ctrl-C | stops the program in front, if a shell said which that is |
 | Ctrl-D | in an empty line, the end of what is typed |
+
+These two are of the terminal, and the program doesn't get them:
+
+| Key | |
+|---|---|
+| Shift+Page Up, Shift+Page Down | one screen back in [the last lines](#the-last-lines), or forward, less one row |
+
+## The last lines
+
+The last 1,000 lines that left the screen are kept. Shift+Page Up and the wheel of the mouse, 3 lines each step, go back
+to them.
+
+- What the program writes meanwhile doesn't move them. A key that goes to the program returns to the newest.
+- An editor or another program that has the whole screen for itself has none.
+- They keep the characters and the colors. Rules and memory: [the history](../developer/terminal.md#the-history).
+
+## The mouse
+
+The pointer is one character with its two colors exchanged. It begins in the middle, shows when the mouse is used, and
+hides at a key that goes to the program.
+
+A program that [asks for the mouse](../developer/terminal.md#the-mouse) gets it, the wheel too. Otherwise the buttons do
+nothing.
 
 ## Result
 

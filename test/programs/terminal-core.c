@@ -103,6 +103,34 @@ static int keys_and_answers(void)
     return 0;
 }
 
+/* The history and the mouse. */
+static int history(void)
+{
+    Terminal *t;
+    TerminalCursor cursor;
+    char line[20];
+
+    NEED(terminal_create(10, 4, on_send, NULL, &t) == OK);
+    for (int i = 0; i < 1100; i++) {
+        snprintf(line, sizeof line, "\xe2\x82\xac%d\r\n", i % 10);
+        put(t, line);
+    }
+    terminal_look_back(t, 2);
+    NEED(cell_is(t, 0, 0x20AC, 7, 0, 0) && cell_is(t, 1, '5', 7, 0, 0) && cell_is(t, 31, '8', 7, 0, 0));
+    terminal_cursor(t, &cursor);
+    NEED(!cursor.visible);
+    terminal_look_back(t, 5000);
+    NEED(cell_is(t, 1, '7', 7, 0, 0)); /* 1,097 lines left, and the first 97 are lost */
+    NEED(!terminal_mouse(t, &(TerminalMouse){ .wheel = 1 }) && was_sent(""));
+    press(t, 'A', 0, 'a');
+    NEED(was_sent("a") && cell_is(t, 1, '7', 7, 0, 0) && cell_is(t, 30, ' ', 7, 0, 0));
+    put(t, "\x1b[?1002h\x1b[?1006h");
+    NEED(terminal_mouse(t, &(TerminalMouse){ .column = 9, .row = 2, .button = 2, .pressed = true, .held = B2H_ALT }));
+    NEED(was_sent("\x1b[<10;10;3M"));
+    terminal_close(t);
+    return 0;
+}
+
 static int random_bytes(int columns, int rows)
 {
     Terminal *t;
@@ -167,6 +195,8 @@ int main(int argc, char **argv)
     case 'r':
         NEED(random_bytes(1, 1) == 0);
         return random_bytes(135, 36);
+    case 'h':
+        return history();
     case 'm':
         return no_memory();
     default:

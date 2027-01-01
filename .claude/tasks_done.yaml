@@ -1330,3 +1330,11 @@
   title: "The shell: the line, with pipes, redirection, wildcards and `&`, and running programs"
   parent: "11.10"
   done: 2027-01-01
+- id: "7.30.3"
+  title: "The terminal: the last 1,000 lines, and the mouse"
+  parent: "7.30"
+  done: 2027-01-01
+- id: "7.30"
+  title: "The terminal, a program with libvterm, in full screen: shows the shell in the text mode and gives it the keys"
+  parent: "7"
+  done: 2027-01-01

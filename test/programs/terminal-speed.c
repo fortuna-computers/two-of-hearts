@@ -83,6 +83,15 @@ static size_t whole_screen(void)
     return size;
 }
 
+/* The history with as much as it can have. */
+static void fill_history(Terminal *t)
+{
+    memset(text, 'x', COLUMNS);
+    memcpy(text + COLUMNS, "\r\n", 2);
+    for (int i = 0; i < 1000 + ROWS; i++)
+        terminal_write(t, text, COLUMNS + 2);
+}
+
 static int measure(Terminal *t, const char *name, size_t (*fill)(void))
 {
     char line[120];
@@ -121,6 +130,11 @@ int main(void)
 
     int failed = measure(t, "plain lines", plain);
 
+    snprintf(line, sizeof line, "with a history of these: %d bytes", (int)(own_memory() - before));
+    NEED(b2h_log(line) == OK);
+    fill_history(t);
+    snprintf(line, sizeof line, "with a history of whole lines: %d bytes", (int)(own_memory() - before));
+    NEED(b2h_log(line) == OK);
     if (!failed)
         failed = measure(t, "colored lines", colored);
     if (!failed)

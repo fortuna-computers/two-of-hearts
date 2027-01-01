@@ -21,6 +21,7 @@ static Block *text;     /* NULL: no screen */
 static TextCell *cells; /* its memory */
 static bool draw_all;
 static TerminalCursor shown; /* the cursor, as it was last set */
+static ScreenPointer shown_pointer;
 static uint8_t screen_color[COLORS];
 
 /* ---- Colors ---- */
@@ -164,19 +165,22 @@ void screen_show(void)
 
 /* ---- Drawing ---- */
 
-static void draw_cells(const TerminalCell *from, int terminal_columns, int columns, int first, int last)
+/* Both the terminal and the screen have this cell. */
+static void draw_cell(const TerminalCell *from, int terminal_columns, int column, int row, bool exchanged)
 {
-    for (int row = first; row <= last; row++)
-        for (int column = 0; column < columns; column++) {
-            const TerminalCell *cell = &from[row * terminal_columns + column];
+    const TerminalCell *cell = &from[row * terminal_columns + column];
+    uint8_t ink = screen_color[cell->ink], paper = screen_color[cell->paper];
 
-            cells[row * screen_columns + column] = (TextCell){
-                .character = cell->character <= 0xFFFF ? (uint16_t)cell->character : OTHER_CHARACTER,
-                .ink = screen_color[cell->ink],
-                .paper = screen_color[cell->paper],
-            };
-        }
+    cells[row * screen_columns + column] = (TextCell){
+        .character = cell->character <= 0xFFFF ? (uint16_t)cell->character : OTHER_CHARACTER,
+        .ink = exchanged ? paper : ink,
+        .paper = exchanged ? ink : paper,
+    };
+}
 
+/* Shows what was drawn. */
+static void flush_cells(void)
+{
     Error e = res2h_flush(HANDLE(text), NULL);
 
     if (e == ERROR_GONE) /* another size: `changes` says so too */
@@ -203,25 +207,48 @@ static void draw_cursor(Terminal *terminal)
     save_settings(e);
 }
 
-void screen_draw(Terminal *terminal, int columns, int rows)
+static int smaller(int a, int b)
 {
-    int first = 0, last = 0;
+    return a < b ? a : b;
+}
+
+void screen_draw(Terminal *terminal, int columns, int rows, ScreenPointer pointer)
+{
+    int first = 0, last = -1;
 
     if (!cells)
         return;
 
-    bool changed = terminal_changed(terminal, &first, &last);
-
-    /* The terminal may have another size, if there was no memory for this one. */
+    terminal_changed(terminal, &first, &last);
     if (draw_all) {
         first = 0;
         last = rows - 1;
+        shown_pointer.visible = false;
     }
-    if (last >= screen_rows)
-        last = screen_rows - 1;
-    if (changed || draw_all) {
-        draw_all = false;
-        draw_cells(terminal_cells(terminal), columns, columns < screen_columns ? columns : screen_columns, first, last);
+    draw_all = false;
+
+    /* The terminal may have another size than the screen, if there was no memory for this one. */
+    int both_columns = smaller(columns, screen_columns), both_rows = smaller(rows, screen_rows);
+
+    last = smaller(last, both_rows - 1);
+    if (pointer.column >= both_columns || pointer.row >= both_rows)
+        pointer.visible = false;
+
+    bool moved = pointer.visible != shown_pointer.visible ||
+                 (pointer.visible && (pointer.column != shown_pointer.column || pointer.row != shown_pointer.row));
+
+    if (first <= last || moved) {
+        const TerminalCell *from = terminal_cells(terminal);
+
+        for (int row = first; row <= last; row++)
+            for (int column = 0; column < both_columns; column++)
+                draw_cell(from, columns, column, row, false);
+        if (shown_pointer.visible)
+            draw_cell(from, columns, shown_pointer.column, shown_pointer.row, false);
+        if (pointer.visible)
+            draw_cell(from, columns, pointer.column, pointer.row, true);
+        shown_pointer = pointer;
+        flush_cells();
     }
     if (cells)
         draw_cursor(terminal);

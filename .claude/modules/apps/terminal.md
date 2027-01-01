@@ -10,15 +10,17 @@ How the core behaves: `doc/developer/terminal.md`. The program: `doc/user/termin
 |---|---|
 | `library/terminal/terminal.h`, `terminal.c` | The interface; libvterm's memory, the text on its way to it, and the cells made from its screen |
 | `library/terminal/keys.c` | The keys of `base2h` as libvterm's |
+| `library/terminal/mouse.c` | The mouse as libvterm's; looks inside it, for whether the program asked |
+| `library/terminal/history.c` | The ring of the lines that left the screen |
 | `library/terminal/colors.c` | 24 bits to the nearest of xterm's 256 |
-| `library/terminal/resized.c` | What libvterm leaves outside of a new size; the only file that looks inside it |
+| `library/terminal/resized.c` | What libvterm leaves outside of a new size; looks inside it too |
 | `library/terminal/inside.h` | Between these files |
 | `third_party/libvterm/` | libvterm, with a `README.md`: the version, the one change, and what it does badly |
 | `library/files.mk` (`TERMINAL_FILES`), `Makefile` (`terminal-rules`, `ALONE`) | How it is built into a program, and into the test on the PC |
 | `test/pc/terminal.c` | Most of the tests, without the kernel, with GCC's checks of memory |
 | `test/kernel/terminal-core.c`, `test/programs/terminal-core.c` | A shorter test in a program, on both |
-| `programs/terminal/main.c` | The program: the pty, the child, the loop, the keys, how it ends |
-| `programs/terminal/screen.c`, `screen.h` | `/dev/screen/text`: the cells, the 16 colors, the cursor, another size |
+| `programs/terminal/main.c` | The program: the pty, the child, the loop, the keys, the mouse and its pointer, how it ends |
+| `programs/terminal/screen.c`, `screen.h` | `/dev/screen/text`: the cells, the 16 colors, the cursor, the pointer, another size |
 | `test/user/terminal.py`, `test/programs/terminal-inside.c` | The program's tests, on both, and what runs in it |
 | `test/kernel/terminal.c` | The program without a screen, and one that comes later |
 | `test/nano/terminal-speed.c`, `test/programs/terminal-speed.c` | The memory and the speed on the board, in the log |

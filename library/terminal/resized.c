@@ -1,4 +1,4 @@
-/* What libvterm forgets when the size changes, in its own variables: the only place that looks inside them. */
+/* What libvterm forgets when the size changes, in its own variables. */
 #include <vterm_internal.h>
 
 #include "inside.h"

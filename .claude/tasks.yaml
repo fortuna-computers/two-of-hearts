@@ -84,16 +84,6 @@
       needs: ["5.7.3", "5.8.5", "7.12.2"]
       needs_user: Postponed; it can't be done without Andre
       later: true
-    - id: "7.30"
-      title: "The terminal, a program with libvterm, in full screen: shows the shell in the text mode and gives it the keys"
-      designed: true
-      design: .claude/design.md
-      subtasks:
-        - id: "7.30.3"
-          title: "The terminal: the last 1,000 lines, and the mouse"
-          planned: true
-          model: opus
-          needs: ["7.30.2"]
     - id: "7.16"
       title: "`bluetooth`"
       designed: true

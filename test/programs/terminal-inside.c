@@ -30,13 +30,29 @@ static Error start_self(const char *letter, int *number)
     return b2h_process_start(SELF, args, NULL, NULL, NULL, number);
 }
 
-/* Each line that it reads, until Ctrl-D. */
-static int read_lines(void)
+/* So many lines of 64 bytes, as fast as it can. */
+static void print_lines(int from, int count)
+{
+    static char text[64 * 64 + 1];
+    size_t size = 0;
+
+    for (int i = from; i < from + count; i++) {
+        size += (size_t)snprintf(text + size, 65, "%08d %054d\n", i, i);
+        if (size == sizeof text - 1 || i == from + count - 1) {
+            res2h_stream_write(b2h_program_output(), text, size, NULL, FOREVER);
+            size = 0;
+        }
+    }
+}
+
+/* Each line that it reads, until Ctrl-D, after so many of its own. */
+static int read_lines(int printed)
 {
     char line[200], text[220];
     size_t got;
     Error e;
 
+    print_lines(0, printed);
     say("reading\n");
     while ((e = res2h_stream_read(b2h_program_input(), line, sizeof line, &got, FOREVER)) == OK) {
         snprintf(text, sizeof text, "<%.*s>\n", (int)(got > 0 && line[got - 1] == '\n' ? got - 1 : got), line);
@@ -85,29 +101,21 @@ static int run_child(void)
     return 0;
 }
 
-/* So many lines of 64 bytes, as fast as it can. */
-static void print_lines(int from, int count)
-{
-    static char text[64 * 64 + 1];
-    size_t size = 0;
-
-    for (int i = from; i < from + count; i++) {
-        size += (size_t)snprintf(text + size, 65, "%08d %054d\n", i, i);
-        if (size == sizeof text - 1 || i == from + count - 1) {
-            res2h_stream_write(b2h_program_output(), text, size, NULL, FOREVER);
-            size = 0;
-        }
-    }
-}
-
-/* Until it reads a q, each key at once. */
-static int print_until_key(void)
+/* From now on it reads each key at once, without an echo. */
+static bool read_single_keys(void)
 {
     Database *settings;
+
+    return open_settings(&settings) == OK && res2h_db_set_bool(settings, "lines", false) == OK &&
+           res2h_db_set_bool(settings, "echo", false) == OK && res2h_db_close(settings) == OK;
+}
+
+/* Until it reads a q. */
+static int print_until_key(void)
+{
     char key;
 
-    if (open_settings(&settings) != OK || res2h_db_set_bool(settings, "lines", false) != OK ||
-        res2h_db_set_bool(settings, "echo", false) != OK || res2h_db_close(settings) != OK)
+    if (!read_single_keys())
         return 1;
     for (int line = 0;; line += 64) {
         print_lines(line, 64);
@@ -116,6 +124,28 @@ static int print_until_key(void)
     }
     say("the key came\n");
     return 0;
+}
+
+/* Asks for the mouse with these codes, and says all that it gets, with ^ for Escape, until a q. */
+static int tell_mouse(const char *codes)
+{
+    char got[100];
+    size_t size;
+
+    if (!read_single_keys())
+        return 1;
+    say(codes);
+    say("ready\n");
+    while (res2h_stream_read(b2h_program_input(), got, sizeof got - 1, &size, FOREVER) == OK) {
+        got[size] = '\0';
+        if (strchr(got, 'q'))
+            return 0;
+        for (char *c = got; *c; c++)
+            if (*c == '\x1b')
+                *c = '^';
+        say(got);
+    }
+    return 2;
 }
 
 static int ignore_stop(void)
@@ -135,7 +165,7 @@ int main(int count, char **args)
 
     switch (count < 2 ? 0 : args[1][0]) {
     case 'r':
-        return read_lines();
+        return read_lines(count > 2 ? atoi(args[2]) : 0);
     case 's':
         return tell_size();
     case 'f':
@@ -149,6 +179,8 @@ int main(int count, char **args)
         return 0;
     case 'k':
         return print_until_key();
+    case 'm':
+        return tell_mouse(args[2]);
     case 'e': /* the text, and the result */
         say(args[2]);
         return atoi(args[3]);

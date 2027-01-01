@@ -21,7 +21,7 @@ LIBXM_CFLAGS             := -std=gnu23 -w -fno-math-errno
 # libvterm, whose code isn't written for our warnings.
 LIBVTERM_FILES    := $(addprefix third_party/libvterm/src/,encoding.c keyboard.c mouse.c parser.c pen.c screen.c state.c \
                          unicode.c vterm.c)
-TERMINAL_FILES    := $(addprefix library/terminal/,terminal.c keys.c colors.c resized.c) \
+TERMINAL_FILES    := $(addprefix library/terminal/,terminal.c keys.c mouse.c colors.c resized.c history.c) \
                      kernel/utilities/utf8.c $(LIBVTERM_FILES)
 TERMINAL_INCLUDES := -isystem third_party/libvterm/include -isystem third_party/libvterm/src
 

@@ -1,7 +1,7 @@
 # terminal.h
 
 The core of a terminal (`library/terminal/terminal.h`): what a program writes, text with codes, becomes cells to show,
-and keys become the bytes that the program reads. It opens nothing and doesn't know where it is shown, so the same code
+and keys and the mouse become the bytes that the program reads. It opens nothing and doesn't know where it is shown, so the same code
 serves the text mode and a window.
 
 ```c fragment
@@ -12,6 +12,8 @@ serves the text mode and a window.
 - [What it understands](#what-it-understands)
 - [Cells](#cells)
 - [Keys](#keys)
+- [The mouse](#the-mouse)
+- [The history](#the-history)
 - [Functions](#functions)
 - [Example](#example)
 
@@ -30,9 +32,9 @@ Inside is [libvterm](https://github.com/fortuna-computers/two-of-hearts/tree/mas
 of Neovim's terminal.
 
 - A terminal is used by one thread at a time. A program may have several terminals.
-- On the Nano, one of 135 columns and 36 rows takes about 450 KB of the program's memory. Each second it goes through
-  236 KB of plain lines that scroll, 180 KB of colored ones, or 1 MB of text that doesn't scroll. Reading all of its
-  cells takes 2 ms.
+- On the Nano, one of 135 columns and 36 rows takes about 450 KB of the program's memory, and 960 KB with
+  [the history](#the-history) full. Each second it goes through 147 KB of plain lines that scroll, 104 KB of colored
+  ones, or 937 KB of text that doesn't scroll. Reading all of its cells takes 3 ms.
 
 ## What it understands
 
@@ -84,10 +86,40 @@ Who draws needs only to draw this: the rest is already in it.
 - Ctrl-I, Ctrl-J and Ctrl-M send `ESC [ 105 ; 5 u` and the like, so that a program can tell them from Tab and Enter. So do
   Ctrl with what isn't a letter, and Enter, Backspace and Escape with Shift or Ctrl.
 
+## The mouse
+
+[`terminal_mouse`](#terminal_mouse) sends something only if the program asked for it:
+
+| The program writes | It gets |
+|---|---|
+| `ESC [?1000h` | The buttons and the wheel |
+| `ESC [?1002h` | Also movement, from cell to cell, while a button is held |
+| `ESC [?1003h` | All movement |
+| `ESC [?1006h`, with one of the others | The form `ESC [ < 0 ; column ; row M`, with `m` for a release, in place of the old one, `ESC [ M` and three characters |
+
+The same with `l` in place of `h` ends it. Only the buttons 1 to 3 have codes.
+
+## The history
+
+The last 1,000 lines that left the top of the screen are kept, and [`terminal_look_back`](#terminal_look_back) moves
+through them. The cells are then those of this view, and the cursor isn't visible when it is below it.
+
+- New text doesn't move the view, until its lines are the oldest and go.
+- A key that sends something takes it to the newest lines, and so does another size.
+- A program that uses the other screen, as an editor, gives no lines to the history, and can't be looked back from.
+- `ESC [3J` empties it.
+- When the screen gets more rows, the newest lines come back to it. With fewer, those that go enter the history, but
+  they are lost if the other screen shows at that moment.
+- A line keeps its width, and for each cell the character and the colors: no marks, and a `?` for what has more than 16
+  bits.
+- It takes 4 bytes per cell, up to the last one that shows something: about 540 KB when it is full of whole lines of 135
+  columns. The memory is taken as lines come. Without it, the oldest lines go.
+
 ## Functions
 
 - [terminal_create](#terminal_create), [terminal_close](#terminal_close), [terminal_resize](#terminal_resize)
-- [terminal_write](#terminal_write), [terminal_key](#terminal_key)
+- [terminal_write](#terminal_write), [terminal_key](#terminal_key), [terminal_mouse](#terminal_mouse)
+- [terminal_look_back](#terminal_look_back)
 - [terminal_cells](#terminal_cells), [terminal_cursor](#terminal_cursor), [terminal_changed](#terminal_changed)
 
 ### terminal_create
@@ -101,8 +133,8 @@ Error terminal_create(int columns, int rows, TerminalSend *send, void *data,
 
 An empty terminal. `columns` and `rows` go from 1 to `TERMINAL_MAX`, 1000.
 
-`send` gets what goes to the program, with `data`: the keys, and the answers to its questions. It is called only from
-inside `terminal_write` and `terminal_key`, maybe several times in one call, and can't call the terminal.
+`send` gets what goes to the program, with `data`: the keys, the mouse, and the answers to its questions. It is called only
+from inside `terminal_write`, `terminal_key` and `terminal_mouse`, maybe several times in one call, and can't call the terminal.
 
 - `ERROR_BAD_REQUEST`: a wrong size.
 - `ERROR_NO_MEMORY`.
@@ -124,7 +156,7 @@ Error terminal_resize(Terminal *terminal, int columns, int rows);
 ```
 
 Lines are cut, or get more room: they aren't wrapped again. With fewer rows, those at the top go, if the cursor is at the
-bottom. The errors are those of `terminal_create`, and after one the terminal is as before.
+bottom: they enter [the history](#the-history). The errors are those of `terminal_create`, and after one the terminal is as before.
 
 ### terminal_write
 
@@ -142,13 +174,43 @@ void terminal_key(Terminal *terminal, const B2hKeyEvent *event);
 
 A key, which [becomes bytes](#keys) for `send`.
 
+### terminal_mouse
+
+```c fragment
+typedef struct {
+    int column, row; /* where the pointer is */
+    int button;      /* as in B2hMouseEvent; 0: none */
+    bool pressed;    /* the button: or else it was released */
+    int wheel;       /* 1 up, -1 down */
+    unsigned held;   /* B2H_SHIFT and the others */
+} TerminalMouse;
+
+bool terminal_mouse(Terminal *terminal, const TerminalMouse *event);
+```
+
+What the [mouse](b2h-mouse.md) did, as [bytes](#the-mouse) for `send`. `false`: the program didn't ask for the mouse,
+nothing was sent, and the event is free for something else, such as the wheel for the history. Give it all events also
+then, so that it knows what is held when the program asks.
+
+The place is in the view. Outside of it, it is the nearest cell; in the lines of the history, the first row of the
+screen.
+
+### terminal_look_back
+
+```c fragment
+void terminal_look_back(Terminal *terminal, int lines);
+```
+
+Moves the view through [the history](#the-history): up is positive, and it stops at both ends. 0 goes back to the newest
+lines. While the other screen shows, it does nothing.
+
 ### terminal_cells
 
 ```c fragment
 const TerminalCell *terminal_cells(Terminal *terminal);
 ```
 
-All the cells, `rows` times `columns`, row after row. They are good until the next call with this terminal. Only those
+All the cells of the view, `rows` times `columns`, row after row. They are good until the next call with this terminal. Only those
 that changed are made again, so it costs little when little changed.
 
 ### terminal_cursor
@@ -162,7 +224,7 @@ typedef struct {
 void terminal_cursor(Terminal *terminal, TerminalCursor *cursor);
 ```
 
-Where the cursor is, and whether the program shows it.
+Where the cursor is in the view, and whether it shows: the program may hide it, or it is below the view.
 
 ### terminal_changed
 
@@ -170,7 +232,7 @@ Where the cursor is, and whether the program shows it.
 bool terminal_changed(Terminal *terminal, int *first_row, int *last_row);
 ```
 
-The rows whose cells changed since the last time that it was asked, at first and after another size all of them. `false`:
+The rows of the view whose cells changed since the last time that it was asked, at first and after another size all of them. `false`:
 none, and the two numbers stay as they were. A cursor that only moved doesn't count.
 
 ## Example

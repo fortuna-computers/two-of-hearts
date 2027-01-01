@@ -65,7 +65,7 @@ static VTermKey key_with_name(int key)
     return named[key - FIRST];
 }
 
-static VTermModifier modifiers(unsigned held)
+VTermModifier keys_modifiers(unsigned held)
 {
     unsigned m = VTERM_MOD_NONE;
 
@@ -80,7 +80,7 @@ static VTermModifier modifiers(unsigned held)
 
 static void send_character(VTerm *vterm, uint32_t character, unsigned held)
 {
-    VTermModifier with = modifiers(held & (B2H_CTRL | B2H_ALT));
+    VTermModifier with = keys_modifiers(held & (B2H_CTRL | B2H_ALT));
 
     /* With Alt alone, vterm would send only one byte of a character beyond ASCII. */
     if (with == VTERM_MOD_ALT) {
@@ -105,7 +105,7 @@ void keys_send(VTerm *vterm, const B2hKeyEvent *event)
 
     if (event->character) { /* Shift, if held, is already in it */
         if (p && event->character == (uint32_t)p->types)
-            vterm_keyboard_key(vterm, p->key, modifiers(event->held & B2H_ALT));
+            vterm_keyboard_key(vterm, p->key, keys_modifiers(event->held & B2H_ALT));
         else
             send_character(vterm, event->character, event->held & B2H_ALT);
         return;
@@ -114,7 +114,7 @@ void keys_send(VTerm *vterm, const B2hKeyEvent *event)
     VTermKey key = p ? p->otherwise : key_with_name(event->key);
 
     if (key != VTERM_KEY_NONE)
-        vterm_keyboard_key(vterm, key, modifiers(event->held));
+        vterm_keyboard_key(vterm, key, keys_modifiers(event->held));
     else if ((event->held & (B2H_CTRL | B2H_ALT)) && event->key == B2H_KEY_SPACE)
         send_character(vterm, ' ', event->held);
     else if ((event->held & (B2H_CTRL | B2H_ALT)) && event->key < FIRST)

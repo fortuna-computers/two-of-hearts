@@ -14,6 +14,7 @@ GRAY, BLACK = 7, 0
 PRINTED = 1 << 20  # bytes
 LINE_BYTES = 64
 FRAME_S = 0.016
+CELL_WIDTH, CELL_HEIGHT = 7, 14  # what the mouse moves for one cell
 
 
 class Screen:
@@ -193,3 +194,92 @@ def test_keys_while_it_prints(computer):
         check_end(program, 0)
         last = Screen(computer).text.splitlines()[-1]
         check(last == "the key came", f"the last line: {last!r}")
+
+
+def wait_screen_of(computer, good, what):
+    """Until the screen is as this function says."""
+    limit = time.monotonic() + soon()
+    while not good(screen := Screen(computer)):
+        check(time.monotonic() < limit, f"{what}: {screen.text!r}, the exchanged cells {exchanged(screen)}")
+        time.sleep(0.02)
+    return screen
+
+
+def exchanged(screen):
+    """The cells, as (column, row), with the colors of the pointer on an empty or plain one."""
+    return [(at % screen.columns, at // screen.columns) for at, cell in enumerate(screen.cells)
+            if cell[1:] == (BLACK, GRAY)]
+
+
+def test_history(computer):
+    """Shift+PageUp and the wheel go back, new text doesn't, and a key returns."""
+    def begins_with(number):
+        return lambda screen: screen.rows[0].startswith(f"{number:08}")
+
+    with terminal(computer, "r", "200"):
+        rows = wait_text(computer, "reading").row_count
+        newest = 200 + 2 - rows  # the line at the top, with "reading" and an empty row at the end
+        wait_screen_of(computer, begins_with(newest), "the newest")
+        computer.press("s+PU")
+        screen = wait_screen_of(computer, begins_with(newest - (rows - 1)), "one screen up")
+        check(not screen.cursor_visible, "the cursor is out of view")
+        computer.press("s+PU")
+        computer.press("s+PD")
+        computer.wheel(2)
+        computer.wheel(-1)
+        wait_screen_of(computer, begins_with(newest - (rows - 1) - 3), "the wheel")
+        computer.type("x")
+        screen = wait_screen_of(computer, begins_with(newest), "a key returns")
+        check(screen.rows[-1] == "x" and screen.cursor_visible and not exchanged(screen), f"{screen.text!r}")
+
+
+def test_pointer(computer):
+    """It begins in the middle, not visible, and a key hides it."""
+    with terminal(computer, "r") as program:
+        screen = wait_screen(computer, "reading", (0, 1))
+        check(not exchanged(screen), "hidden at first")
+        x, y = screen.columns * CELL_WIDTH // 2, screen.row_count * CELL_HEIGHT // 2
+        with computer.open_stream("/dev/mouse/events", WRITE) as mouse:
+            for _ in range(4):
+                mouse.write(b"5 -7")  # what is left of a cell counts for the next
+        wanted = [((x + 20) // CELL_WIDTH, (y - 28) // CELL_HEIGHT)]
+        wait_screen_of(computer, lambda screen: exchanged(screen) == wanted, f"at {wanted}")
+        computer.move_mouse(CELL_WIDTH * 2 + 6, 13)
+        screen = wait_screen_of(computer, lambda screen: exchanged(screen) == [(2, 0)], "on the a")
+        check(screen.text == "reading", "the characters stay")
+        computer.move_mouse(30000, 30000)
+        last = (screen.columns - 1, screen.row_count - 1)
+        wait_screen_of(computer, lambda screen: exchanged(screen) == [last], "in the corner")
+        computer.type("x")
+        wait_screen_of(computer, lambda screen: screen.rows[1] == "x" and not exchanged(screen), "a key hides it")
+        computer.click(0, 0)
+        wait_screen_of(computer, lambda screen: exchanged(screen) == [(0, 0)], "it shows again")
+        computer.press("EN")
+        computer.press("c+D")
+        check_end(program, 0)
+        check(not exchanged(Screen(computer)), "it isn't left there")
+
+
+def test_mouse(computer):
+    """A program that asks for it gets it, and the wheel too."""
+    with terminal(computer, "m", "\x1b[?1002h\x1b[?1006h") as program:
+        wait_screen(computer, "ready", (0, 1))
+        computer.click(CELL_WIDTH * 4, CELL_HEIGHT * 2)
+        computer.click(CELL_WIDTH * 4, CELL_HEIGHT * 2, "r")
+        computer.drag((0, 0), (CELL_WIDTH * 9, 0))
+        computer.hold("LC")
+        computer.wheel(-1)
+        computer.release("LC")
+        wait_screen_of(computer, lambda screen: screen.rows[1] ==
+                       "^[<0;5;3M^[<0;5;3m^[<2;5;3M^[<2;5;3m^[<0;1;1M^[<32;10;1M^[<0;10;1m^[<81;10;1M", "its codes")
+        computer.type("q")
+        check_end(program, 0)
+
+
+def test_mouse_in_use(computer):
+    """The terminal works without it."""
+    with computer.open_stream("/dev/mouse/events"), terminal(computer, "r") as program:
+        wait_screen(computer, "reading", (0, 1))
+        computer.wait_log("the mouse: ", soon())
+        computer.press("c+D")
+        check_end(program, 0)

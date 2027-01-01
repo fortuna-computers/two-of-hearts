@@ -1,5 +1,5 @@
-/* terminal PROGRAM [ARGUMENTS...]: opens a program in a pty, shows what it writes on the monitor and gives it the keys.
- * Full description: doc/user/terminal.md */
+/* terminal PROGRAM [ARGUMENTS...]: opens a program in a pty, shows what it writes on the monitor and gives it the keys
+ * and the mouse. Full description: doc/user/terminal.md */
 #include <stdio.h>
 #include <string.h>
 
@@ -11,9 +11,13 @@
 #define PATH_SIZE 1024
 #define PTY_HOLDS 4096 /* bytes, in each way */
 #define DRAW_EVERY_US 16000
+#define WHEEL_LINES 3
+#define CELL_WIDTH 7 /* pixels that the mouse moves for one cell */
+#define CELL_HEIGHT 14
 #define STOP_US 2000000 /* after "stop", before it is ended by force */
 
 static B2hKeyboard *keyboard; /* NULL: it gives no more */
+static B2hMouse *mouse; /* the same */
 static Handle *signals;
 static Terminal *terminal;
 static int columns, rows; /* of the terminal */
@@ -27,6 +31,10 @@ static int64_t force_at; /* when it is ended by force; 0: nobody asked it to sto
 
 static bool must_draw;
 static int64_t draw_at; /* not before */
+
+static int pointer_x, pointer_y; /* in pixels */
+static bool pointer_visible;
+static unsigned held; /* of Shift and the others, B2H_SHIFT: for the mouse */
 
 /* ---- Errors ---- */
 
@@ -59,6 +67,7 @@ static int64_t now_us(void)
 /* What the core sends comes in pieces. A program must not find half of a key. */
 static char to_send[256];
 static size_t to_send_size;
+static bool key_sent; /* something, since it was last set to false */
 
 static void send_now(void)
 {
@@ -70,11 +79,40 @@ static void send_now(void)
 static void on_send(void *data, const char *bytes, size_t size)
 {
     (void)data;
+    key_sent = true;
     for (size_t i = 0; i < size; i++) {
         if (to_send_size == sizeof to_send)
             send_now();
         to_send[to_send_size++] = bytes[i];
     }
+}
+
+/* The keys that are the terminal's own: one screen up or down in the history, less a row. */
+static bool take_own_key(const B2hKeyEvent *event)
+{
+    if (event->held != B2H_SHIFT || (event->key != B2H_KEY_PAGE_UP && event->key != B2H_KEY_PAGE_DOWN))
+        return false;
+    if (event->action != B2H_RELEASED) {
+        int lines = rows > 1 ? rows - 1 : 1;
+
+        terminal_look_back(terminal, event->key == B2H_KEY_PAGE_UP ? lines : -lines);
+        must_draw = true;
+    }
+    return true;
+}
+
+static void take_key(const B2hKeyEvent *event)
+{
+    held = event->held;
+    if (take_own_key(event))
+        return;
+    key_sent = false;
+    terminal_key(terminal, event);
+    if (!key_sent)
+        return;
+    send_now();
+    pointer_visible = false;
+    must_draw = true; /* it may have left the history */
 }
 
 static void take_keys(void)
@@ -84,14 +122,64 @@ static void take_keys(void)
 
     /* ERROR_STREAM_LOST needs nothing: each event says by itself what is held. */
     while ((e = b2h_keyboard_read(keyboard, &event, 0)) == OK || e == ERROR_STREAM_LOST)
-        if (e == OK) {
-            terminal_key(terminal, &event);
-            send_now();
-        }
+        if (e == OK)
+            take_key(&event);
     if (e != ERROR_TIME_LIMIT) {
         log_error_of("the keyboard", e);
         b2h_keyboard_close(keyboard);
         keyboard = NULL; /* it would be ready forever */
+    }
+}
+
+/* ---- The mouse ---- */
+
+static int within(int value, int count)
+{
+    return value < 0 ? 0 : value >= count ? count - 1 : value;
+}
+
+static void place_pointer(int x, int y)
+{
+    pointer_x = within(x, columns * CELL_WIDTH);
+    pointer_y = within(y, rows * CELL_HEIGHT);
+}
+
+static void take_mouse_event(const B2hMouseEvent *event)
+{
+    if (event->action == B2H_MOUSE_MOVED)
+        place_pointer(pointer_x + event->x, pointer_y + event->y);
+    else if (event->action == B2H_MOUSE_PLACED)
+        place_pointer(event->x, event->y);
+    pointer_visible = true;
+    must_draw = true;
+
+    bool program_has_it = terminal_mouse(terminal, &(TerminalMouse){
+        .column = pointer_x / CELL_WIDTH,
+        .row = pointer_y / CELL_HEIGHT,
+        .button = event->button,
+        .pressed = event->action == B2H_MOUSE_PRESSED,
+        .wheel = event->wheel,
+        .held = held,
+    });
+
+    send_now();
+    if (!program_has_it && event->action == B2H_MOUSE_WHEEL)
+        terminal_look_back(terminal, event->wheel * WHEEL_LINES);
+}
+
+static void take_mouse(void)
+{
+    B2hMouseEvent event;
+    Error e;
+
+    /* After ERROR_STREAM_LOST come the releases of what was held. */
+    while ((e = b2h_mouse_read(mouse, &event, 0)) == OK || e == ERROR_STREAM_LOST)
+        if (e == OK)
+            take_mouse_event(&event);
+    if (e != ERROR_TIME_LIMIT) {
+        log_error_of("the mouse", e);
+        b2h_mouse_close(mouse);
+        mouse = NULL; /* as the keyboard */
     }
 }
 
@@ -175,6 +263,7 @@ static void take_size(void)
     if (e == OK) {
         columns = screen_columns;
         rows = screen_rows;
+        place_pointer(pointer_x, pointer_y);
         e = tell_size();
     }
     if (e != OK) /* it goes on with the old one */
@@ -213,7 +302,11 @@ static Error start_program(const char *path, const char **args)
 
 static void draw(void)
 {
-    screen_draw(terminal, columns, rows);
+    screen_draw(terminal, columns, rows, (ScreenPointer){
+        .column = pointer_x / CELL_WIDTH,
+        .row = pointer_y / CELL_HEIGHT,
+        .visible = pointer_visible,
+    });
     must_draw = false;
     draw_at = now_us() + DRAW_EVERY_US;
 }
@@ -228,16 +321,23 @@ static uint32_t ms_until(int64_t time)
 /* Until something comes, or something has to be done. */
 static Error wait_more(void)
 {
-    Wait waits[4] = {
+    Wait waits[5] = {
         { .handle = signals, .wanted = WAIT_READ },
         { .handle = HANDLE(output), .wanted = WAIT_READ },
         { .handle = screen_changes(), .wanted = WAIT_READ },
     };
+    const Wait *for_keys = NULL, *for_mouse = NULL;
     int count = 3;
     uint32_t limit = FOREVER;
 
-    if (keyboard)
+    if (keyboard) {
+        for_keys = &waits[count];
         waits[count++] = (Wait){ .handle = b2h_keyboard_handle(keyboard), .wanted = WAIT_READ };
+    }
+    if (mouse) {
+        for_mouse = &waits[count];
+        waits[count++] = (Wait){ .handle = b2h_mouse_handle(mouse), .wanted = WAIT_READ };
+    }
     if (must_draw)
         limit = ms_until(draw_at);
     if (force_at && ms_until(force_at) < limit)
@@ -249,8 +349,10 @@ static Error wait_more(void)
         return OK;
     if (e != OK)
         return e;
-    if (keyboard && waits[3].ready) /* first: Ctrl-C has to come through a long output */
+    if (for_keys && for_keys->ready) /* first: Ctrl-C has to come through a long output */
         take_keys();
+    if (for_mouse && for_mouse->ready)
+        take_mouse();
     if (waits[2].ready)
         take_size();
     if (waits[1].ready)
@@ -286,6 +388,8 @@ static int finish(const char *path)
     TerminalCursor cursor;
 
     take_last_output();
+    terminal_look_back(terminal, 0);
+    pointer_visible = false;
     if (child_end.how != B2H_FINISHED) {
         terminal_cursor(terminal, &cursor);
         snprintf(line, sizeof line, "\x1b[0m%s%s %s\r\n", cursor.column > 0 ? "\r\n" : "", name,
@@ -315,8 +419,11 @@ int main(int count, char **args)
         return fail("the keyboard", e);
     if ((e = screen_open()) != OK)
         return fail("the screen", e);
+    if ((e = b2h_mouse_open(&mouse)) != OK) /* it works without */
+        log_error_of("the mouse", e);
     columns = screen_columns;
     rows = screen_rows;
+    place_pointer(columns * CELL_WIDTH / 2, rows * CELL_HEIGHT / 2);
     e = terminal_create(columns, rows, on_send, NULL, &terminal);
     if (e == OK)
         e = b2h_pty_create(columns, rows, pty, sizeof pty);

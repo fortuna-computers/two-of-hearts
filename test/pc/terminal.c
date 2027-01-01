@@ -24,8 +24,14 @@ void *__real_calloc(size_t count, size_t size);
 
 static int mallocs_left = -1; /* before one fails; -1: none does */
 
+static int mallocs_to_fail;   /* before the others work */
+
 static bool has_memory(void)
 {
+    if (mallocs_to_fail > 0) {
+        mallocs_to_fail--;
+        return false;
+    }
     return mallocs_left < 0 || mallocs_left-- > 0;
 }
 
@@ -361,6 +367,21 @@ static void send_random(int columns, int rows, bool codes, bool resizing)
             size = SIZE - at;
         terminal_write(often, bytes + at, (size_t)size);
         terminal_write(once, bytes + at, (size_t)size);
+        if (random_number() % 4 == 0) {
+            int lines = (int)(random_number() % 40) - 15;
+            TerminalMouse event = {
+                .column = (int)(random_number() % 200) - 30,
+                .row = (int)(random_number() % 60) - 10,
+                .button = (int)(random_number() % 8),
+                .pressed = random_number() % 2,
+                .wheel = (int)(random_number() % 3) - 1,
+            };
+
+            terminal_look_back(often, lines);
+            terminal_look_back(once, lines);
+            terminal_mouse(often, &event);
+            terminal_mouse(once, &event);
+        }
         if (!all_good(often, columns, rows)) {
             CHECK(!"a wrong cell or cursor");
             break;
@@ -700,6 +721,290 @@ static void test_changed(void)
     terminal_close(t);
 }
 
+/* ---- The history ---- */
+
+/* These lines, with their numbers, and the cursor after them. */
+static void put_lines(Terminal *t, int from, int end)
+{
+    char text[20];
+
+    for (int i = from; i < end; i++) {
+        snprintf(text, sizeof text, "%d\r\n", i);
+        put(t, text);
+    }
+}
+
+/* The view, of 10 columns, begins with these lines. */
+static bool view_is(Terminal *t, int first, int count)
+{
+    char text[20];
+
+    for (int i = 0; i < count; i++) {
+        snprintf(text, sizeof text, "%d", first + i);
+        if (!row_is(t, 10, i, text)) {
+            printf("row %d isn't %s\n", i, text);
+            return false;
+        }
+    }
+    return true;
+}
+
+static void press(Terminal *t, int key, uint32_t character)
+{
+    terminal_key(t, &(B2hKeyEvent){ .key = key, .action = B2H_PRESSED, .character = character });
+}
+
+static void test_history(void)
+{
+    Terminal *t = create(10, 4);
+    TerminalCursor c;
+    int first, last;
+
+    terminal_look_back(t, 5); /* there is none */
+    CHECK(cursor_is(t, 0, 0));
+    put_lines(t, 0, 1500); /* 1497 to 1499 and an empty row are on the screen */
+    CHECK(view_is(t, 1497, 3) && cursor_is(t, 0, 3));
+    terminal_look_back(t, 2);
+    CHECK(view_is(t, 1495, 4));
+    terminal_cursor(t, &c);
+    CHECK(!c.visible && c.row == 3);
+    terminal_look_back(t, -1);
+    CHECK(view_is(t, 1496, 4));
+    terminal_look_back(t, 1000000);
+    CHECK(view_is(t, 497, 4)); /* the first of 1,000 */
+    terminal_look_back(t, -1000000);
+    CHECK(view_is(t, 1497, 3) && row_is(t, 10, 3, ""));
+    terminal_cursor(t, &c);
+    CHECK(c.visible);
+    terminal_look_back(t, 5);
+    terminal_look_back(t, 0);
+    CHECK(view_is(t, 1497, 3));
+
+    /* New text doesn't move the view, until its lines are the oldest. */
+    terminal_look_back(t, 10);
+    CHECK(view_is(t, 1487, 4));
+    terminal_changed(t, &first, &last);
+    put_lines(t, 1500, 1550);
+    CHECK(view_is(t, 1487, 4) && !terminal_changed(t, &first, &last));
+    put_lines(t, 1550, 2487);
+    CHECK(view_is(t, 1487, 4));
+    terminal_look_back(t, 1000);
+    CHECK(view_is(t, 1484, 4));
+    put_lines(t, 2487, 2497);
+    CHECK(view_is(t, 1494, 4) && terminal_changed(t, &first, &last) && first == 0 && last == 3);
+
+    /* A key that sends something goes to the newest before it, and the others don't. */
+    press(t, B2H_KEY_LEFT_SHIFT, 0);
+    CHECK(view_is(t, 1494, 4) && SENT(""));
+    press(t, 'A', 'a');
+    CHECK(view_is(t, 2494, 3) && SENT("a"));
+    terminal_look_back(t, 1);
+    put(t, "\x1b[6n"); /* an answer isn't a key */
+    CHECK(view_is(t, 2493, 4) && SENT("\x1b[4;1R"));
+
+    put(t, "\x1b[3J"); /* empties it */
+    CHECK(view_is(t, 2494, 3));
+    terminal_look_back(t, 5);
+    CHECK(view_is(t, 2494, 3) && cursor_is(t, 0, 3));
+    terminal_close(t);
+}
+
+/* While looking back, part of the screen may be in view: what changes there shows. */
+static void test_history_and_screen(void)
+{
+    Terminal *t = create(10, 4);
+    int first, last;
+
+    put_lines(t, 0, 10);
+    terminal_look_back(t, 2);
+    CHECK(view_is(t, 5, 4));
+    terminal_changed(t, &first, &last);
+    put(t, "\x1b[2;1Hx");
+    CHECK(terminal_changed(t, &first, &last) && first == 3 && last == 3);
+    CHECK(view_is(t, 5, 3) && row_is(t, 10, 3, "x"));
+    put(t, "\x1b[3;1Hy"); /* below the view */
+    CHECK(!terminal_changed(t, &first, &last));
+
+    /* A region that scrolls: what is below it goes down in the view. */
+    terminal_look_back(t, -1);
+    CHECK(row_is(t, 10, 0, "6") && row_is(t, 10, 1, "7") && row_is(t, 10, 2, "x") && row_is(t, 10, 3, "y"));
+    put(t, "\x1b[1;2r\x1b[2;1H\n\x1b[r");
+    CHECK(row_is(t, 10, 0, "6") && row_is(t, 10, 1, "7") && row_is(t, 10, 2, "x") && row_is(t, 10, 3, ""));
+    terminal_look_back(t, -1);
+    CHECK(row_is(t, 10, 0, "7") && row_is(t, 10, 1, "x") && row_is(t, 10, 2, "") && row_is(t, 10, 3, "y"));
+    terminal_close(t);
+
+    /* A line that changed right before it left, and nobody had looked. */
+    t = create(10, 2);
+    put(t, "a\r\nb\r\nc");
+    terminal_look_back(t, 1);
+    CHECK(row_is(t, 10, 0, "a") && row_is(t, 10, 1, "b"));
+    put(t, "\x1b[1;1HB\x1b[2;1H\n");
+    CHECK(row_is(t, 10, 0, "a") && row_is(t, 10, 1, "B"));
+    terminal_close(t);
+}
+
+static void test_history_cells(void)
+{
+    Terminal *t = create(10, 2);
+
+    put(t, "\x1b[1;31;44mr\x1b[0;7mR\x1b[0;38;5;208mo\xe4\xb8\xad\xf0\x9f\x98\x80\r\n\n\n");
+    terminal_look_back(t, 1000);
+    CHECK(cell_is(t, 0, 'r', 9, 4, 0) && cell_is(t, 1, 'R', 0, 7, 0) && cell_is(t, 2, 'o', 208, 0, 0));
+    CHECK(cell_is(t, 3, 0x4E2D, 208, 0, 0) && cell_is(t, 4, ' ', 208, 0, 0));
+    CHECK(cell_is(t, 5, '?', 208, 0, 0) && cell_is(t, 6, ' ', 208, 0, 0) && cell_is(t, 7, ' ', 7, 0, 0));
+
+    /* It comes back to the screen as it was, also cut in the middle of a wide character. */
+    CHECK(terminal_resize(t, 10, 4) == OK);
+    CHECK(cell_is(t, 0, 'r', 9, 4, 0) && cell_is(t, 1, 'R', 0, 7, 0) && cell_is(t, 2, 'o', 208, 0, 0));
+    CHECK(cell_is(t, 3, 0x4E2D, 208, 0, 0) && cell_is(t, 4, ' ', 208, 0, 0) && cell_is(t, 7, ' ', 7, 0, 0));
+    CHECK(terminal_resize(t, 10, 2) == OK && terminal_resize(t, 4, 4) == OK);
+    CHECK(cell_is(t, 2, 'o', 208, 0, 0) && cell_is(t, 3, 0x4E2D, 208, 0, 0));
+    terminal_close(t);
+}
+
+static void test_history_sizes(void)
+{
+    Terminal *t = create(10, 4);
+
+    put_lines(t, 0, 20);
+    terminal_look_back(t, 5);
+    CHECK(terminal_resize(t, 10, 6) == OK); /* two come back, and the view is at the newest */
+    CHECK(view_is(t, 15, 5) && cursor_is(t, 0, 5));
+    terminal_look_back(t, 1000);
+    CHECK(view_is(t, 0, 6));
+    CHECK(terminal_resize(t, 10, 3) == OK); /* three go */
+    CHECK(view_is(t, 18, 2) && cursor_is(t, 0, 2));
+    terminal_look_back(t, 4);
+    CHECK(view_is(t, 14, 3));
+    CHECK(terminal_resize(t, 10, 40) == OK); /* all come */
+    CHECK(view_is(t, 0, 20) && cursor_is(t, 0, 20));
+    terminal_look_back(t, 1);
+    CHECK(view_is(t, 0, 20));
+    terminal_close(t);
+
+    /* Each line keeps the width that it had. */
+    t = create(5, 2);
+    put(t, "abcde\r\n\n");
+    CHECK(terminal_resize(t, 20, 2) == OK);
+    put(t, "\x1b[2J\x1b[Habcdefghijklmnop\r\nq\r\nr\r\n");
+    CHECK(terminal_resize(t, 10, 2) == OK);
+    terminal_look_back(t, 2);
+    CHECK(row_is(t, 10, 0, "abcdefghij") && row_is(t, 10, 1, "q"));
+    terminal_look_back(t, 1000);
+    CHECK(row_is(t, 10, 0, "abcde"));
+    terminal_close(t);
+}
+
+/* The other screen gives no lines, and has no history. */
+static void test_other_screen(void)
+{
+    Terminal *t = create(10, 4);
+
+    put_lines(t, 0, 10);
+    terminal_look_back(t, 3);
+    put(t, "\x1b[?1049h\x1b[H");
+    put_lines(t, 100, 120);
+    CHECK(view_is(t, 117, 3)); /* it left the history */
+    terminal_look_back(t, 3);
+    CHECK(view_is(t, 117, 3));
+    CHECK(terminal_resize(t, 10, 2) == OK); /* libvterm gives lines here, and they are of the wrong screen */
+    put(t, "\x1b[?1049l");
+    terminal_look_back(t, 1000);
+    CHECK(view_is(t, 0, 2));
+    terminal_look_back(t, -5);
+    CHECK(view_is(t, 5, 2));
+    terminal_close(t);
+}
+
+/* Without memory the oldest lines go, until there is enough. */
+static void test_history_memory(void)
+{
+    Terminal *t = create(10, 2);
+
+    put_lines(t, 0, 21); /* 0 to 19 are in the history */
+    mallocs_to_fail = 3;
+    put_lines(t, 21, 22);
+    CHECK(mallocs_to_fail == 0);
+    terminal_look_back(t, 1000);
+    CHECK(view_is(t, 3, 2));
+
+    mallocs_to_fail = 1000;
+    put_lines(t, 22, 23);
+    mallocs_to_fail = 0;
+    CHECK(view_is(t, 22, 1) && row_is(t, 10, 1, "")); /* all went, and the new one too */
+    put_lines(t, 23, 25);
+    terminal_look_back(t, 1000);
+    CHECK(view_is(t, 22, 2));
+    terminal_close(t);
+}
+
+/* ---- The mouse ---- */
+
+static bool mouse(Terminal *t, TerminalMouse event)
+{
+    return terminal_mouse(t, &event);
+}
+
+static void test_mouse(void)
+{
+    Terminal *t = create(20, 5);
+    const TerminalMouse down = { .column = 3, .row = 1, .button = 1, .pressed = true };
+    const TerminalMouse moved = { .column = 4, .row = 1 }, up = { .column = 4, .row = 1, .button = 1 };
+
+    CHECK(!mouse(t, down) && !mouse(t, moved) && !mouse(t, up) && !mouse(t, (TerminalMouse){ .wheel = 1 }) && SENT(""));
+
+    /* 1000: the buttons and the wheel. Places count from 1. */
+    put(t, "\x1b[?1000h\x1b[?1006h");
+    CHECK(mouse(t, down) && SENT("\x1b[<0;4;2M"));
+    CHECK(mouse(t, moved) && SENT(""));
+    CHECK(mouse(t, up) && SENT("\x1b[<0;5;2m"));
+    CHECK(mouse(t, (TerminalMouse){ .column = 4, .row = 1, .wheel = 1 }) && SENT("\x1b[<64;5;2M"));
+    CHECK(mouse(t, (TerminalMouse){ .wheel = -1, .held = B2H_CTRL }) && SENT("\x1b[<81;1;1M"));
+    CHECK(mouse(t, (TerminalMouse){ .button = 2, .pressed = true, .held = B2H_SHIFT }) && SENT("\x1b[<6;1;1M"));
+    CHECK(mouse(t, (TerminalMouse){ .button = 2 }) && SENT("\x1b[<2;1;1m"));
+    CHECK(mouse(t, (TerminalMouse){ .button = 3, .pressed = true }) && SENT("\x1b[<1;1;1M"));
+    CHECK(mouse(t, (TerminalMouse){ .button = 3 }) && SENT("\x1b[<1;1;1m"));
+    CHECK(mouse(t, (TerminalMouse){ .button = 4, .pressed = true }) && SENT("")); /* xterm has no code for it */
+    CHECK(mouse(t, (TerminalMouse){ .column = 99, .row = -1, .button = 1, .pressed = true }) && SENT("\x1b[<0;20;1M"));
+    CHECK(mouse(t, (TerminalMouse){ .column = 99, .row = 99, .button = 1 }) && SENT("\x1b[<0;20;5m"));
+
+    /* 1002: movement too, while a button is held. */
+    put(t, "\x1b[?1002h");
+    CHECK(mouse(t, moved) && SENT(""));
+    CHECK(mouse(t, down) && SENT("\x1b[<0;4;2M"));
+    CHECK(mouse(t, moved) && SENT("\x1b[<32;5;2M"));
+    CHECK(mouse(t, moved) && SENT("")); /* in the same cell */
+    CHECK(mouse(t, up) && SENT("\x1b[<0;5;2m"));
+
+    /* 1003: all movement. */
+    put(t, "\x1b[?1003h");
+    CHECK(mouse(t, (TerminalMouse){ .column = 7, .row = 2 }) && SENT("\x1b[<35;8;3M"));
+
+    /* Without 1006, the old form. */
+    put(t, "\x1b[?1006l\x1b[?1000h");
+    CHECK(mouse(t, down) && SENT("\x1b[M $\""));
+    CHECK(mouse(t, up) && SENT("\x1b[M#%\""));
+
+    /* Looking back: the rows of the screen, and the first one for what is above it. The view stays. */
+    put(t, "\x1b[?1006h");
+    put_lines(t, 0, 10);
+    terminal_look_back(t, 2);
+    CHECK(mouse(t, (TerminalMouse){ .row = 3, .button = 1, .pressed = true }) && SENT("\x1b[<0;1;2M"));
+    CHECK(mouse(t, (TerminalMouse){ .row = 0, .button = 1 }) && SENT("\x1b[<0;1;1m"));
+    CHECK(row_is(t, 20, 0, "4"));
+    terminal_look_back(t, 0);
+
+    /* What was pressed before the program asks is known when it does. A reset forgets that it asked. */
+    put(t, "\x1b[?1000l");
+    CHECK(!mouse(t, down) && SENT(""));
+    put(t, "\x1b[?1002h");
+    CHECK(mouse(t, moved) && SENT("\x1b[<32;5;2M"));
+    put(t, "\x1b" "c");
+    CHECK(!mouse(t, up) && !mouse(t, down) && SENT(""));
+    terminal_close(t);
+}
+
 static void test_no_memory(void)
 {
     Terminal *t;
@@ -751,6 +1056,13 @@ int main(void)
     test_keys();
     test_sizes();
     test_changed();
+    test_history();
+    test_history_and_screen();
+    test_history_cells();
+    test_history_sizes();
+    test_other_screen();
+    test_history_memory();
+    test_mouse();
     test_no_memory();
     printf("RESULT: %s\n", failures ? "failed" : "ok");
     return failures != 0;

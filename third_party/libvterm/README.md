@@ -23,6 +23,9 @@ What it does badly, and `library/terminal/` works around:
 - U+0080 to U+009F, which have no width, take the cursor to the left of the screen, where it then writes.
 - Over 1,023 characters at once with wrong UTF-8 at the end are written beyond its buffer.
 - Wrong UTF-8 may give a character beyond the last of Unicode.
+- When the size changes while the other screen shows, the lines that it gives for the history are of that one, not of the
+  main one.
+- It doesn't say that a reset ends the asking for the mouse.
 - With Alt, it sends only one byte of a character that isn't ASCII.
 
 To update it, copy the two folders again from a newer commit, make the change, and run the tests `test/pc/terminal`,

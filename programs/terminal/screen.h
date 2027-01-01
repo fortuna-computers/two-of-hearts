@@ -21,7 +21,13 @@ Handle *screen_changes(void);
 /* The grid and the size of now. All has to be drawn again: what shows of the terminal is forgotten. */
 void screen_open_again(void);
 
-/* Shows what changed in the terminal, which has this size. Without a screen it does nothing. */
-void screen_draw(Terminal *terminal, int columns, int rows);
+/* Of the mouse: one cell, with its two colors exchanged. */
+typedef struct {
+    int column, row;
+    bool visible;
+} ScreenPointer;
+
+/* Shows what changed in the terminal, which has this size, and the pointer. Without a screen it does nothing. */
+void screen_draw(Terminal *terminal, int columns, int rows, ScreenPointer pointer);
 
 #endif
