@@ -57,7 +57,7 @@ At the prompt, much as [in kshell](kshell.md#typing):
 ### Keys of a database
 
 The word after `dbget`, `dbset` or `dbremove` and a path is a [key](../internals/database.md#keys) of the database there.
-One with more inside ends in `/`. These commands themselves come later.
+One with more inside ends in `/`.
 
 ## The line
 
@@ -137,6 +137,7 @@ a
 | `dbremove PATH KEY...` | removes values of a database |
 | `dbset PATH KEY VALUE` | changes or creates a value of a database |
 | `echo [WORDS...]` | writes the words, with one space between them |
+| `edit PATH` | [changes a text](#the-editor) in full screen |
 | `env` | lists the variables, sorted. The programs get them |
 | `env NAME` | shows one |
 | `env NAME VALUE` | changes or creates it |
@@ -144,6 +145,7 @@ a
 | `exit [RESULT]` | ends the shell, with this result or 0 |
 | `help [NAME]` | lists these commands, or says how one is used |
 | `kill NUMBER...` | [stops programs](#programs) |
+| `more [PATH]` | shows [a long text](#long-output), to move in it |
 | `ps [NUMBER]` | lists the programs, or shows one |
 
 And those for [files](#files): `ls`, `cp`, `mv`, `rm`, `mkdir`, `cat` and `write`.
@@ -218,6 +220,53 @@ ask. A folder must be empty, and what is marked `read only` can't be removed. Of
 `write notes.txt "buy bread"` adds the line at the end of the file, which is created if it isn't there. To a stream it
 sends exactly the text, without a line end, as one message. The text is one argument: with spaces, between quotes. It
 says how much it wrote: `10 bytes written`.
+
+## The editor
+
+`edit notes.txt` opens the file in full screen, with the keys of [kshell's editor](kshell.md#the-editor). One just types;
+Ctrl-S saves and Ctrl-Q leaves. The last row shows the name, the line and column, `*` if something isn't saved, and the
+keys.
+
+![screenshot: a TOML file in the editor, with a change that isn't saved yet](img/shell-edit.png)
+
+- A file that isn't there says `new file`, and is created at the first save. Its folder must exist.
+- What can't be changed opens too, and says `read only`.
+- It takes text of at most 1 MB. A larger file says `over 1 MB, too long for edit`, and one that isn't text `not text`.
+- Ctrl-C does nothing in it. Who asks it to ["stop"](../internals/process.md#signals), such as `kill`, ends it at once:
+  what isn't saved is lost, and the result is 1.
+- Without a terminal, in a pipe or with `&`, it says `edit needs a terminal`.
+- After it the screen is as it was before.
+
+**A [database](#databases) that isn't a file** opens as TOML: `edit /dev/audio/settings`. A save changes only what was
+edited, and with a mistake nothing is saved: `not saved: line 12 isn't valid TOML`. One that TOML can't write says
+`a database: use dbset`. A file that a program has open as a database is refused in the same way when it has a mistake.
+Any other `.toml` or `.json` file is saved, and the last row says so: `saved, but line 12 isn't valid TOML`.
+
+What can go wrong in a save is [as in kshell](kshell.md#the-editor).
+
+## Long output
+
+`more` shows a text that is longer than the screen, a file or what comes in a pipe: `more notes.txt`, `ls /rom/lib | more`.
+
+![screenshot: a page of a long text, with a word that was searched for](img/shell-more.png)
+
+| Key | What it does |
+|---|---|
+| Up, Down | a row |
+| Page Up, Page Down | a page |
+| Home, End | the beginning, the end |
+| `/`, a text, Enter | searches for it, from the top of the page on |
+| `n` | the next one |
+| `q`, Esc, Ctrl-C | leaves, and the screen is as it was before |
+
+- A text that fits in the screen stays there, as the output of any command.
+- It reads all of the text before it shows any. So of a program that never ends, such as `cat /dev/log | more`, nothing
+  shows until Ctrl-C ends both.
+- It keeps at most 1 MB, where a tab counts as its spaces. If there was more, the last line says
+  `(the rest didn't fit in 1 MB)`. On the Nano so long a text takes 1.7 s to open, and a key near its end 0.2 s.
+- What isn't text shows as `?`, also the codes for colors.
+- When its output isn't the terminal, in the background, or in a shell without a terminal, it copies the text, as `cat`
+  does.
 
 ## Databases
 

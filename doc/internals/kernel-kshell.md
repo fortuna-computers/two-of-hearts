@@ -128,7 +128,7 @@ cells <---- display.c <-+
   borrows the screen.
 - `output.c` keeps the output: at most 128 KB, the platform's
   [`KSHELL_OUTPUT_SIZE`](platform.md#platform_limitsh). A byte from 0x10 to 0x1f in it is the color of
-  what follows.
+  what follows. `rows.c` divides such a text into the rows of the screen.
 - `path.c` has the current folder, turns words into paths, and offers paths to Tab.
 - `editor.c` is an editor of texts of at most 1 MB: what the keys do to the text, and its screen. It
   knows nothing of files: `commands-edit.c` opens, saves and closes them, in `kshell-work`. After a key it writes only the row that changed
@@ -136,7 +136,8 @@ cells <---- display.c <-+
 - `line.c`, `less.c`, `editor.c` and the parsers keep their state in structs, so tests use them alone.
 - `line.c` and `cable-codes.c` are built into [the program `shell`](../user/shell.md) too, with a longer line and more
   earlier ones (`LINE_BYTES` and `KSHELL_HISTORY_LINES`, given in the `Makefile`), and with its own functions of `view.h`.
-  So these files, and the headers that they include, use nothing of the kernel but `utilities/utf8.h`.
+  So these files, and the headers that they include, use nothing of the kernel but `utilities/utf8.h`. So are `less.c`,
+  `rows.c` and `editor.c`, which also allocates memory: in the program it gets `programs/shell/platform.h`, with `malloc`.
 
 Local variables are small, and only what doesn't work after a crash allocates memory: the
 commands on paths, the paths and keys of Tab, and the editor.

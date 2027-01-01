@@ -9,8 +9,6 @@
 #include "typing.h"
 #include "utilities/utf8.h"
 
-#define ESCAPE_MS 50 /* without a byte for so long, an ESC was the key, and not the start of a code */
-
 static KshellLine line;
 static bool is_shown; /* the screen has the line as it is */
 static KshellHistory *history;

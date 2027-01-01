@@ -203,16 +203,6 @@
     - id: "11.8"
       title: "Coreutils"
       designed: true
-    - id: "11.10"
-      title: "Our own shell, first version: much like DOS, it only runs commands"
-      designed: true
-      design: .claude/design.md
-      subtasks:
-        - id: "11.10.5"
-          title: "The shell: `edit` and `more`"
-          planned: true
-          model: opus
-          needs: ["11.10.2", "11.10.3"]
     - id: "11.11"
       title: "The shell to keep, and its language"
       model: opus

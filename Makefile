@@ -327,13 +327,15 @@ $(1)/bin/$(5): $(patsubst programs/%.c,$(1)/bin/objects/%.o,$(wildcard programs/
 	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -L$(1)/lib $$(foreach name,$$(LIBRARIES_$(5)),$$(call library-flags,$$(name))) $(6)
 endef
 
-# What the shell has of kshell: the line being typed, with the sizes that it gives here, and the codes of a terminal.
-SHELL_KSHELL_FILES := kshell/line.c kshell/cable-codes.c kernel/utilities/utf8.c
-SHELL_INCLUDES := -iquote . -iquote kernel -DLINE_BYTES=1000 -DKSHELL_HISTORY_LINES=100
+# What the shell has of kshell: the line being typed, with the sizes that it gives here, and the codes of a terminal; the
+# editor, which gets programs/shell/platform.h in place of the kernel's, and the mode for a long text.
+SHELL_TYPING_FILES := kshell/line.c kshell/cable-codes.c kernel/utilities/utf8.c
+SHELL_KSHELL_FILES := $(SHELL_TYPING_FILES) kshell/editor.c kshell/less.c kshell/rows.c
+SHELL_INCLUDES := -iquote . -iquote programs/shell -iquote kernel -DLINE_BYTES=1000 -DKSHELL_HISTORY_LINES=100
 
 # $(eval $(call shell-rules,FOLDER,PROCESSOR,COMPILER))
 define shell-rules
-$(1)/bin/objects/shell/%.o: ROM_PROGRAM_CFLAGS += $(SHELL_INCLUDES)
+$(1)/bin/objects/shell/%.o: ROM_PROGRAM_CFLAGS := $(SHELL_INCLUDES) $(ROM_PROGRAM_CFLAGS)
 
 $(1)/bin/objects/shell/shared/%.o: %.c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
 	@mkdir -p $$(@D)
@@ -527,7 +529,7 @@ $(BUILD)/test/pc/terminal: $(call alone-objects,test/pc/terminal.c $(TERMINAL_FI
 # The test decides when there is no memory.
 $(BUILD)/test/pc/terminal: ALONE_LDFLAGS := -Wl,--wrap=malloc,--wrap=calloc
 $(BUILD)/test/pc/shell-words: $(call alone-objects,test/pc/shell-words.c programs/shell/words.c)
-$(BUILD)/test/pc/shell-typing: $(call alone-objects,test/pc/shell-typing.c $(SHELL_KSHELL_FILES))
+$(BUILD)/test/pc/shell-typing: $(call alone-objects,test/pc/shell-typing.c $(SHELL_TYPING_FILES))
 $(BUILD)/alone/test/pc/shell-typing.o $(BUILD)/alone/kshell/%.o: CFLAGS += $(SHELL_INCLUDES)
 $(ALONE):
 	@mkdir -p $(@D)

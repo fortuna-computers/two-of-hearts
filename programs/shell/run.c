@@ -289,7 +289,7 @@ static Error own_path(char path[PATH_SIZE])
 
 /* One of the shell's own commands, in a second copy of the shell: Ctrl-C, pipes and files then work as for any
  * program. */
-static Error start_own(const Ready *ready, int *number)
+static Error start_own(const Ready *ready, bool in_front, int *number)
 {
     char path[PATH_SIZE];
     const char **args = malloc(((size_t)ready->args.count + 3) * sizeof *args);
@@ -297,7 +297,7 @@ static Error start_own(const Ready *ready, int *number)
 
     if (e == OK) {
         args[0] = "shell";
-        args[1] = "--command";
+        args[1] = in_front && terminal_is_there() ? COMMAND_IN_FRONT : COMMAND;
         memcpy(args + 2, ready->args.items, ((size_t)ready->args.count + 1) * sizeof *args); /* with the NULL */
         e = b2h_process_start(path, args, ready->input, ready->output, ready->error, number);
     }
@@ -305,9 +305,9 @@ static Error start_own(const Ready *ready, int *number)
     return e;
 }
 
-static Error start_command(Ready *ready, Job *job)
+static Error start_command(Ready *ready, bool in_front, Job *job)
 {
-    Error e = ready->own ? start_own(ready, &job->last) :
+    Error e = ready->own ? start_own(ready, in_front, &job->last) :
               b2h_process_start(ready->path, (const char **)ready->args.items, ready->input, ready->output, ready->error,
                                 &job->last);
 
@@ -336,7 +336,7 @@ static bool start_all(const Line *line, Ready *ready, Job *job)
         if (e == OK && i < line->count - 1)
             e = b2h_pipe_create(&ready[i + 1].input, &ready[i].output);
         if (e == OK)
-            e = start_command(&ready[i], job);
+            e = start_command(&ready[i], !line->background, job);
         if (e != OK)
             return fail_with(ready[i].args.items[0], e);
     }

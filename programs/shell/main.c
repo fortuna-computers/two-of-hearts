@@ -9,6 +9,8 @@
 
 #define LINE_MOST 65536 /* bytes, with the zero. The arguments of a program have at most 16 KB */
 
+bool is_in_front;
+
 static Error read_byte(char *byte)
 {
     Error e;
@@ -86,8 +88,8 @@ static int run_typed(void)
 
 int main(int count, char **args)
 {
-    /* The shell starts itself so, to run one of its own commands as a program. */
-    if (count > 2 && strcmp(args[1], "--command") == 0) {
+    is_in_front = count > 2 && strcmp(args[1], COMMAND_IN_FRONT) == 0;
+    if (is_in_front || (count > 2 && strcmp(args[1], COMMAND) == 0)) {
         const OwnCommand *command = command_find(args[2]);
 
         return command ? command_run(command, count - 2, args + 2) : RESULT_USAGE;

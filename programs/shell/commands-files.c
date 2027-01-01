@@ -45,19 +45,6 @@ static int count_characters(const char *text)
     return count;
 }
 
-static void size_to_text(uint64_t size, char text[32])
-{
-    char digits[24];
-    int length = snprintf(digits, sizeof digits, "%llu", (unsigned long long)size);
-
-    for (int i = 0; i < length; i++) {
-        if (i > 0 && (length - i) % 3 == 0)
-            *text++ = ',';
-        *text++ = digits[i];
-    }
-    *text = '\0';
-}
-
 /* A line of the long list. folder: the one that it is in. label: what shows in place of its name. */
 static void show_item(const char *folder, const B2hFileInfo *item, const char *label, int name_width)
 {

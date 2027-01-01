@@ -299,9 +299,17 @@ class Screen:
         self.rows, self.row, self.column = [""], 0, 0
         self._unread = ""
 
-    def resize(self, columns):
-        self.columns = columns
-        self.rows = [row[:columns] for row in self.rows]
+    def _change_screen(self, other):
+        """To the one for full screens, which begins empty, or back to what was there."""
+        if other:
+            self._kept = self.rows, self.row, self.column
+            self.rows, self.row, self.column = [""] * self.row_count, 0, 0
+        else:
+            self.rows, self.row, self.column = self._kept
+
+    def resize(self, columns, rows=None):
+        self.columns, self.row_count = columns, rows or self.row_count
+        self.rows = [row[:columns] for row in self.rows][:rows]
         self.column = min(self.column, columns - 1)
 
     def write(self, text):
@@ -346,7 +354,11 @@ class Screen:
         elif code == "G":
             self.column = int(number) - 1
         elif code == "H":
-            self.row = self.column = 0
+            row, column = number.split(";") if number else (1, 1)
+            self.row, self.column = int(row) - 1, int(column) - 1
+            self.rows += [""] * (self.row + 1 - len(self.rows))
+        elif number == "?1049":
+            self._change_screen(other=code == "h")
         elif code == "J":
             self.rows = [""] * (self.row + 1)
         else:
@@ -403,10 +415,12 @@ class Terminal:
         self._wait(lambda: self.screen.rows[self.screen.row].rstrip() == (start + text).rstrip()
                    and self.screen.column == column, lambda: repr((start + text, column)))
 
-    def resize(self, columns):
-        self.screen.resize(columns)
+    def resize(self, columns, rows=None):
+        self.screen.resize(columns, rows)
         with self._computer.open_database(f"{self.path}/settings", WRITE) as settings:
             settings["columns"] = columns
+            if rows:
+                settings["rows"] = rows
 
     def check_settings(self, lines):
         """lines: as programs get it, and not as at the prompt."""
@@ -607,7 +621,7 @@ def test_tab(computer):
         t.type("\x15pl x" + LEFT * 2 + "\t")  # in the middle
         t.wait_line("play  x", 5)
         t.type("\x15\x0ce\t\t")
-        t.wait_screen(PROMPT + "e", "echo  env  exit", PROMPT + "e")
+        t.wait_screen(PROMPT + "e", "echo  edit  env  exit", PROMPT + "e")
         t.type("\x15\x0cecho so\t\t")
         t.wait_screen(PROMPT + "echo song", "song1.mp3  song2.mp3", PROMPT + "echo song")
         t.type("\x15\x0cecho accents/\t\t")

@@ -47,7 +47,7 @@ void view_restart_line(void);
 void view_move_in_line(unsigned column);
 void view_clear(void);
 
-/* ---- Text with colors (output.c) ---- */
+/* ---- Text with colors (rows.c) ---- */
 
 /* A byte from COLOR_MARK on changes the color of what follows. */
 #define COLOR_MARK 0x10

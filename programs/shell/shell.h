@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../../kshell/key.h" /* also for what is built without the shell's folders: init, and a test */
 #include "program-types.h" /* Stream */
 #include "res2h/res2h.h"
 
@@ -15,6 +16,8 @@
 /* The results of what didn't come to run, or didn't end by itself. */
 #define RESULT_FAILED 1
 #define RESULT_USAGE 2
+
+#define ESCAPE_MS 50 /* without a byte for so long, an ESC was the key, and not the start of a code */
 
 /* ---- words.c: a line into commands, without the system ---- */
 
@@ -101,7 +104,26 @@ void terminal_set_front(const int *numbers, int count); /* Ctrl-C goes to them *
 void terminal_take_back(void);
 
 unsigned terminal_columns(void);
-Stream *terminal_size_changes(void); /* a message when there may be another number of columns */
+unsigned terminal_rows(void);
+Stream *terminal_size_changes(void); /* a message when there may be another size */
+
+/* For one of the shell's own commands, which is a program of its own: finds the terminal, also when its input is another.
+ * The two above need it. Only if is_in_front. */
+Error terminal_open(void);
+
+/* The other screen, empty, and each key at once; ctrl_c_as_key: Ctrl-C too. And all back. */
+void terminal_take_screen(bool ctrl_c_as_key);
+void terminal_leave_screen(void);
+
+/* ---- full-screen.c: the keys of a command that takes the whole screen ---- */
+
+/* After terminal_open. From here on "stop" doesn't end the command by itself. After an error nothing has changed. */
+Error full_screen_begin(bool ctrl_c_as_key);
+void full_screen_end(void);
+
+/* The next key, or KEY_NEW_SCREEN for another size. `show` is called when no more keys wait, before waiting for one.
+ * False: the command must end, because of a "stop" or since the terminal is gone. */
+bool full_screen_key(KshellKey *key, void (*show)(void));
 
 /* ---- typing.c ---- */
 
@@ -109,6 +131,10 @@ Stream *terminal_size_changes(void); /* a message when there may be another numb
 Error typing_read(const char **text);
 
 /* ---- run.c ---- */
+
+/* The shell starts itself with one of these, to run one of its own commands as a program. */
+#define COMMAND "--command"
+#define COMMAND_IN_FRONT "--command-in-front" /* is_in_front */
 
 /* From here on "stop" ends the children too. The shell ends if it fails. */
 Error run_begin(void);
@@ -161,10 +187,29 @@ bool path_is_folder(const char *full);
 /* Whether the stream is this side, "input" or "output", of the program's terminal. */
 bool stream_is_terminal(Stream *stream, const char *side);
 
+/* Whether what is there opens as a database. */
+bool path_is_database(const char *full);
+
+/* Opens what is at the path of this word to read its text. NULL after saying why. */
+Stream *path_open_text(const char *command, const char *word);
+
+/* One read of a stream. The buffer, from malloc, grows for a longer message. */
+typedef struct {
+    char *bytes;
+    size_t room;
+} Buffer;
+Error stream_read_piece(Stream *stream, Buffer *buffer, size_t *got);
+
+/* Whether a terminal may get it. A line end and a tab are text, and so is the return before a line end. */
+bool character_is_text(uint32_t character);
+
+/* With commas: 1,234. */
+void size_to_text(uint64_t size, char text[32]);
+
 /* Asks in the terminal, and reads one key. Only `y` is true. */
 bool terminal_confirm(const char *question);
 
-/* ---- commands-files.c, commands-copy.c, commands-text.c ---- */
+/* ---- commands-files.c, commands-copy.c, commands-text.c, commands-edit.c, commands-more.c ---- */
 
 int command_ls(int count, char **args);
 int command_rm(int count, char **args);
@@ -173,6 +218,11 @@ int command_cp(int count, char **args);
 int command_mv(int count, char **args);
 int command_cat(int count, char **args);
 int command_write(int count, char **args);
+int command_edit(int count, char **args);
+int command_more(int count, char **args);
+
+/* What `cat` does with these paths, or with the input if there are none, for the command of this name. */
+int text_copy(const char *command, int count, char **paths, bool force);
 
 /* ---- commands-basic.c ---- */
 
@@ -218,6 +268,9 @@ void toml_write_document(const Value *root);
 
 /* A single value that isn't a list or object, as it is written after "=". */
 void toml_write_simple(const Value *value);
+
+/* Set for one of the shell's own commands that runs in front in the shell's terminal: it may take the keys. */
+extern bool is_in_front;
 
 /* Set by `exit`: the shell ends with the result of this line. */
 extern bool must_exit;

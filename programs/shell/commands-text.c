@@ -29,8 +29,8 @@ typedef struct {
     Stream *stream;
     bool terminal;
     Error error; /* of the first write that failed: then nothing more is written */
-    char *buffer;
-    size_t room;
+    Buffer buffer;
+    const char *command; /* for what is said */
 } Output;
 
 static void write_out(Output *out, const char *bytes, size_t size)
@@ -70,8 +70,7 @@ static void show_character(Text *t, Output *out, const char *bytes, size_t size,
     end_carriage_return(t, out);
     if (character == '\r') {
         t->carriage_return = true;
-    } else if (character == '\n' || character == '\t' ||
-               (character != UTF8_INVALID && character >= ' ' && (character < 0x7f || character >= 0xa0))) {
+    } else if (character_is_text(character)) {
         add_text(t, out, bytes, size);
     } else {
         t->bad = true;
@@ -114,20 +113,11 @@ static void end_text(Text *t, Output *out)
 static Error pass(Stream *stream, const char *name, Text *t, Output *out, bool messages)
 {
     for (;;) {
-        size_t got = 0;
-        Error e = res2h_stream_read(stream, out->buffer, out->room, &got, FOREVER);
+        size_t got;
+        Error e = stream_read_piece(stream, &out->buffer, &got);
 
-        if (e == ERROR_STREAM_MESSAGE_TOO_LONG && got > out->room) {
-            char *larger = realloc(out->buffer, got);
-
-            if (!larger)
-                return ERROR_NO_MEMORY;
-            out->buffer = larger;
-            out->room = got;
-            continue;
-        }
         if (e == ERROR_STREAM_LOST) {
-            command_fail("cat", name, res2h_error_text(e));
+            command_fail(out->command, name, res2h_error_text(e));
             continue;
         }
         if (e != OK) {
@@ -138,10 +128,10 @@ static Error pass(Stream *stream, const char *name, Text *t, Output *out, bool m
             return e == ERROR_STREAM_END ? OK : e;
         }
         if (!out->terminal) {
-            write_out(out, out->buffer, got);
+            write_out(out, out->buffer.bytes, got);
         } else {
-            show_text(t, out, out->buffer, got);
-            if (messages && (got == 0 || out->buffer[got - 1] != '\n')) {
+            show_text(t, out, out->buffer.bytes, got);
+            if (messages && (got == 0 || out->buffer.bytes[got - 1] != '\n')) {
                 end_text(t, out);
                 write_out(out, "\n", 1);
                 t->last = '\n';
@@ -169,11 +159,11 @@ static int cat_open(Stream *stream, const char *name, Output *out, bool force, b
     bool file = named && e == OK && info.type == RES2H_BLOCK;
 
     if (e != OK)
-        return command_fail("cat", name, res2h_error_text(e));
+        return command_fail(out->command, name, res2h_error_text(e));
     if (info.type == RES2H_DATABASE) /* one that isn't a file gives its text too */
-        return command_fail("cat", name, "a database: use dbget");
+        return command_fail(out->command, name, "a database: use dbget");
     if (is_output(stream, out->stream))
-        return command_fail("cat", name, "it is the output");
+        return command_fail(out->command, name, "it is the output");
 
     /* A file is looked at as a whole before anything of it shows. */
     if (file && out->terminal && !force) {
@@ -181,11 +171,11 @@ static int cat_open(Stream *stream, const char *name, Output *out, bool force, b
 
         e = pass(stream, name, &check, out, false);
         if (e == OK && check.bad)
-            return command_fail("cat", name, "not text; cat -f shows it anyway");
+            return command_fail(out->command, name, "not text; cat -f shows it anyway");
         if (e == OK)
             e = res2h_stream_move(stream, 0, FROM_START, NULL);
         if (e != OK)
-            return command_fail("cat", name, res2h_error_text(e));
+            return command_fail(out->command, name, res2h_error_text(e));
     }
 
     Text text = { .last = '\n' };
@@ -194,7 +184,7 @@ static int cat_open(Stream *stream, const char *name, Output *out, bool force, b
     if (out->terminal && text.last != '\n')
         write_out(out, "\n", 1);
     if (e != OK)
-        return command_fail("cat", name, res2h_error_text(e));
+        return command_fail(out->command, name, res2h_error_text(e));
     if (file && out->terminal && info.size == 0)
         write_out(out, "empty\n", 6);
     if (!file && text.bad && !force)
@@ -202,31 +192,12 @@ static int cat_open(Stream *stream, const char *name, Output *out, bool force, b
     return 0;
 }
 
-/* A database that isn't a file can't be opened as a stream. */
-static bool is_database(const char *full)
-{
-    Database *db;
-
-    if (res2h_db_open(full, OPEN_READ, &db, NULL, 0) != OK)
-        return false;
-    res2h_db_close(db);
-    return true;
-}
-
 static int cat_path(const char *word, Output *out, bool force)
 {
-    char full[PATH_SIZE];
-    Stream *stream;
+    Stream *stream = path_open_text(out->command, word);
 
-    if (!path_full("cat", word, full))
+    if (!stream)
         return RESULT_FAILED;
-    if (path_is_folder(full))
-        return command_fail("cat", word, "a folder");
-
-    Error e = res2h_stream_open(full, OPEN_READ, &stream, FOREVER);
-
-    if (e != OK)
-        return command_fail("cat", word, is_database(full) ? "a database: use dbget" : res2h_error_text(e));
 
     int result = cat_open(stream, word, out, force, true);
 
@@ -234,24 +205,31 @@ static int cat_path(const char *word, Output *out, bool force)
     return result;
 }
 
+int text_copy(const char *command, int count, char **paths, bool force)
+{
+    int result = 0;
+    Output out = { .stream = b2h_program_output(), .buffer = { malloc(PIECE), PIECE }, .command = command };
+
+    if (!out.buffer.bytes)
+        return command_fail(command, "the text", res2h_error_text(ERROR_NO_MEMORY));
+    out.terminal = stream_is_terminal(out.stream, "output");
+    if (count == 0)
+        result = cat_open(b2h_program_input(), "the input", &out, force, false);
+    for (int i = 0; i < count && out.error == OK; i++)
+        if (cat_path(paths[i], &out, force) != 0)
+            result = RESULT_FAILED;
+    free(out.buffer.bytes);
+    if (out.error != OK && out.error != ERROR_STREAM_NO_READER) /* who read it had enough */
+        result = command_fail(command, "the output", res2h_error_text(out.error));
+    return result;
+}
+
 int command_cat(int count, char **args)
 {
     bool force = count > 1 && strcmp(args[1], "-f") == 0;
-    int first = force ? 2 : 1, result = 0;
-    Output out = { .stream = b2h_program_output(), .buffer = malloc(PIECE), .room = PIECE };
+    int first = force ? 2 : 1;
 
-    if (!out.buffer)
-        return command_fail("cat", "the text", res2h_error_text(ERROR_NO_MEMORY));
-    out.terminal = stream_is_terminal(out.stream, "output");
-    if (count == first)
-        result = cat_open(b2h_program_input(), "the input", &out, force, false);
-    for (int i = first; i < count && out.error == OK; i++)
-        if (cat_path(args[i], &out, force) != 0)
-            result = RESULT_FAILED;
-    free(out.buffer);
-    if (out.error != OK && out.error != ERROR_STREAM_NO_READER) /* who read it had enough */
-        result = command_fail("cat", "the output", res2h_error_text(out.error));
-    return result;
+    return text_copy("cat", count - first, args + first, force);
 }
 
 /* ---- write ---- */
@@ -279,7 +257,7 @@ int command_write(int count, char **args)
     if (e == ERROR_FILE_NOT_FOUND)
         e = res2h_stream_open(full, OPEN_WRITE | OPEN_CREATE, &stream, FOREVER);
     if (e != OK)
-        return command_fail("write", args[1], is_database(full) ? "a database: use dbset" : res2h_error_text(e));
+        return command_fail("write", args[1], path_is_database(full) ? "a database: use dbset" : res2h_error_text(e));
 
     size_t size = strlen(args[2]);
     char *line = malloc(size + 1); /* in one piece: a message */

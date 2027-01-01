@@ -23,23 +23,33 @@ static void set_lines(bool lines)
     res2h_db_set_bool(settings, "echo", lines);
 }
 
-Error terminal_begin(void)
+/* watched: the key whose changes terminal_size_changes tells of, "" for all. */
+static Error open_settings(const char *watched)
 {
-    const char *folder = b2h_pty_own();
     char path[PATH_SIZE + 16];
 
-    if (!folder || !stream_is_terminal(b2h_program_input(), "input"))
-        return OK;
-    snprintf(path, sizeof path, "%s/settings", folder);
+    snprintf(path, sizeof path, "%s/settings", b2h_pty_own());
 
     Error e = res2h_db_open(path, OPEN_WRITE, &settings, NULL, 0);
 
-    if (e != OK)
-        return e;
-    e = res2h_db_subscribe(settings, "columns", &size_changes);
+    return e == OK ? res2h_db_subscribe(settings, watched, &size_changes) : e;
+}
+
+Error terminal_begin(void)
+{
+    if (!stream_is_terminal(b2h_program_input(), "input"))
+        return OK;
+
+    Error e = open_settings("columns");
+
     if (e == OK && atexit(terminal_give) != 0)
         e = ERROR_NO_MEMORY;
     return e;
+}
+
+Error terminal_open(void)
+{
+    return open_settings("");
 }
 
 bool terminal_is_there(void)
@@ -67,6 +77,23 @@ void terminal_set_front(const int *numbers, int count)
     save();
 }
 
+void terminal_take_screen(bool ctrl_c_as_key)
+{
+    set_lines(false);
+    res2h_db_set_bool(settings, "ctrl_c_as_key", ctrl_c_as_key);
+    save();
+    fputs("\x1b[?1049h", stdout); /* it also keeps the cursor */
+}
+
+void terminal_leave_screen(void)
+{
+    fputs("\x1b[?1049l", stdout);
+    fflush(stdout);
+    set_lines(true);
+    res2h_db_set_bool(settings, "ctrl_c_as_key", false);
+    save();
+}
+
 /* One that crashed put nothing back. */
 void terminal_take_back(void)
 {
@@ -82,12 +109,22 @@ void terminal_take_back(void)
     fflush(stdout);
 }
 
+static unsigned get_size(const char *key, int64_t otherwise)
+{
+    int64_t size = otherwise;
+
+    res2h_db_get_int(settings, key, &size);
+    return (unsigned)size;
+}
+
 unsigned terminal_columns(void)
 {
-    int64_t columns = 80;
+    return get_size("columns", 80);
+}
 
-    res2h_db_get_int(settings, "columns", &columns);
-    return (unsigned)columns;
+unsigned terminal_rows(void)
+{
+    return get_size("rows", 24);
 }
 
 Stream *terminal_size_changes(void)

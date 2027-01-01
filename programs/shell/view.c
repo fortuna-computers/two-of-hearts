@@ -10,12 +10,20 @@
 #include "utilities/utf8.h"
 
 #define LEAST_COLUMNS 20 /* in fewer, a prompt and a line have no room, and what shows is wrong */
+#define LEAST_ROWS 4
 
 unsigned view_columns(void)
 {
     unsigned columns = terminal_columns();
 
     return columns > LEAST_COLUMNS ? columns : LEAST_COLUMNS;
+}
+
+unsigned view_rows(void)
+{
+    unsigned rows = terminal_rows();
+
+    return rows > LEAST_ROWS ? rows : LEAST_ROWS;
 }
 
 void view_write(KshellColor color, const char *text, size_t size)
@@ -26,7 +34,7 @@ void view_write(KshellColor color, const char *text, size_t size)
         uint32_t character;
         size_t bytes = utf8_decode(text + at, size - at, &character);
 
-        if (cable_can_show(character))
+        if (character == '\n' || cable_can_show(character))
             fwrite(text + at, 1, bytes, stdout);
         else
             putchar('?');
@@ -39,6 +47,11 @@ void view_write(KshellColor color, const char *text, size_t size)
 void view_print(KshellColor color, const char *text)
 {
     view_write(color, text, strlen(text));
+}
+
+void view_move(unsigned column, unsigned row)
+{
+    printf("\x1b[%u;%uH", row + 1, column + 1);
 }
 
 void view_restart_line(void)

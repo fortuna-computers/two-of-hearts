@@ -1366,3 +1366,11 @@
   title: "Init: the first program, which opens the shell, and later the window manager"
   parent: "11"
   done: 2027-01-01
+- id: "11.10.5"
+  title: "The shell: `edit` and `more`"
+  parent: "11.10"
+  done: 2027-01-01
+- id: "11.10"
+  title: "Our own shell, first version: much like DOS, it only runs commands"
+  parent: "11"
+  done: 2027-01-01

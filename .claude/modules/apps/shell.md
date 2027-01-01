@@ -14,7 +14,11 @@ How it behaves: `doc/user/shell.md`. Each task of 11.10 adds its files.
 | `programs/shell/complete.c` | Tab: commands, paths, keys of a database |
 | `programs/shell/view.c` | Kshell's `view_*` functions, as codes to the output |
 | `programs/shell/terminal.c` | The settings of the pty: keys or whole lines, who gets Ctrl-C, the size |
-| `kshell/line.c`, `cable-codes.c` | Compiled in: the line and the earlier ones, bytes to keys |
+| `programs/shell/full-screen.c` | The keys of `edit` and `more`, from the pty itself, with "stop" and a new size |
+| `programs/shell/commands-edit.c`, `commands-more.c` | `edit`: opens and saves what the editor edits; `more`: reads a text for `less.c` |
+| `programs/shell/platform.h` | In place of the kernel's, for `kshell/editor.c` |
+| `kshell/line.c`, `cable-codes.c`, `editor.c`, `less.c`, `rows.c` | Compiled in: the line and the earlier ones, bytes to keys, the editor, the mode for long output, a text in rows |
+| `test/user/shell-edit.py` | The tests of `edit` and `more` |
 | `programs/shell/words.c` | A line into commands, its last word for Tab, a word with its quotes, and whether a name fits a pattern. Needs no system |
 | `programs/shell/wildcards.c` | The paths that a word stands for, and lists of texts |
 | `programs/shell/run.c` | Finding the programs, the files, starting, waiting, the background |
