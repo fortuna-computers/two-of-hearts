@@ -27,8 +27,8 @@ others, the Nano has all. Of the userland, only small test programs exist; they 
 
 The libraries are in levels, each on the one below. Built so far: most of
 [`res2h`](../developer/res2h.md), the first functions of the standard [C library](c-library.md), inside it, the first
-groups of [`base2h`](../developer/b2h-program.md) (the program itself, other programs, signals, folders and links, keyboard and mouse, settings), the first part of
-[`soundfiles`](../developer/soundfiles.md), and `beep` (`library/`):
+groups of [`base2h`](../developer/b2h-program.md) (the program itself, other programs, signals, folders, links, keyboard, mouse, settings and sound), and the first part of
+[`soundfiles`](../developer/soundfiles.md):
 
 - **`res2h`**, the resource library, manages resources; its functions `res2h_` do only that. A resource has a full path, and is a stream, a block or a
   database. The library opens, reads, writes, closes, moves and copies them. It is nearly the kernel's calls.
@@ -146,14 +146,14 @@ The common code above the drivers.
 
 ### Libraries for programs
 
-Code that runs in the program, in `library/`. Of `beep.h` a program gets only what it calls.
+Code that runs in the program, in `library/`.
 
 - [res2h.h](../developer/res2h.md): opens, reads and changes anything by its path. It is a shared library, `res2h.1`
 - [wavfile.h](../developer/soundfiles.md#wavfileh): reads a WAV file, in the shared library `soundfiles.1`
 - [midifile.h](../developer/soundfiles.md#midifileh): reads a MIDI file, message by message, in the same library
 - [mp3.h](../developer/soundfiles.md#mp3h): reads an MP3 file, in the same library
 - [mod.h](../developer/soundfiles.md#modh): plays a ProTracker module (MOD), in the same library
-- [beep.h](audio.md#beeph): a short beep
+- [b2h-sound.h](../developer/b2h-sound.md): samples, notes, the volume and a beep, in the shared library `base2h.1`
 
 ### Other headers
 

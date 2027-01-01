@@ -160,6 +160,8 @@ LIBRARIES_library-input   := base2h.1 res2h.1
 LIBRARIES_try-input       := base2h.1 res2h.1
 LIBRARIES_library-settings := base2h.1 res2h.1
 LIBRARIES_try-settings    := base2h.1 res2h.1
+LIBRARIES_library-sound   := base2h.1 res2h.1
+LIBRARIES_try-sound       := base2h.1 res2h.1
 C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
@@ -230,13 +232,8 @@ $(addprefix $(BUILD)/test/programs/,vfork-fast.o posix-threads-fast.o): CFLAGS =
 
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
-# The libraries for programs, in one archive: a program gets only what it calls. Made from nothing, or ar
-# would keep the objects of files that were deleted. $(LIBRARY) is another one, of the PC.
-PROGRAM_LIBRARY := $(BUILD)/library/library.a
+# What is linked into the libraries of the tests (library/shared/mark.c). $(LIBRARY), of the PC, says its own flags.
 $(BUILD)/library/%.o: CFLAGS = $(PROGRAM_CFLAGS)
-$(PROGRAM_LIBRARY): $(call object,$(wildcard library/*.c)) library
-	@rm -f $@
-	$(AR) rcs $@ $(filter %.o,$^)
 
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
               $(wildcard kernel/*.c kernel/audio/*.c kernel/bluetooth/*.c kernel/copy/*.c kernel/fs/*.c kernel/input/*.c kernel/input/layouts/*.c kernel/net/*.c kernel/pc-link/*.c kernel/process/*.c kernel/resolver/*.c kernel/screen/*.c kernel/settings/*.c kernel/utilities/*.c kshell/*.c platform/pc/*.c \
@@ -395,7 +392,7 @@ $(BUILD)/%.o: %.c Makefile
 $(foreach folder,$(BUILD)/test/programs $(NANO)/programs,$(folder)/undefined.prog $(folder)/not-named.prog): \
     private PROGRAM_LDFLAGS := $(filter-out -Wl$(comma)--no-undefined,$(PROGRAM_LDFLAGS))
 
-$(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_COMMON) $(PROGRAM_LIBRARY)
+$(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_COMMON)
 	$(CC) $(PROGRAM_LDFLAGS) -o $@ $(filter-out %.1,$^) $(NAMED_FLAGS)
 
 $(BUILD)/test/programs/%.1: $(BUILD)/test/libraries/%.o $(addprefix $(BUILD)/,library/shared/mark.o test/programs/gcc-calls.o)
@@ -530,20 +527,14 @@ $(NANO)/programs/%.o: test/programs/%.c
 
 $(addprefix $(NANO)/programs/,vfork-fast.o posix-threads-fast.o): PROGRAM_CFLAGS := $(PROGRAM_CFLAGS:-Og=-O2)
 
-NANO_PROGRAM_LIBRARY := $(NANO)/programs/library/library.a
-
 $(NANO)/programs/library/%.o: library/%.c
 	@mkdir -p $(@D)
 	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) -c -o $@ $<
 
-$(NANO_PROGRAM_LIBRARY): $(patsubst %.c,$(NANO)/programs/%.o,$(wildcard library/*.c))
-	riscv32-esp-elf-ar rcs $@ $^
-
 # Without max-page-size, 4 to 8 KB would be lost in memory between the code and the variables of each file.
 NANO_PROGRAM_LDFLAGS := -Wl,-z,relro -Wl,-z,max-page-size=128
 
-$(NANO)/programs/%.prog: $(NANO)/programs/%.o $(addprefix $(NANO)/programs/,start.o gcc-calls.o resources.o) \
-                         $(NANO_PROGRAM_LIBRARY)
+$(NANO)/programs/%.prog: $(NANO)/programs/%.o $(addprefix $(NANO)/programs/,start.o gcc-calls.o resources.o)
 	$(NANO_PROGRAM_CC) $(PROGRAM_LDFLAGS) $(NANO_PROGRAM_LDFLAGS) -o $@ $(filter-out %.1,$^) $(NAMED_FLAGS)
 
 $(NANO)/programs/libraries/%.o: test/libraries/%.c
@@ -570,7 +561,7 @@ $(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done
 	@touch $@
 
-$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/sound-files/*.mod test/libraries/*.[ch] library/*.[ch] kernel/*.h) library $(NANO)/lib.made
+$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/sound-files/*.mod test/libraries/*.[ch] kernel/*.h) $(NANO)/lib.made
 	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs && mkdir $(NANO)/programs/small && \
 	    for file in $(NANO)/programs/*.prog $(NANO)/programs/*.1; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done

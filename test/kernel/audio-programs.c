@@ -1,4 +1,4 @@
-/* The sound of programs: beep() of library/, and a program's own instrument, from a program to the speaker,
+/* The sound of programs: a beep, and a program's own instrument, from a program to the speaker,
  * with a driver whose pieces end when the test says. */
 #include "audio-driver.h"
 #include "driver.h"

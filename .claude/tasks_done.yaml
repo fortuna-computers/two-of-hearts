@@ -1202,3 +1202,7 @@
   title: "MOD files: micromod and our reader, brought from Ace of Clubs (`sdk/mod`)"
   parent: "10"
   done: 2027-01-01
+- id: "9.1.10"
+  title: "`base2h`: sound, in place of `library/beep.c`"
+  parent: "9.1"
+  done: 2027-01-01

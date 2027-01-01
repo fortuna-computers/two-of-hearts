@@ -26,7 +26,7 @@ How it works: `doc/internals/audio.md`.
 | File | What it has |
 |---|---|
 | `kernel/instrument.h` | `Instrument`, and the message that hands one over: for the kernel and programs |
-| `library/beep.h`, `beep.c` | `beep()`, for programs |
+| `library/base2h/sound.h`, `sound.c`, `notes.c`, `instruments.h` | Sound for programs, in `base2h.1`: samples, notes, the volume, the beep |
 | `kernel/audio/audio.h`, `audio.c` | `/dev/audio`, the thread, the driver's calls and events, the part |
 | `kernel/audio/samples.h`, `samples.c` | The streams of `data`: ring, conversion, their places |
 | `kernel/audio/notes.h`, `notes.c` | The streams of `midi`: queue, places, the synthesizer; the notes of `do audio note` and `drum` |
@@ -42,7 +42,8 @@ How it works: `doc/internals/audio.md`.
 | `test/kernel/audio-driver.h` | A speaker whose pieces end when the test says |
 | `test/kernel/audio-samples.c`, `audio-wav.c`, `audio-mixer.c` | `data`, from the write to the speaker; the header; the mixer |
 | `test/kernel/audio-notes.c` | `midi` and the actions, from the write to the speaker. Only in the emulator |
-| `test/kernel/audio-programs.c`, `test/programs/use-sound.c` | `beep()` and an own instrument, from a program. Only in the emulator |
+| `test/kernel/audio-programs.c`, `test/programs/use-sound.c` | The beep's bytes and an own instrument, from a program. Only in the emulator |
+| `test/kernel/library-sound.c`, `test/programs/library-sound.c`, `try-sound.c` | The functions of `base2h`, and their try-out |
 | `test/kernel/audio-settings.c` | `settings`, to the driver and the card |
 | `test/pc/audio.c` | The whole kernel, into the sound file, and `build/audio-demo.wav` for the ear |
 | `test/kernel/audio-midi.c` | Each message, and every instrument. Only in the emulator |
@@ -152,7 +153,7 @@ How it works: `doc/internals/audio.md`.
   - It never waits, and returns an error that most programs can ignore, such as when no stream is free.
   - `instrument_to_midi` only fills in the bytes; the program writes them. Why: they can go into a `.mid` file too.
   - The instrument's format and that function are in `kernel/instrument.h`, for the kernel and programs. Why: one definition, and the kernel has no code that only programs use.
-  - The library's file is `beep.h`, not `sound.h`. Why: `sound` is the driver.
+  - The library's file is `beep.h`, not `sound.h`. Why: `sound` is the driver. Since 9.1.10 the file is `base2h/sound.h`: one header for each group, and `beep()` is `b2h_sound_beep()`.
 
 - **2026-12-30, Programs use the libraries for sound files as in Ace (10.2 to 10.5, 10.7).** (Andre.) Each format has its reader, with the same functions: open a file or a block of memory, read samples, jump, tell the position, close. `audiofile` is above them and finds the format by the first bytes; it is what most programs use. The functions: `../ace-of-clubs/doc/developer/audiofile.md`, `wav.md`, `mp3.md`, `mod.md`, `xm.md`.
 

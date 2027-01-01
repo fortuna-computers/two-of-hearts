@@ -11,5 +11,6 @@
 #include "program.h"
 #include "settings.h"
 #include "signal.h"
+#include "sound.h"
 
 #endif

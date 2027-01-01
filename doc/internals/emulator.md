@@ -468,8 +468,6 @@ Programs run through the [platform interface](platform.md#code_run), each in a k
 and are put in memory by the [same loader](platform.md#code_load) as on the Nano. They are compiled for the PC's processor, without
 Linux's C library. Those in `test/programs/` are made by `make test`, one `.prog` file for each
 `.c`, in `build/pc/test/programs/`.
-The libraries for programs, in `library/`, become `build/pc/library/library.a`, linked into each one, which
-gets only what it calls.
 The [shared libraries](platform.md#libraries) of the tests are in `test/libraries/`: `numbers.c` becomes `numbers.1`, beside the
 programs. Which program uses which is in the `Makefile`, in `libraries-used`.
 The [C library](c-library.md), which the system has in `/rom/lib`, is in `build/pc/lib/`.

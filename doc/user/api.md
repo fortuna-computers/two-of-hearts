@@ -146,7 +146,7 @@ The other calls have no library yet.
 
 | Call | | |
 |---|---|---|
-| [`beep`](#sound) | plays a short beep | now |
+| [`b2h_sound_...`](#sound) | plays samples and notes, the volume and a beep | now |
 | [`instrument_to_midi`](#sound) | makes the message of a program's own instrument | now |
 
 ## What is common to all
@@ -603,24 +603,31 @@ look for what is wrong: what a program needs from the computer has a path.
 
 ## Sound
 
-Status: **now**. All the rules: [beep.h](../internals/audio.md#beeph) and
+Status: **now**. All the rules: [b2h-sound.h](../developer/b2h-sound.md) and
 [instrument.h](../internals/audio.md#instrumenth).
 
-These two aren't calls of the kernel: they are code that runs in the program.
+These aren't calls of the kernel: they are code that runs in the program.
 
 ```c fragment
-Error beep(void);
+Error b2h_sound_open(int rate, int channels, int bits, B2hSound **sound);
+Error b2h_sound_write(B2hSound *sound, const void *samples, size_t size,
+                      uint32_t limit_ms);
+Error b2h_sound_notes_open(B2hNotes **notes);
+Error b2h_sound_notes_play(B2hNotes *notes, int note, int strength);
+Error b2h_sound_set_volume(int volume);
+Error b2h_sound_beep(void);
 void instrument_to_midi(uint8_t kind, uint8_t number,
                         const Instrument *instrument,
                         uint8_t to[MIDI_INSTRUMENT_SIZE]);
 ```
 
-- `beep` plays a short beep and never waits. It goes on after the program ends.
+- The `b2h_sound_` functions, of [`base2h`](../developer/b2h-sound.md), play samples and notes, read and change the
+  volume, and beep.
 - `instrument_to_midi` fills in the message that gives a stream of
   [`/dev/audio/midi`](../internals/audio.md#devaudiomidi) an instrument of the program's. The program writes it.
   `kind` is `MIDI_INSTRUMENT` or `MIDI_DRUM`.
 
-Samples and notes are played through [`/dev/audio`](../internals/audio.md), with the streams.
+Programs may also use [`/dev/audio`](../internals/audio.md) by itself, with the streams.
 
 ## What has no call
 

@@ -1,6 +1,5 @@
 /* Makes sound, in the way that the letter of its second argument says. Returns 0, or the line of the first
  * thing that wasn't as it should. */
-#include "beep.h"
 #include "instrument.h"
 #include "resources.h"
 
@@ -10,9 +9,15 @@
             return __LINE__; \
     } while (0)
 
+/* The beep, by its bytes, as this program has no library: instrument 0 of our bank, and a note of it. */
 static int beeps(Error expected)
 {
-    NEED(beep() == expected);
+    static const uint8_t bytes[] = { 0xb0, 0x00, 0x01, 0xc0, 0x00, 0x90, 0x51, 0x64 };
+    Stream *notes;
+
+    NEED(stream_open("/dev/audio/midi", OPEN_WRITE, &notes, 0) == expected);
+    if (expected == OK)
+        NEED(stream_write(notes, bytes, sizeof bytes, NULL, 0) == OK && stream_close(notes) == OK);
     return 0;
 }
 

@@ -24,16 +24,16 @@ samples in `/dev/audio/data`, and notes in `/dev/audio/midi`. The volume is in `
 - [synth.h](#synthh)
 - [midi.h](#midih)
 - [instrument.h](#instrumenth)
-- [beep.h](#beeph)
 - [Inside](#inside)
 - [Tests](#tests)
 
 ## From a program
 
-A beep takes one call of [`beep.h`](#beeph):
+A program uses `base2h`, which has functions for samples, notes, the volume and a beep
+([b2h-sound.h](../developer/b2h-sound.md)). A beep takes one call:
 
 ```c fragment
-beep();
+b2h_sound_beep();
 ```
 
 A program's own instrument is an [`Instrument`](#a-programs-own-instrument), from which
@@ -126,7 +126,8 @@ stream_write(notes, end, sizeof end, NULL, FOREVER);
 stream_close(notes);
 ```
 
-A beep, which ends by itself, so nobody has to wait for it. [`beep()`](#beeph) does this; another note is
+A beep, which ends by itself, so nobody has to wait for it.
+[`b2h_sound_beep`](../developer/b2h-sound.md#the-beep) does this; another note is
 played the same way:
 
 ```c fragment
@@ -694,20 +695,6 @@ void instrument_to_midi(uint8_t kind, uint8_t number,
 Writes [the message](#a-programs-own-instrument) that hands over an instrument, for the program to write to
 `/dev/audio/midi` or into a `.mid` file. `kind`: `MIDI_INSTRUMENT` or `MIDI_DRUM`. It checks nothing.
 
-## beep.h
-
-A library for programs, `library/beep.h`.
-
-### beep
-
-```c fragment
-Error beep(void);
-```
-
-A short beep, instrument 0 of [our bank](#our-bank), mixed with what else plays. It never waits, and the beep
-goes on after the program ends. Most programs can ignore the error: `ERROR_TOO_MANY_OPEN` when 8 streams of
-notes are open, and the others of [opening `/dev/audio/midi`](#devaudiomidi).
-
 ## Inside
 
 The thread `audio` is created at the first open or note, with the module's memory, and both stay. While something
@@ -746,8 +733,10 @@ On the Nano `synth.c` is compiled for speed (`-O2`, in `platform/nano/kernel.cma
   `audio-wav.c` and `audio-mixer.c` test those two alone.
 - `test/kernel/audio-notes.c` does the same for `/dev/audio/midi` and the actions. Only in the emulator, for
   lack of room on the board.
-- `test/kernel/audio-programs.c` starts a program that calls `beep()` and hands over its own instrument
+- `test/kernel/audio-programs.c` starts a program that writes the beep and hands over its own instrument
   (`test/programs/use-sound.c`), with the same driver. Only in the emulator.
+- `test/kernel/library-sound.c` starts a program that calls each function of sound of `base2h`
+  (`test/programs/library-sound.c`). In the emulator it records what is played, and on the Nano it looks at the part.
 - `test/kernel/audio-settings.c` changes the settings, with that driver and a card in memory, and looks at what
   the driver and the card get. `test/pc/restart.c` checks the volume after a restart.
 - `test/pc/audio.c` runs the whole kernel, and looks for what was written in the emulator's sound file. It

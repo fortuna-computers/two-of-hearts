@@ -68,3 +68,9 @@ def test_process_stopped_while_it_waits(computer):
     program.ask_to_stop()
     end = program.wait(soon())
     check(end == Ended("stopped", None), f"it ends by the stop: {end}, after {text}")
+
+
+def test_sound(computer):
+    # Only its third part: all of it takes longer than the board's tests may wait.
+    text = check_try_out(computer, "try-sound", "3")
+    check(text.splitlines() == ["A scale on the piano.", "all done"], f"what it wrote: {text}")
