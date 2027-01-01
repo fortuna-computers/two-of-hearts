@@ -402,7 +402,9 @@ own. After each one, the programs that it left are ended, and all in `/tmp` is r
 - **`@not_threads`** before a test leaves it out of `make test-threads`, where a program that never calls the kernel can't
   be ended.
 - Use only `/tmp`, not the card, which on the Nano has the user's files. What can only be on the card, such as a library,
-  gets a name that nobody else uses, and is removed in every outcome. Don't open kshell and don't restart the computer.
+  gets a name that nobody else uses, and is removed in every outcome. Don't open kshell.
+- **`@restarts`** before a test that restarts the computer: it returns after the link has ended, and the runner waits
+  until the computer answers again. No other test restarts it.
 
 **Without [init](init.md)**, which would have the keyboard and the screen: the emulator gets `--no-init`, and on the Nano
 `do init stop` comes right after each start. Whoever tries by hand a program that reads the keyboard also needs one of the

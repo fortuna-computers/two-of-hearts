@@ -1,12 +1,12 @@
-/* base2h, by programs that use the library: test/programs/library-program.c, library-folders.c and
- * library-input.c. What it exports: test/pc/library-names.sh. */
+/* base2h, by programs that use the library: test/programs/library-program.c, library-folders.c, library-input.c and
+ * library-small.c. What it exports: test/pc/library-names.sh. */
 #include "program-tests.h"
 
 #include "input/key.h"
 #include "input/layout.h"
 
-static void *folders_program, *input_program;
-static size_t folders_size, input_size;
+static void *folders_program, *input_program, *small_program;
+static size_t folders_size, input_size, small_size;
 
 static void run(const void *file, size_t size, const char *letter, const char *more, const char **env,
                 const char *folder)
@@ -62,6 +62,19 @@ static void run_folders(const char *letter, const char *more)
     run(folders_program, folders_size, letter, more, NULL, NULL);
 }
 
+static void run_small(const char *letter, const char *more)
+{
+    run(small_program, small_size, letter, more, NULL, NULL);
+}
+
+static void check_small_log(void)
+{
+    CHECK(logged_times("library-base2h: small: one line\n") > 0);
+    CHECK(logged_times("library-base2h: small: first of two\n") > 0);
+    CHECK(logged_times("library-base2h: small: second of two\n") > 0);
+    CHECK(logged_times("library-base2h: LLLL") > 0 && logged_times("END") == 0); /* the long one is cut */
+}
+
 void kernel_main(void)
 {
     const char *env[] = { "A=1", "B=two", "EMPTY=", NULL };
@@ -69,6 +82,7 @@ void kernel_main(void)
     program_tests_init("library-program");
     folders_program = program_file("library-folders", &folders_size);
     input_program = program_file("library-input", &input_size);
+    small_program = program_file("library-small", &small_size);
     put("/tmp/library-program.prog", program, program_size);
     for (int i = 0; i < 2; i++) { /* the second time, all has been there once */
         size_t before = settled_memory();
@@ -83,6 +97,8 @@ void kernel_main(void)
         run_input("k", kernel_key_names());
         for (const char *letter = "m\0b\0l\0"; *letter; letter += 2)
             run_input(letter, NULL);
+        for (const char *letter = "c\0u\0r\0l\0"; *letter; letter += 2)
+            run_small(letter, NULL);
         if (i > 0)
             check_memory(before);
     }
@@ -95,5 +111,13 @@ void kernel_main(void)
     run_folders("h", "l");
     log_info("test", "100 files listed in %u us", (unsigned)((time_now_us() - start - nothing) / 10));
     run_folders("h", "r");
+
+    check_small_log();
+    start = time_now_us();
+    run_small("h", "n");
+    nothing = time_now_us() - start;
+    start = time_now_us();
+    run_small("h", "u");
+    log_info("test", "the uptime read in %u ns", (unsigned)(time_now_us() - start - nothing));
     test_end();
 }

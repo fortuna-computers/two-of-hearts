@@ -2,7 +2,9 @@
 
 The module `system` (`kernel/system.c`) has the small devices, and keeps the time that they and the files
 show. It has no header: everything is reached by a path. Programs too can open them, as any
-[stream](stream.md) or [database](database.md).
+[stream](stream.md) or [database](database.md). With `base2h` there are functions for the
+[clock](../developer/b2h-clock.md), [restarting](../developer/b2h-power.md), [random bytes](../developer/b2h-random.md)
+and [the log](../developer/b2h-log.md).
 
 | Path | What it is |
 |---|---|

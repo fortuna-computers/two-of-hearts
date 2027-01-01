@@ -1210,3 +1210,7 @@
   title: "`base2h`: network"
   parent: "9.1"
   done: 2027-01-01
+- id: "9.1.9"
+  title: "`base2h`: clock, power, random and log"
+  parent: "9.1"
+  done: 2027-01-01

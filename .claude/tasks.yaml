@@ -193,11 +193,6 @@
           planned: true
           model: sonnet
           needs: ["7.33", "9.1.4"]
-        - id: "9.1.9"
-          title: "`base2h`: clock, power, random and log"
-          planned: true
-          model: sonnet
-          needs: ["9.1.5"]
         - id: "9.1.12"
           title: "`base2h`: Wi-Fi"
           planned: true

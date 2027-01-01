@@ -63,6 +63,7 @@ base2h.1_NEEDS := res2h.1
 base2h.1_FILES := $(LIBRARY_SHARED) \
     $(addprefix library/base2h/,program.c entry.c folder.c link.c date.c events.c keyboard.c mouse.c settings.c log.c \
         own.c waiting.c signals.c process.c sound.c notes.c \
-        address.c error-words.c network-entry.c connection.c server.c udp.c) \
+        address.c error-words.c network-entry.c connection.c server.c udp.c \
+        clock.c power.c random.c) \
     library/shared/folder-key.c kernel/utilities/utf8.c \
     $(addprefix $(MUSL)/src/env/,__environ.c getenv.c setenv.c putenv.c unsetenv.c clearenv.c)

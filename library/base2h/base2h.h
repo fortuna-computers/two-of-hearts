@@ -4,12 +4,16 @@
 #ifndef BASE2H_H
 #define BASE2H_H
 
+#include "clock.h"
 #include "folder.h"
 #include "keyboard.h"
+#include "log.h"
 #include "mouse.h"
 #include "network.h"
+#include "power.h"
 #include "process.h"
 #include "program.h"
+#include "random.h"
 #include "settings.h"
 #include "signal.h"
 #include "sound.h"

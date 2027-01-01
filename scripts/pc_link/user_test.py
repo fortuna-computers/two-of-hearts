@@ -68,6 +68,12 @@ def not_threads(test):
     return test
 
 
+def restarts(test):
+    """Marks a test that restarts the computer, and returns after the link ended."""
+    test.restarts = True
+    return test
+
+
 # ---- The computers ----
 
 class UserEmulator:
@@ -243,7 +249,8 @@ def _run_test(test, path, connect, again):
         before = _list_programs(computer)
         outputs = _keep_outputs(computer)
         test(computer)
-        computer.part("pc-link")  # or a crash that its last step caused would be the next test's
+        if not hasattr(test, "restarts"):
+            computer.part("pc-link")  # or a crash that its last step caused would be the next test's
         computer.close()
         problem = None
     except Exception as error:
@@ -253,7 +260,9 @@ def _run_test(test, path, connect, again):
     finally:
         computer.link.close()  # which ends what the test left
     try:
-        with connect(False) as computer:
+        with connect(False) as computer:  # which waits until it answers
+            if hasattr(test, "restarts"):
+                computer.run("init", "stop")  # as after each start
             _end_programs(computer, before)
             _empty_folder(computer, "/tmp")
     except LinkError as error:

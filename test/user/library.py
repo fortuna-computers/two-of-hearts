@@ -1,8 +1,8 @@
 """The try-out programs of our libraries: each says what it does, and ends with "all done"."""
 import socket
 
-from pc_link import Ended
-from pc_link.user_test import check, program_file, soon
+from pc_link import Ended, LinkEnded
+from pc_link.user_test import check, program_file, restarts, soon
 
 
 def check_try_out(computer, name, *arguments):
@@ -97,3 +97,21 @@ def test_network(computer):
     check("127.0.0.1 asks, from port " in text, f"who asked: {text}")
     end = server.wait(soon())
     check(end == Ended("finished", 0), f"the server ends well: {end}")
+
+
+def test_small(computer):
+    text = check_try_out(computer, "try-small")
+    check(len([x for x in text.splitlines() if " UTC, up for " in x]) == 5, f"5 times: {text}")
+    computer.wait_log("try-small was here", soon())
+
+
+@restarts
+def test_restart(computer):
+    computer.write_file("/tmp/try-small.prog", program_file("try-small"))
+    computer.start_program("/tmp/try-small.prog", "restart")
+    computer.wait_log("kernel: restarting", soon())
+    try:
+        computer.wait_log("a line that never comes", soon())
+    except LinkEnded:  # which the board may only see as silence
+        return
+    check(False, "the computer didn't restart")

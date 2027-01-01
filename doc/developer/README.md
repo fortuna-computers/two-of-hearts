@@ -14,6 +14,10 @@ There is no SDK yet: programs are compiled in this repository, as its test progr
 - [b2h-settings.h](b2h-settings.md): a program's settings, read with a default and saved
 - [b2h-sound.h](b2h-sound.md): samples, notes, the volume and a beep
 - [b2h-network.h](b2h-network.md): the network: connections, servers, the addresses of a name, and UDP
+- [b2h-clock.h](b2h-clock.md): the date and time, and the time since the start
+- [b2h-power.h](b2h-power.md): restarts the computer
+- [b2h-random.h](b2h-random.md): random bytes
+- [b2h-log.h](b2h-log.md): writes in the log
 - [soundfiles](soundfiles.md): reads sound files: WAV, MP3, MOD and MIDI
 
 ## The libraries
@@ -25,7 +29,7 @@ A program doesn't call the kernel by itself. Two libraries of our own do it:
   the kernel.
 - **`base2h`**, our C library, knows what each thing is, such as a folder, a program or a sound. Its functions begin with
   `b2h_`. So far: the program itself, other programs, signals, folders and links, the keyboard and the mouse, settings,
-  sound, and the network.
+  sound, the network, the clock, restarting, random bytes and the log.
 
 `res2h` also has the part of the [standard C library](../internals/c-library.md) that needs no files: `malloc`, `strlen`,
 `qsort` and the like. There is no `printf` yet. Others are for one job, such as
