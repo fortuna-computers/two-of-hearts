@@ -86,6 +86,9 @@ CONFIG_LWIP_DHCPS=n
 # Its data in the PSRAM: one full connection may have over 100 KB, and the internal RAM is for the
 # drivers that need it.
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# Packets that arrived over Wi-Fi too, until the program reads them: without this they stay in the
+# internal RAM, and three connections that nobody reads silence the C6.
+CONFIG_LWIP_L2_TO_L3_COPY=y
 # Any number: with a limit, 127.0.0.1 loses packets.
 CONFIG_LWIP_LOOPBACK_MAX_PBUFS=0
 # Above our 32: visitors not yet accepted, old connections, DHCP and DNS count too.

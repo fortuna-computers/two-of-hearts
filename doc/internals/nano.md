@@ -907,9 +907,8 @@ itself, and any other address is `ERROR_NETWORK_UNREACHABLE`. An IPv6 address, a
 | One UDP message | 65,507 bytes. From another computer only up to 1472: lwIP throws away those that come in pieces |
 
 - **Memory.** The data is in the PSRAM. The start takes 10 KB of internal memory, once.
-- **Data that isn't read** is the exception, over Wi-Fi: it waits in the internal memory, up to 69 KB for each
-  connection. With three such connections at once what the C6's link needs runs out: the C6 falls silent
-  ([When it fails](#when-it-fails)), and the network is gone.
+- **Data that isn't read** waits in the PSRAM too. Over Wi-Fi each packet arrives in the internal memory, which the
+  C6's link needs, and is copied out of it (`CONFIG_LWIP_L2_TO_L3_COPY`).
 - **Speed.** On `127.0.0.1`, 1 MB each way at the same time takes 0.25 s. Over Wi-Fi, near the access point, about
   4 MB/s from the Nano and 5 to it, or 2 and 3 at the same time. A ping to it takes 3.5 ms, and 7.5 while it sends.
 - **An old connection** stays in lwIP for 2 minutes after its end, 200 bytes, at most 64 with the open
@@ -1146,8 +1145,8 @@ It ends with `RESULT: ok` if no byte was wrong and no connection was lost, whate
 the same program varied from 3.0 to 5.5 MB/s within an hour.
 
 - `--damage` must count one wrong byte, and so end with `RESULT: failed`.
-- `--stalled` opens up to three connections that the test never reads, and fills each. Today it ends with
-  `RESULT: failed` at the third, because [the C6 falls silent](#network).
+- `--stalled` opens up to three connections that the test never reads, and fills each. The free internal memory must
+  stay the same.
 
 A test leaves what it created in the kernel behind, such as threads and parts, so it can't count on finding the
 kernel as it started, unless it is `fresh`. Its own variables always start as they should.
