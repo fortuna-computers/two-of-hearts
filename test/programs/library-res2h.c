@@ -386,6 +386,32 @@ static int take_lock(void)
     return 0;
 }
 
+/* ---- Given to who runs already, here itself ---- */
+
+static int given(void)
+{
+    char path[48] = "/proc/", digits[12];
+    int at = sizeof digits - 1;
+    Stream *s, *taken;
+    char byte;
+
+    digits[at] = '\0';
+    for (int rest = process_own()->number; rest; rest /= 10)
+        digits[--at] = (char)('0' + rest % 10);
+    strcat(strcat(path, digits + at), "/shared/given");
+
+    NEED(put("/tmp/given", LETTERS) == OK && res2h_stream_open("/tmp/given", OPEN_READ, &s, 0) == OK);
+    NEED(res2h_stream_read(s, &byte, 1, NULL, 0) == OK && byte == 'a');
+    NEED(res2h_give(BAD, path) == ERROR_BAD_REQUEST);
+    NEED(res2h_give(HANDLE(s), "/tmp/elsewhere") == ERROR_NOT_SUPPORTED);
+    NEED(res2h_give(HANDLE(s), path) == OK && res2h_give(HANDLE(s), path) == ERROR_FILE_EXISTS);
+    NEED(res2h_stream_close(s) == OK && res2h_stream_open(path, OPEN_READ, &taken, 0) == OK);
+    NEED(res2h_stream_read(taken, &byte, 1, NULL, 0) == OK && byte == 'b'); /* the same position */
+    NEED(res2h_stream_close(taken) == OK);
+    NEED(res2h_stream_open(path, OPEN_READ, &taken, 0) == ERROR_FILE_NOT_FOUND && !taken);
+    return 0;
+}
+
 /* ---- What the parent gave ---- */
 
 static int give(void)
@@ -447,6 +473,7 @@ int main(int count, char **args)
     case 't': return take_lock();
     case 'g': return give();
     case 'c': return get_given();
+    case 'v': return given();
     }
     return -1;
 }

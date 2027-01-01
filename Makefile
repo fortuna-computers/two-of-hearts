@@ -156,6 +156,7 @@ LIBRARIES_try-folders     := base2h.1 res2h.1
 LIBRARIES_try-process     := base2h.1 res2h.1
 LIBRARIES_library-network := base2h.1 res2h.1
 LIBRARIES_try-network     := base2h.1 res2h.1
+LIBRARIES_try-give        := base2h.1 res2h.1
 LIBRARIES_library-wifi    := base2h.1 res2h.1
 LIBRARIES_try-wifi        := base2h.1 res2h.1
 LIBRARIES_soundfiles-mp3    := soundfiles.1 res2h.1

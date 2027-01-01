@@ -1242,3 +1242,11 @@
   title: "`res_give`, call 49: a program puts what it has open in a `shared`, and the first that opens the path takes it"
   parent: "7.32"
   done: 2027-01-01
+- id: "7.32.2"
+  title: "`res2h_give`, and `b2h_network_take` for a connection that another program gave"
+  parent: "7.32"
+  done: 2027-01-01
+- id: "7.32"
+  title: "A program gives something that it has open, such as a connection, to another that already runs"
+  parent: "7"
+  done: 2027-01-01

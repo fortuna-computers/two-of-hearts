@@ -111,15 +111,6 @@
       planned: true
       model: opus
       needs: ["9.1.9"]
-    - id: "7.32"
-      title: "A program gives something that it has open, such as a connection, to another that already runs"
-      designed: true
-      design: .claude/modules/kernel/ipc.md
-      subtasks:
-        - id: "7.32.2"
-          title: "`res2h_give`, and `b2h_network_take` for a connection that another program gave"
-          planned: true
-          needs: ["7.32.1"]
     - id: "7.16"
       title: "`bluetooth`"
       designed: true

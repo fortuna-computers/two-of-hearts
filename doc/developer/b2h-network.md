@@ -50,6 +50,7 @@ of it. `ERROR_NETWORK_NONE`: no network is connected.
 - [b2h_network_end_sending](#b2h_network_end_sending), [b2h_network_close](#b2h_network_close)
 - [b2h_network_serve](#b2h_network_serve), [b2h_network_visitor](#b2h_network_visitor),
   [b2h_network_serve_end](#b2h_network_serve_end)
+- [b2h_network_take](#b2h_network_take)
 - [b2h_network_addresses](#b2h_network_addresses)
 - [b2h_udp_open](#b2h_udp_open), [b2h_udp_send](#b2h_udp_send), [b2h_udp_receive](#b2h_udp_receive),
   [b2h_udp_close](#b2h_udp_close)
@@ -262,6 +263,44 @@ void b2h_network_serve_end(B2hServer *server);
 
 Frees the port. The visitors that were taken stay; the others are closed. NULL does nothing.
 
+## b2h_network_take
+
+### Synopsis
+
+```c fragment
+Error b2h_network_take(const char *path, B2hConnection **connection);
+```
+
+### Description
+
+Takes a connection or a visitor that another program gave with [`res2h_give`](res2h.md#res2h_give), at that path. It is
+then used and closed as any other. The giver closes its own with `b2h_network_close`, which closes only its own.
+
+A server that hands its visitors to a worker that already runs, here program 20:
+
+```c fragment
+/* The server */
+b2h_network_visitor(server, &visitor, FOREVER);
+res2h_give(b2h_network_handle(visitor), "/proc/20/shared/visitor1");
+b2h_network_close(visitor);
+b2h_message_send(to_worker, "/proc/20/shared/visitor1",
+                 strlen("/proc/20/shared/visitor1"), FOREVER);
+
+/* The worker */
+b2h_message_receive(from_server, path, sizeof path - 1, &got, NULL, FOREVER);
+path[got] = '\0';
+b2h_network_take(path, &visitor);
+```
+
+### Return value
+
+`OK`, and `*connection`. After an error it is NULL.
+
+- `ERROR_FILE_NOT_FOUND`: nothing is there, or somebody took it already.
+- `ERROR_WRONG_TYPE`: what was there isn't such a connection. A stream, such as a file, or a connection that was opened
+  by a short path such as `/net/tcp/example.com:80`, was taken, and is closed. A block or a database stays.
+- `ERROR_FILE_READ_ONLY`: the giver could only read it, such as a server. It stays.
+
 ## b2h_network_addresses
 
 ### Synopsis
@@ -433,4 +472,5 @@ int main(void)
 }
 ```
 
-`test/programs/try-network.c` is a larger one: it serves a page to a browser, and gets one.
+`test/programs/try-network.c` is a larger one: it serves a page to a browser, and gets one. `test/programs/try-give.c`
+is a server that gives its visitors to a worker.

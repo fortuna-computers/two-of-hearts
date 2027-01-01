@@ -44,6 +44,10 @@ Error b2h_network_connect(const char *address, uint16_t port, B2hConnection **co
 /* Doesn't wait: sending and receiving do, and give the reason if it fails. */
 Error b2h_network_connect_start(const char *address, uint16_t port, B2hConnection **connection);
 
+/* A connection or a visitor that another program gave with res2h_give, at that path. It is taken, and closed here as any
+ * other. ERROR_WRONG_TYPE: what was there isn't such a connection; it was taken, and is closed. */
+Error b2h_network_take(const char *path, B2hConnection **connection);
+
 /* Returns when all is on its way. sent, which can be NULL, is how much is, also after an error. */
 Error b2h_network_send(B2hConnection *connection, const void *from, size_t size, size_t *sent, uint32_t limit_ms);
 

@@ -28,7 +28,7 @@ static B2hFileType type_of(const char *text)
 {
     static const char *const names[] = {
         [B2H_FILE] = "file",     [B2H_FOLDER] = "folder", [B2H_LINK] = "link",
-        [B2H_STREAM] = "stream", [B2H_BLOCK] = "block",   [B2H_DATABASE] = "database",
+        [B2H_STREAM] = "stream", [B2H_BLOCK] = "block",   [B2H_DATABASE] = "database", [B2H_GIVEN] = "given",
     };
 
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)

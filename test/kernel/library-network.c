@@ -9,8 +9,9 @@
 void kernel_main(void)
 {
     program_tests_init("library-network");
+    put("/tmp/library-network.prog", program, program_size); /* one of them starts another */
     drivers_start(network_only());
-    for (const char *letter = "e\0c\0m\0b\0s\0t\0i\0u\0U\0w\0"; *letter; letter += 2)
+    for (const char *letter = "e\0c\0m\0b\0s\0t\0i\0u\0U\0w\0g\0"; *letter; letter += 2)
         check_works(letter, NULL, NULL);
     drivers_stop();
     test_end();

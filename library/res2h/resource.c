@@ -1,4 +1,4 @@
-/* res2h: what the parent gave, and what works on anything that is open. */
+/* res2h: what is handed between programs, and what works on anything that is open. */
 #include "res2h.h"
 
 #include "calls.h"
@@ -17,6 +17,11 @@ Error res2h_get_inherited_block(const char *label, Block **block)
 Error res2h_get_inherited_database(const char *label, Database **db)
 {
     return (Error)kernel_call(CALL_GET_INHERITED, HANDLE_DATABASE, (long)label, (long)db, 0, 0, 0);
+}
+
+Error res2h_give(Handle *handle, const char *path)
+{
+    return (Error)kernel_call(CALL_RES_GIVE, (long)handle, (long)path, 0, 0, 0, 0);
 }
 
 static Res2hType type_of(ResourceType type)

@@ -794,6 +794,167 @@ static int no_network(void)
     return 0;
 }
 
+/* ---- Given to another program ---- */
+
+#define PROGRAM "/tmp/library-network.prog"
+
+static bool reads(Stream *s, void *to, size_t size)
+{
+    size_t at = 0, got;
+
+    while (at < size) {
+        if (res2h_stream_read(s, (char *)to + at, size - at, &got, LIMIT_MS) != OK)
+            return false;
+        at += got;
+    }
+    return true;
+}
+
+/* The second program: accepts a visitor and gives it to the first, at the path. It tells the first the port, and what
+ * it saw of the visitor. */
+static int giver(const char *path)
+{
+    uint16_t port;
+    B2hServer *server = serve(NULL, &port);
+    B2hConnection *visitor;
+    B2hConnectionInfo info;
+
+    NEED(server && res2h_stream_write(b2h_program_output(), &port, sizeof port, NULL, LIMIT_MS) == OK);
+    NEED(b2h_network_visitor(server, &visitor, LIMIT_MS) == OK && b2h_network_info(visitor, &info) == OK);
+    NEED(res2h_give(b2h_network_handle(visitor), path) == OK);
+    b2h_network_close(visitor);
+    b2h_network_serve_end(server);
+    NEED(res2h_stream_write(b2h_program_output(), &info, sizeof info, NULL, LIMIT_MS) == OK);
+    return 0;
+}
+
+static void in_own_shared(char path[128], const char *name)
+{
+    strcat(strcat(strcpy(path, b2h_process_shared()), "/"), name);
+}
+
+/* A visitor of the second program, taken when that one has closed it and ended. */
+static int from_another(void)
+{
+    char path[128];
+    Stream *output, *from;
+    uint16_t port;
+    int number;
+    B2hEnd end;
+    B2hConnection *mine, *visitor;
+    B2hConnectionInfo there, here, client;
+
+    in_own_shared(path, "visitor");
+    const char *args[] = { "library-network", "G", path, NULL };
+
+    NEED(b2h_pipe_create(&from, &output) == OK);
+    NEED(b2h_process_start(PROGRAM, args, NULL, output, NULL, &number) == OK);
+    NEED(res2h_stream_close(output) == OK);
+    NEED(reads(from, &port, sizeof port) && b2h_network_connect(HERE, port, &mine, LIMIT_MS) == OK);
+    NEED(reads(from, &there, sizeof there));
+    NEED(b2h_process_wait(number, &end, LIMIT_MS) == OK && end.how == B2H_FINISHED && end.result == 0);
+    NEED(res2h_stream_close(from) == OK);
+
+    NEED(b2h_network_take(path, &visitor) == OK);
+    NEED(b2h_network_info(visitor, &here) == OK && b2h_network_info(mine, &client) == OK);
+    NEED(here.state == B2H_OPEN && is(&here.here, there.here.address, there.here.port));
+    NEED(is(&here.there, there.there.address, there.there.port) && there.there.port == client.here.port);
+    NEED(sends(mine, "question") && receives(visitor, "question"));
+    NEED(sends(visitor, "answer") && receives(mine, "answer"));
+    NEED(b2h_network_end_sending(visitor) == OK && ends(mine));
+    b2h_network_close(visitor);
+    b2h_network_close(mine);
+
+    NEED(b2h_network_take(path, &visitor) == ERROR_FILE_NOT_FOUND && !visitor);
+    NEED(nothing_left());
+    return 0;
+}
+
+/* Puts what is at `from` in `path`, and closes it here. */
+static bool give_stream(const char *from, unsigned how, const char *path)
+{
+    Stream *s;
+
+    return res2h_stream_open(from, how, &s, LIMIT_MS) == OK && res2h_give(HANDLE(s), path) == OK &&
+           res2h_stream_close(s) == OK;
+}
+
+static Error take_error(const char *path)
+{
+    B2hConnection *c = NULL;
+    Error e = b2h_network_take(path, &c);
+
+    if (e == OK)
+        b2h_network_close(c);
+    else if (c)
+        return ERROR_TEST_FAILED;
+    return e;
+}
+
+/* Given before it is connected; and what is no connection. */
+static int given_here(void)
+{
+    char path[128], from[160], digits[8];
+    uint16_t port;
+    B2hServer *server = serve(HERE, &port);
+    B2hConnection *mine, *taken, *visitor;
+
+    in_own_shared(path, "given");
+    NEED(server && b2h_network_connect_start(HERE, port, &mine) == OK);
+    NEED(res2h_give(b2h_network_handle(mine), path) == OK);
+    b2h_network_close(mine);
+    NEED(b2h_network_take(path, &taken) == OK && waits(b2h_network_handle(taken), WAIT_WRITE, LIMIT_MS));
+    NEED(state_is(taken, B2H_OPEN) && b2h_network_visitor(server, &visitor, LIMIT_MS) == OK);
+    NEED(sends(taken, "one") && receives(visitor, "one") && sends(visitor, "two") && receives(taken, "two"));
+    b2h_network_close(visitor);
+    b2h_network_close(taken);
+
+    /* The server's own stream can't be written, so it stays. */
+    NEED(res2h_give(b2h_network_serve_handle(server), path) == OK);
+    NEED(take_error(path) == ERROR_FILE_READ_ONLY && take_error(path) == ERROR_FILE_READ_ONLY);
+    NEED(res2h_remove(path) == OK && take_error(path) == ERROR_FILE_NOT_FOUND);
+
+    /* A connection by its short path is taken, and closed. */
+    int at = sizeof digits - 1;
+
+    digits[at] = '\0';
+    for (unsigned rest = port; rest; rest /= 10)
+        digits[--at] = (char)('0' + rest % 10);
+    strcat(strcpy(from, "/net/tcp/" HERE ":"), digits + at);
+    NEED(give_stream(from, OPEN_WRITE, path) && b2h_network_visitor(server, &visitor, LIMIT_MS) == OK);
+    NEED(take_error(path) == ERROR_WRONG_TYPE && take_error(path) == ERROR_FILE_NOT_FOUND && ends(visitor));
+    b2h_network_close(visitor);
+    b2h_network_serve_end(server);
+
+    /* Files, one with a path longer than any of a connection. */
+    strcpy(from, "/tmp/network-given-");
+    memset(from + strlen(from), 0, sizeof from - strlen(from));
+    for (int length = 0; length < 2; length++) {
+        NEED(give_stream(from, OPEN_WRITE | OPEN_CREATE, path));
+        NEED(take_error(path) == ERROR_WRONG_TYPE && take_error(path) == ERROR_FILE_NOT_FOUND);
+        NEED(res2h_remove(from) == OK);
+        if (length == 0)
+            memset(from + strlen(from), 'x', 80);
+    }
+
+    /* A database isn't a stream, so it stays. */
+    Database *db;
+
+    NEED(res2h_db_open("/tmp/network-given.toml", OPEN_WRITE | OPEN_CREATE, &db, NULL, 0) == OK);
+    NEED(res2h_give(HANDLE(db), path) == OK && res2h_db_close(db) == OK);
+    NEED(take_error(path) == ERROR_WRONG_TYPE && res2h_remove(path) == OK);
+    NEED(res2h_remove("/tmp/network-given.toml") == OK);
+    NEED(nothing_left());
+    return 0;
+}
+
+static int given_away(void)
+{
+    int result = from_another();
+
+    return result ? result : given_here();
+}
+
 int main(int count, char **args)
 {
     if (count < 2)
@@ -810,6 +971,8 @@ int main(int count, char **args)
     case 'u': return udp_messages();
     case 'U': return udp_threads();
     case 'w': return wait_for_all();
+    case 'g': return given_away();
+    case 'G': return giver(args[2]);
     case 'C': return fake_connects();
     case 'N': return fake_names();
     case 'L': return fake_late();

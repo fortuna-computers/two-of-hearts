@@ -26,7 +26,8 @@ the like are read from the text, as the kernel does. Links on the way are follow
 
 ```c fragment
 typedef enum { B2H_FILE, B2H_FOLDER, B2H_LINK,
-               B2H_STREAM, B2H_BLOCK, B2H_DATABASE } B2hFileType;
+               B2H_STREAM, B2H_BLOCK, B2H_DATABASE,
+               B2H_GIVEN } B2hFileType;
 
 typedef struct {
     char name[NAME_SIZE];
@@ -38,7 +39,8 @@ typedef struct {
 ```
 
 A `B2hFileInfo` has about 800 bytes: keep it out of the stack of a thread that has little. In `/` and `/dev`, everything
-says that it is a folder.
+says that it is a folder. `B2H_GIVEN` is something open that a program [gave](res2h.md#res2h_give) and nobody has taken
+yet.
 
 ## Functions
 

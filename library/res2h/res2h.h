@@ -36,6 +36,10 @@ Error res2h_get_inherited_stream(const char *label, Stream **stream);
 Error res2h_get_inherited_block(const char *label, Block **block);
 Error res2h_get_inherited_database(const char *label, Database **db);
 
+/* Gives something open to a program that already runs: puts it under this new name in a `shared` folder, where the
+ * first program that opens the path takes it. The handle stays, and is closed as always. */
+Error res2h_give(Handle *handle, const char *path);
+
 /* ---- As a stream ---- */
 
 /* Waits for the first byte, or a message, and gives what there is. got can be NULL. ERROR_STREAM_END: no more. */

@@ -107,6 +107,14 @@ def test_network(computer):
     check(end == Ended("finished", 0), f"the server ends well: {end}")
 
 
+def test_give(computer):
+    """Three visitors of a server on localhost, each given to a worker that was already running."""
+    text = check_try_out(computer, "try-give", str(free_port()))
+    for number in (1, 2, 3):
+        line = f'visitor {number} got "the worker heard: hello {number}"'
+        check(line in text.splitlines(), f"{line!r} in what it wrote: {text}")
+
+
 def test_wifi_list(computer):
     """Only the list: joining would take the computer out of its network. All of it takes 10 s, so it is stopped."""
     if "wifi" not in [entry.name for entry in computer.list("/net")]:

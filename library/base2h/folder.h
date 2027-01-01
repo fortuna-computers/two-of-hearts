@@ -15,7 +15,7 @@
 /* The library exports what is declared from here on, and nothing else of its own. */
 #pragma GCC visibility push(default)
 
-typedef enum { B2H_FILE, B2H_FOLDER, B2H_LINK, B2H_STREAM, B2H_BLOCK, B2H_DATABASE } B2hFileType;
+typedef enum { B2H_FILE, B2H_FOLDER, B2H_LINK, B2H_STREAM, B2H_BLOCK, B2H_DATABASE, B2H_GIVEN } B2hFileType;
 
 typedef struct {
     char name[NAME_SIZE];

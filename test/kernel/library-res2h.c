@@ -52,7 +52,7 @@ void kernel_main(void)
     for (int i = 0; i < 2; i++) { /* the second time, all has been there once */
         size_t before = settled_memory();
 
-        for (const char *letter = "s\0m\0b\0d\0k\0i\0w\0e\0"; *letter; letter += 2)
+        for (const char *letter = "s\0m\0b\0d\0k\0i\0w\0e\0v\0"; *letter; letter += 2)
             check_works(letter, NULL, NULL);
         test_lock();
         test_inherited();

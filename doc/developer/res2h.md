@@ -80,7 +80,7 @@ after an error. [`res2h_error_text`](#res2h_error_text) gives it in words. In al
 
 - [HANDLE](#handle), [res2h_info](#res2h_info), [res2h_wait](#res2h_wait), [res2h_flush](#res2h_flush)
 - [res2h_lock, res2h_unlock](#res2h_lock-res2h_unlock)
-- [res2h_get_inherited_...](#res2h_get_inherited_), [res2h_error_text](#res2h_error_text)
+- [res2h_get_inherited_...](#res2h_get_inherited_), [res2h_give](#res2h_give), [res2h_error_text](#res2h_error_text)
 
 ## res2h_stream_open
 
@@ -808,6 +808,31 @@ is the same each time, and to be closed once. More: [What a program inherits](..
 
 - `ERROR_NOT_FOUND`: nothing was given with this label, or it is closed already.
 - `ERROR_WRONG_TYPE`: it isn't a stream, block or database, whichever was asked.
+
+## res2h_give
+
+### Synopsis
+
+```c fragment
+Error res2h_give(Handle *handle, const char *path);
+```
+
+### Description
+
+Gives a stream, block or database that is open to a program that already runs: puts it under a new name in a `shared`
+folder, such as `/proc/20/shared/visitor1`. The first program that opens that path, with `res2h_stream_open` or its
+sisters, takes it: the same open thing, with the same position in a file. The name then goes away. The handle stays, and
+is closed as always. Tell the other program the path, for example in a message. A connection is taken with
+[`b2h_network_take`](b2h-network.md#b2h_network_take). More:
+[Giving something open](../internals/ipc.md#giving-something-open).
+
+### Return value
+
+- `ERROR_BAD_REQUEST`: a handle that isn't open.
+- `ERROR_WRONG_TYPE`: a listing of keys.
+- `ERROR_FILE_EXISTS`: the name is taken.
+- `ERROR_NOT_SUPPORTED`: the folder isn't a `shared`.
+- `ERROR_GONE`: the program or thread of that `shared` has ended.
 
 ## res2h_error_text
 

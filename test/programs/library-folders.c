@@ -126,6 +126,19 @@ static int empty(void)
     b2h_folder_close(folder);
     b2h_folder_close(second);
     b2h_folder_close(NULL);
+
+    /* Something given, until it is taken. */
+    char given[64];
+    Stream *s;
+
+    strcat(strcpy(given, b2h_process_shared()), "/given");
+    NEED(put("/tmp/folders-given", "x") == OK);
+    NEED(res2h_stream_open("/tmp/folders-given", OPEN_READ, &s, 0) == OK);
+    NEED(res2h_give(HANDLE(s), given) == OK && res2h_stream_close(s) == OK);
+    NEED(listed(b2h_process_shared(), "given", NULL) && item.type == B2H_GIVEN);
+    NEED(info(given) == OK && item.type == B2H_GIVEN);
+    NEED(res2h_stream_open(given, OPEN_READ, &s, 0) == OK && res2h_stream_close(s) == OK);
+    NEED(res2h_remove("/tmp/folders-given") == OK);
     return 0;
 }
 

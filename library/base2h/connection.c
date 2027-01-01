@@ -88,6 +88,55 @@ Error connection_of_visitor(const char *folder, B2hConnection **connection)
     return OK;
 }
 
+/* The folder of a connection whose `data` was opened by this path. false: it isn't such a path. */
+static bool folder_of(const char *path, char folder[NETWORK_PATH_SIZE])
+{
+    static const char all[] = TCP "/", data[] = "/data";
+    size_t length = strlen(path);
+
+    if (length < sizeof all - 1 + sizeof data || strncmp(path, all, sizeof all - 1) != 0 ||
+        strcmp(path + length - (sizeof data - 1), data) != 0)
+        return false;
+
+    size_t folder_length = length - (sizeof data - 1);
+    const char *name = path + sizeof all - 1;
+
+    /* Its `settings` must fit too. */
+    if (folder_length + sizeof "/settings" > NETWORK_PATH_SIZE || memchr(name, '/', folder_length - (sizeof all - 1)))
+        return false;
+    memcpy(folder, path, folder_length);
+    folder[folder_length] = '\0';
+    return true;
+}
+
+Error b2h_network_take(const char *path, B2hConnection **connection)
+{
+    char opened[NETWORK_PATH_SIZE];
+    Res2hInfo info = { .path = opened, .path_size = sizeof opened };
+    B2hConnection *c = calloc(1, sizeof *c);
+
+    *connection = NULL;
+    if (!c)
+        return ERROR_NO_MEMORY; /* before it is taken, so it stays */
+
+    Error e = res2h_stream_open(path, OPEN_WRITE, &c->data, 0);
+
+    if (e != OK) {
+        free(c);
+        return e;
+    }
+    e = res2h_info(HANDLE(c->data), &info);
+    /* ERROR_BAD_REQUEST: the path doesn't fit, so it is none of these. */
+    if (e == ERROR_BAD_REQUEST || (e == OK && !folder_of(opened, c->folder)))
+        e = ERROR_WRONG_TYPE;
+    if (e != OK) {
+        b2h_network_close(c);
+        return e;
+    }
+    *connection = c;
+    return OK;
+}
+
 void b2h_network_close(B2hConnection *connection)
 {
     if (!connection)

@@ -15,6 +15,7 @@ The names here are the kernel's, and only the kernel's own tests use them as the
 | `res_wait`, `res_flush`, `res_lock`, `res_unlock` | `res2h_wait`, `res2h_flush`, `res2h_lock`, `res2h_unlock` |
 | `res_info` | `res2h_info`, with fewer fields: type, size and path |
 | `get_inherited_...` | `res2h_get_inherited_...` |
+| `res_give` | `res2h_give` |
 | `file_copy`, `file_move` | `res2h_copy`, `res2h_move` |
 
 The other calls have no library yet.
