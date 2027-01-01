@@ -3,13 +3,13 @@
 The module `system` (`kernel/system.c`) has the small devices, and keeps the time that they and the files
 show. It has no header: everything is reached by a path. Programs too can open them, as any
 [stream](stream.md) or [database](database.md). With `base2h` there are functions for the
-[clock](../developer/b2h-clock.md), [restarting](../developer/b2h-power.md), [random bytes](../developer/b2h-random.md)
+[clock](../developer/b2h-clock.md), [restarting and turning off](../developer/b2h-power.md), [random bytes](../developer/b2h-random.md)
 and [the log](../developer/b2h-log.md).
 
 | Path | What it is |
 |---|---|
 | [`/dev/clock`](#devclock) | a database: the date and time |
-| [`/dev/power`](#devpower) | a stream to write: restarts the computer |
+| [`/dev/power`](#devpower) | a stream to write: restarts the computer, or turns it off |
 | [`/dev/random`](#devrandom) | a stream to read: random bytes |
 | [`/dev/null`](#devnull) | a stream that takes everything and has nothing |
 | [`/dev/log`](#devlog) | a stream: the lines of the log, and writing more |
@@ -78,15 +78,17 @@ zone is UTC. `/dev/clock` is always in UTC.
 
 ## /dev/power
 
-Write `restart`, with or without a newline, in one write. It returns, and then the computer restarts:
+Write `restart` or `off`, with or without a newline, in one write. It returns, and then the computer restarts, or
+closes everything so that the power can be turned off:
 
 ```c fragment
 stream_write(power, "restart", 7, NULL, 0);
 ```
 
-- The programs are stopped and the cards saved first, as in kshell's `restart`.
+- The programs are stopped and the cards saved first, as in kshell's `restart` and `off`.
 - Anything else is `ERROR_BAD_REQUEST`. `ERROR_NO_MEMORY`: there is no memory for the thread that does it.
-- Of several restarts at once, only the first counts.
+- Of several at once, also a restart and an off, only the first counts.
+- After `off` a board still has power, and [says so](nano.md#turning-off); the emulator [ends](emulator.md#starting-and-stopping).
 - Opening it only to read is `ERROR_NOT_SUPPORTED`.
 
 ### kernel_restart
@@ -100,6 +102,22 @@ In `kernel/kernel.h`, for the kernel's own code: ends the programs, saves the [s
 the rest of the log and restarts. If a restart has already begun, it only sleeps until it comes. Not from an
 interrupt, nor in a thread of a program, since it waits for the programs to end.
 After `kernel_restart_empty` only the PC link starts, [for a test](emulator.md#how-a-test-runs).
+
+### kernel_power_off
+
+```c fragment
+_Noreturn void kernel_power_off(void);
+```
+
+In `kernel/kernel.h`, with the same conditions as `kernel_restart`: ends the programs, saves the settings that wait and
+the cards, sends the rest of the log, and calls [`platform_power_off`](platform.md#platform_power_off). Its last line:
+
+```
+12.345 kernel: off: the power can be turned off now
+```
+
+The drivers go on, since a board needs that of the screen for its message. In the emulator `kernel_stop` comes
+afterwards, and stops only them. It waits if a Ctrl-C comes while the off isn't over.
 
 ## /dev/random
 

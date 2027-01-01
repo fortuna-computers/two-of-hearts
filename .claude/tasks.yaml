@@ -104,13 +104,6 @@
           planned: true
           model: opus
           needs: ["7.30.2"]
-    - id: "7.31"
-      title: "Turning the computer off, in `/dev/power`: closes all that is open, as a restart does, and doesn't start again"
-      designed: true
-      design: .claude/modules/kernel/system.md
-      planned: true
-      model: opus
-      needs: ["9.1.9"]
     - id: "7.16"
       title: "`bluetooth`"
       designed: true

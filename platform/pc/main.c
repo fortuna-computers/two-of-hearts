@@ -271,15 +271,19 @@ int main(int argc, char **argv)
             end_crashed();
     }
 
-    /* From here on, a second Ctrl-C ends the program at once. */
+    bool by_off = system_ending();
     console_restore();
-    signal(SIGINT, SIG_DFL);
-    signal(SIGTERM, SIG_DFL);
-    pthread_sigmask(SIG_UNBLOCK, &stop_signals, NULL);
 
     /* Not here: stopping waits, and only the kernel's threads can. */
     if (!thread_create("stop", stop_and_exit, NULL, 0, PRIORITY_NORMAL))
         kernel_crash("cannot create the thread that stops the kernel");
+
+    /* From here on, a second Ctrl-C ends the program at once. After an off the first one may still come. */
+    if (by_off)
+        sigwait(&stop_signals, &signal_number);
+    signal(SIGINT, SIG_DFL);
+    signal(SIGTERM, SIG_DFL);
+    pthread_sigmask(SIG_UNBLOCK, &stop_signals, NULL);
     for (;;)
         pause();
 }

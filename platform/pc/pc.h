@@ -28,6 +28,10 @@
 /* Before any other call: keeps what a restart needs and the start time. */
 void system_init(char **argv);
 
+/* The first thread calls it once it knows that the emulator ends, with SIGTERM still blocked: from then on
+ * platform_power_off sends none, and one that it had sent is gone. True: it was that SIGTERM that ended the wait. */
+bool system_ending(void);
+
 /* A kernel crash if this thread holds an irq_lock. */
 void check_no_irq_lock(const char *call);
 

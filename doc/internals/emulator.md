@@ -66,6 +66,9 @@ ends it at once. `kill -9` is the power cut.
 Ctrl-\, or SIGQUIT, opens [kshell](../user/kshell.md). From a script,
 `kill -QUIT` does it, and kshell reads its commands from the standard input.
 
+When the computer is [turned off](system.md#devpower), for example by kshell's `off`, the emulator ends in the same way, with
+status 0. Then the first Ctrl-C does nothing, and the second one ends it at once.
+
 A restart runs the same program again from zero, with the same options and process number.
 
 ## Options

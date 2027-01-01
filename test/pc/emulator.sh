@@ -250,6 +250,39 @@ if [ $status -ne 0 ] || [ "$(grep -c 'kernel: restarting$' <<<"$output")" -ne 4 
     fail "power ended with $status: $output"
 fi
 
+# Turned off. All at once, since each has its own folder.
+offs=(file twice restart 0 1 3 10 30)
+pids=()
+for how in "${offs[@]}"; do
+    TEST_CASE=$how timeout 60 "$BUILD/test/pc/off" --dir "$tmp/off-$how" --rom "$BUILD/rom.img" --no-net-clock >"$tmp/off-$how.log" 2>&1 &
+    pids+=($!)
+done
+for i in "${!offs[@]}"; do
+    how=${offs[$i]}
+    wait "${pids[$i]}"
+    status=$?
+    count=$(grep -c 'kernel: off: the power can be turned off now$' "$tmp/off-$how.log")
+    [[ $how == [0-9]* && $count -eq 0 ]] && count=1 # the Ctrl-C may come first
+    [ $status -eq 0 ] && [ "$count" -eq 1 ] && [ "$(grep -c 'kernel: stopped$' "$tmp/off-$how.log")" -eq 1 ] &&
+        [[ $(tail -1 "$tmp/off-$how.log") == *'kernel: stopped' ]] ||
+        fail "off, $how: ended with $status: $(cat "$tmp/off-$how.log")"
+done
+[ "$(grep -c 'kernel: restarting$' "$tmp/off-restart.log")" -le 1 ] || fail "off and a restart: it restarted twice"
+# Later a module that was still starting may miss its driver.
+sed '/kernel: off: /q' "$tmp/off-file.log" | grep ERROR && fail "an error before the off"
+grep -q 'kernel: restarting$' "$tmp/off-twice.log" "$tmp/off-file.log" && fail "off restarted it"
+head -c 100000 /dev/zero | tr '\0' x | cmp - "$tmp/off-file/sd/file" || fail "the file wasn't saved before the off"
+
+# By a program, with base2h.
+start off-program --no-card
+timeout 60 scripts/pc-link.py --dir "$tmp/off-program" run "$PROGRAMS/try-small.prog" off >"$tmp/off-run.log" 2>&1
+wait $pid
+status=$?
+# Not the last line: the link may still say that its PC is gone.
+[ $status -eq 0 ] && [ "$(grep -c 'kernel: off: ' "$tmp/off-program.log")" -eq 1 ] &&
+    [ "$(grep -c 'kernel: stopped$' "$tmp/off-program.log")" -eq 1 ] ||
+    fail "off by a program: $status: $(cat "$tmp/off-run.log" "$tmp/off-program.log")"
+
 # Restarted over the PC link, by a program that is only its PC.
 start linked --no-card
 output=$(PC_LINK_FOLDER=$tmp/linked timeout 60 "$BUILD/test/pc/pc-link" --dir "$tmp/link-user" --no-card --no-net-clock 2>&1) ||

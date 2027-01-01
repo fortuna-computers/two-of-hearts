@@ -43,6 +43,7 @@ format [-y] CARD [fat32|exfat]  erases a card, and restarts; -y doesn't ask
 date [DATE] [TIME]           shows the date and time, or sets them
 log                          shows the kernel's log
 restart                      restarts the computer
+off                          closes everything, so that the power can be turned off
 exit                         leaves kshell, and the programs go on
 kshell>
 ```
@@ -94,7 +95,7 @@ kshell>
 - The keys come only from the terminal or the link.
 - All that only looks works: `show`, `check`, `log`, `ps`, `tasks`, `heap`, `ram`, and also
   `wram` and [`format`](#formatting-a-card).
-- `exit`, `run`, `kill`, `pair`, `date`, all that works with [paths](#files-and-other-resources), most actions of `do` and
+- `exit`, `off`, `run`, `kill`, `pair`, `date`, all that works with [paths](#files-and-other-resources), most actions of `do` and
   most changes of `set` say `not after a crash`, and Tab completes no paths.
 - Where a list or a text was damaged, `show` says so, and `ps 12` says `damaged from here on`.
 - `restart` starts the computer again. In the emulator, Ctrl-C or closing the window ends it.
@@ -178,6 +179,7 @@ is only in the terminal.
 | `date 2026-12-28 14:30` | sets them |
 | `log` | shows the kernel's log, from its end |
 | `restart` | stops everything and starts the computer again. `restart empty`: without drivers and programs, [for a test](../internals/emulator.md#how-a-test-runs) |
+| `off` | ends the programs and saves everything, without asking. The monitor then says that you can turn off the power; the emulator ends |
 | `exit` | leaves kshell |
 
 A word with spaces goes between quotes: `"two words"`. Inside them, `\"` is a quote.

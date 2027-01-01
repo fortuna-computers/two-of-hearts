@@ -275,6 +275,7 @@ static const struct {
 } cases[] = {
     { "events", run_events },
     { "restart", run_restart },
+    { "off", kernel_power_off },
     { "crash", run_crash },
     { "crash-in-event", run_crash_in_event },
     { "crash-with-lock", run_crash_with_lock },

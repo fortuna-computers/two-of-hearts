@@ -149,7 +149,8 @@ void code_resume(Thread *t);
 /* From a call of the program, in the thread that runs it: from now on code_interrupt makes this thread run
  * `function`, which is in the program. NULL: nothing any more, and what was asked is forgotten. It also says
  * that a function that was running is over: the program may have left it by longjmp. A new code_run begins
- * without one. ERROR_NOT_SUPPORTED: on the Nano. */
+ * without one. ERROR_NOT_SUPPORTED: on the Nano without
+ * memory protection. */
 Error code_set_interrupt(void (*function)(void));
 
 /* Asks t to run its function: now if the program's own instructions are running, else at the end of its call,
@@ -223,6 +224,10 @@ Error platform_rom_read(size_t offset, void *to, size_t size);
 /* empty: the next start is an empty one, in which only the PC link starts, for a test. Only the next: any other
  * restart, a reset or a power cut brings the normal start. */
 _Noreturn void platform_restart(bool empty);
+
+/* The end of kernel_power_off: all is saved and the programs have ended, but the drivers still run. Ends the emulator;
+ * a board shows that the power can be turned off, and nothing runs any more. */
+_Noreturn void platform_power_off(void);
 
 /* Is this an empty start? */
 bool platform_start_is_empty(void);

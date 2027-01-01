@@ -2,6 +2,7 @@
 #include <execinfo.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -92,6 +93,37 @@ _Noreturn void platform_restart(bool empty)
     console_restore();
     execve("/proc/self/exe", arguments, restart_environment(empty));
     kernel_crash("cannot restart: %s", strerror(errno));
+}
+
+static pthread_mutex_t ending_lock = PTHREAD_MUTEX_INITIALIZER;
+static bool ending, off_sent;
+
+/* A SIGTERM that came after another signal had ended the wait would kill the emulator once it isn't blocked. */
+bool system_ending(void)
+{
+    sigset_t term;
+    bool by_off;
+
+    sigemptyset(&term);
+    sigaddset(&term, SIGTERM);
+    pthread_mutex_lock(&ending_lock);
+    ending = true;
+    by_off = sigtimedwait(&term, NULL, &(struct timespec){ 0 }) < 0 && off_sent;
+    pthread_mutex_unlock(&ending_lock);
+    return by_off;
+}
+
+/* The first thread then ends all, its window too, as with Ctrl-C. */
+_Noreturn void platform_power_off(void)
+{
+    pthread_mutex_lock(&ending_lock);
+    if (!ending) {
+        off_sent = true;
+        kill(getpid(), SIGTERM);
+    }
+    pthread_mutex_unlock(&ending_lock);
+    for (;;)
+        thread_sleep(FOREVER);
 }
 
 /* Linux writes their names only into a file, and the console is more than one. */

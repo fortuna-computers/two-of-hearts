@@ -125,6 +125,13 @@ static void run_restart(unsigned count, char **words)
     kernel_restart();
 }
 
+static void run_off(unsigned count, char **words)
+{
+    (void)count;
+    (void)words;
+    kernel_power_off();
+}
+
 static void run_exit(unsigned count, char **words)
 {
     (void)count;
@@ -136,6 +143,7 @@ const KshellCommand basic_commands[] = {
     { "date", "[DATE] [TIME]", "shows the date and time, or sets them", false, run_date, NULL },
     { "log", "", "shows the kernel's log", true, run_log, NULL },
     { "restart", "[empty]", "restarts the computer; empty: without drivers, for tests", true, run_restart, NULL },
+    { "off", "", "closes everything, so that the power can be turned off", false, run_off, NULL },
     { "exit", "", "leaves kshell, and the programs go on", false, run_exit, NULL },
     { 0 },
 };

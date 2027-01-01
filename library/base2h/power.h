@@ -10,6 +10,9 @@
 /* Returns, and the computer restarts soon after, ending all programs. */
 Error b2h_power_restart(void);
 
+/* Returns, and soon after all programs are ended and everything is saved, so that the power can be turned off. */
+Error b2h_power_off(void);
+
 #pragma GCC visibility pop
 
 #endif

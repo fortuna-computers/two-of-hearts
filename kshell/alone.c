@@ -1,10 +1,11 @@
-/* Kshell goes on alone: the other threads are frozen, perhaps with a lock taken, so from here on
+/* Kshell goes on alone, or only leaves a message: the other threads are frozen, perhaps with a lock taken, so from here on
  * nothing takes a lock, sleeps, or allocates memory. After a kernel crash, or because a command ends
- * the OS. */
+ * the OS, or the computer is turned off. */
 #include <string.h>
 
 #include "devices/graphics.h"
 #include "internal.h"
+#include "kernel.h"
 #include "part.h"
 #include "platform.h"
 
@@ -28,4 +29,11 @@ void kshell_be_alone(void)
     parts_crashed();
     if (!kshell_start_screen(true))
         view_open_crashed(NULL, true);
+}
+
+void kshell_show_off(void)
+{
+    parts_crashed();
+    if (kshell_start_screen(false))
+        view_print(COLOR_NORMAL, "You can turn off the power now.\nTo start again, press the reset button.\n");
 }

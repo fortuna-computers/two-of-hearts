@@ -1,5 +1,5 @@
 /* For Andre to try base2h: shows the time and the uptime for 5 seconds, 8 random numbers, and writes a line in the
- * log. With the argument "restart" it restarts the computer. Then "all done" and 0, or what failed and 1. Also run by
+ * log. With the argument "restart" it restarts the computer, and with "off" turns it off. Then "all done" and 0, or what failed and 1. Also run by
  * test/user/library.py. */
 #include <string.h>
 
@@ -48,6 +48,13 @@ int main(int count, char **args)
         say("Restarting.\n");
         if ((e = b2h_power_restart()) != OK)
             return failed("restart", e);
+        say("all done\n");
+        return 0;
+    }
+    if (count > 1 && strcmp(args[1], "off") == 0) {
+        say("Turning off.\n");
+        if ((e = b2h_power_off()) != OK)
+            return failed("off", e);
         say("all done\n");
         return 0;
     }

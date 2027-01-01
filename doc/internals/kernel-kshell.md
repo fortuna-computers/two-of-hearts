@@ -63,6 +63,9 @@ A platform that waits for a key before kshell, as the Nano, first calls `kshell_
 with the reason, and `Press a key in the PC's terminal for kshell.`, only on the screen, and nothing on the cable. Without
 a screen it does nothing. If it crashes, `kshell_crashed` leaves the screen alone.
 
+`kshell_show_off` shows another message in the same way, without a crash: that the [power can be turned off](nano.md#turning-off).
+The platform calls it with the other threads frozen and the driver of the screen still running.
+
 The platform calls `kshell_crashed` once, after its report, with the other threads frozen. `crash.c` calls
 [`parts_crashed`](parts.md#parts_crashed), takes the first screen whose driver starts the
 [text mode](drivers.md#crash-calls-of-the-text-mode) with `crash_open_text`, and runs the same loop, in the

@@ -1258,3 +1258,7 @@
   title: "`audiofile`: finds the format of a sound file and reads any of WAV, MP3, MOD and XM through one interface, brought from Ace of Clubs (`sdk/audiofile`)"
   parent: "10"
   done: 2027-01-01
+- id: "7.31"
+  title: "Turning the computer off, in `/dev/power`: closes all that is open, as a restart does, and doesn't start again"
+  parent: "7"
+  done: 2027-01-01

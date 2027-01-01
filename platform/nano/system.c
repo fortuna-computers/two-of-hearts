@@ -78,6 +78,19 @@ _Noreturn void platform_restart(bool empty)
     esp_restart();
 }
 
+void (*message_shown_for_test)(void);
+
+/* As kshell_be_alone. The video goes on by itself, without threads or interrupts. */
+_Noreturn void platform_power_off(void)
+{
+    threads_freeze();
+    kshell_show_off();
+    if (message_shown_for_test)
+        message_shown_for_test();
+    for (;;)
+        ;
+}
+
 static void print(const char *text)
 {
     console_write(text, strlen(text));
@@ -118,8 +131,6 @@ static void print_functions(const RvExcFrame *fault)
     print("\n");
 }
 
-void (*crash_shown_for_test)(void);
-
 /* What the crashed kernel is doing. Each step may itself crash, and then platform_halt comes again. */
 static enum { NOTHING_YET, PRINTING, SHOWING, IN_KSHELL, KSHELL_CRASHED } step;
 
@@ -143,8 +154,8 @@ static _Noreturn void show_and_run_kshell(void)
 {
     step = SHOWING;
     kshell_show_crash();
-    if (crash_shown_for_test)
-        crash_shown_for_test();
+    if (message_shown_for_test)
+        message_shown_for_test();
     run_kshell();
 }
 

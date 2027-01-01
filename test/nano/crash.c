@@ -467,7 +467,7 @@ static void start_screen(void)
     CHECK(screen != NULL);
     if (!screen)
         test_end();
-    crash_shown_for_test = look_at_screen;
+    message_shown_for_test = look_at_screen;
     crash_us = time_now_us();
 }
 

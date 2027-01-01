@@ -10,8 +10,9 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
 | `test/kernel/log.c`, `test/pc/log.sh`, `test/nano/log-speed.c` | Its tests: the lines, their order and those lost; how long a call takes |
 | `kernel/system.c` | `/dev/clock`, `power`, `random`, `null` and `log`, the time that the kernel counts, the time zone from `/settings/system`, and the part `system` |
 | `kernel/clock.h`, `clock.c` | The date and time, and the time zone, for whoever keeps files |
-| `kernel/stop.c` | `kernel_stop` and `kernel_restart` |
-| `test/kernel/system-devices.c`, `test/pc/power.c`, `test/nano/power.c` | The tests of the four devices; the restarts through `/dev/power` |
+| `kernel/stop.c` | `kernel_stop`, `kernel_restart` and `kernel_power_off` |
+| `test/kernel/system-devices.c`, `test/pc/power.c`, `test/pc/off.c`, `test/nano/power.c` | The tests of the four devices; the restarts and the off through `/dev/power` |
+| `platform/*/system.c`, `kshell/alone.c` | `platform_power_off`, and the message on the Nano |
 | `test/kernel/system-time-zone.c` | The time zone, up to the dates on a card |
 | `test/kernel/system-log.c` | Reading and writing `/dev/log`, from the kernel |
 | `test/kernel/system-programs.c`, `test/programs/devices.c`, `restart.c` | A program uses the five devices; it restarts the computer |

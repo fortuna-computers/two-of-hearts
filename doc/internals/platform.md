@@ -64,6 +64,7 @@ kernel may use is in its [`platform_limits.h`](#platform_limitsh).
 - [`link_write`](#link_write): writes only there.
 - [`platform_rom_read`](#platform_rom_read): reads the image of `/rom`.
 - [`platform_restart`](#platform_restart): starts again from zero.
+- [`platform_power_off`](#platform_power_off): the end, once all is saved.
 - [`platform_start_is_empty`](#the-kernels-tests): tells whether this is an empty start.
 - [`platform_build`, `test_memory_alloc`, `test_load`](#the-kernels-tests): for the kernel's tests.
 - [`platform_halt`](#platform_halt): stops for good, after a crash.
@@ -1065,6 +1066,22 @@ process number.
 
 On the PC, every file the emulator opens needs `O_CLOEXEC`, or it stays open after the
 restart.
+
+## platform_power_off
+
+### Synopsis
+
+```c fragment
+_Noreturn void platform_power_off(void);
+```
+
+### Description
+
+The last step of [`kernel_power_off`](system.md#kernel_power_off), which the kernel's own code calls: everything is saved and
+the programs have ended, but the drivers still run.
+
+The emulator sends itself a SIGTERM, and ends as with Ctrl-C. The Nano freezes its threads and
+[shows a message](nano.md#turning-off).
 
 ## platform_halt
 

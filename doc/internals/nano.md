@@ -992,6 +992,21 @@ needs interfaces: it makes two that throw away all that is sent.
 - **A division by zero** isn't a fault: it gives a number, -1 for integers.
 - **Misuse of an `IrqLock`** isn't noticed: run the code on the PC first.
 
+## Turning off
+
+The board can't cut its own power. After an [`off`](system.md#devpower) everything is saved, all threads are frozen, and the
+monitor shows, in the video mode that was set:
+
+```
+You can turn off the power now.
+To start again, press the reset button.
+```
+
+- The video goes on by itself, as after a [crash](#crashes). Nothing else runs: no key, nor the button BOOT, does anything.
+- The reset button, `scripts/pc-link.py --nano reset` or the power starts the board again.
+- Without a screen only the log says it: `kernel: off: the power can be turned off now`.
+- `scripts/pc-link.py --nano kshell off` gets no answer, and ends with an error.
+
 ## Crashes
 
 What goes wrong in a program [ends only the program](#a-program-that-crashes). Whatever goes wrong in
@@ -1103,6 +1118,8 @@ drivers  test/kernel/drivers.c   fresh
 - `reset`: the board is reset before it, which also erases what a restart keeps, such as the time.
 - `restarted`: the board is always restarted before it, so that the test sees what a restart keeps.
 - `restarts`: the test restarts the board by itself, and fails if it doesn't. It is `fresh` too.
+- `turns-off`: the test turns the board off. The log must say so, and then nothing may come for 3 seconds. It is `fresh`
+  too, and the next test resets the board.
 - `by-hand`: compiled for the board, but neither `make nano-test` nor `make test-all` runs it. It has a command of
   its own, such as [`make nano-speed`](#the-networks-speed).
 - `skip`: not for the board, because it checks nothing that depends on the board. The emulator runs it.

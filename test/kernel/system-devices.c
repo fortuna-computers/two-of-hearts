@@ -353,6 +353,7 @@ static void test_power(void)
 {
     static const char *const wrong[] = {
         "", "r", "restar", "restart ", "restart\n\n", " restart", "RESTART", "Restart\n", "reboot!", "\n",
+        "of", "OFF", "off ", "off\n\n", " off", "offrestart",
     };
     Stream *stream = open_stream("/dev/power", OPEN_WRITE);
     char byte;
@@ -360,6 +361,7 @@ static void test_power(void)
     for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++)
         CHECK(stream_write(stream, wrong[i], strlen(wrong[i]), NULL, 0) == ERROR_BAD_REQUEST);
     CHECK(stream_write(stream, "restart", 8, NULL, 0) == ERROR_BAD_REQUEST); /* with its zero */
+    CHECK(stream_write(stream, "off", 4, NULL, 0) == ERROR_BAD_REQUEST);
     CHECK(stream_read(stream, &byte, 1, NULL, 0) == ERROR_NOT_SUPPORTED);
     CHECK(stream_close(stream) == OK);
     CHECK(open_error("/dev/power", OPEN_READ) == ERROR_NOT_SUPPORTED);

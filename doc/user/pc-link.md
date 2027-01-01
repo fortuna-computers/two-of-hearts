@@ -266,8 +266,8 @@ With only one command, there is no line with its name.
   [`computer.kshell("run 60000", seconds=90)`](../internals/pc-tool.md#kshell) in a Python script.
 - If somebody has the [editor](kshell.md#the-editor) open there, kshell doesn't answer, and the command ends after 10 s
   with an error. Their text stays.
-- `exit` and `restart` can only be the last command. `restart` doesn't wait until the computer
-  answers again.
+- `exit`, `restart` and `off` can only be the last command. `restart` doesn't wait until the computer
+  answers again. `off` gets no answer: the command ends with an error, on the Nano after 30 s.
 - If kshell answers with an error, the status is still 0: the command ran.
 - A command has 30 s. After that it may be kshell that waits for an answer, about
   [something stuck](kshell.md#when-something-is-stuck): look in `make nano-kshell`, or in the

@@ -241,6 +241,19 @@ static void test_restart(void)
     close_pipes();
 }
 
+static void test_off(void)
+{
+    start_with_pipes();
+    EXPECT("kshell> ");
+    type("off now\n");
+    EXPECT("usage: off\n");
+    type("off\n");
+    EXPECT("program 1 ended, reason 2\n");
+    EXPECT("kernel: off: the power can be turned off now\n");
+    check_end();
+    close_pipes();
+}
+
 static void test_terminal(void)
 {
     start_with_terminal();
@@ -282,6 +295,7 @@ void kernel_main(void)
     test_folders();
     test_run();
     test_restart();
+    test_off();
     test_terminal();
     test_end();
 }

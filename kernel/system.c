@@ -294,18 +294,42 @@ static void run_restart(void *arg)
     kernel_restart();
 }
 
-/* In another thread: the restart waits for the end of the programs, and one of them may be asking. */
+static void run_off(void *arg)
+{
+    (void)arg;
+    kernel_power_off();
+}
+
+static const struct {
+    const char *word;
+    void (*run)(void *);
+} power_words[] = {
+    { "restart", run_restart },
+    { "off", run_off },
+};
+
+/* The word may have a newline. NULL: no such word. */
+static void (*find_power_word(const char *text, size_t size))(void *)
+{
+    if (size > 0 && text[size - 1] == '\n')
+        size--;
+    for (size_t i = 0; i < sizeof power_words / sizeof power_words[0]; i++)
+        if (size == strlen(power_words[i].word) && memcmp(text, power_words[i].word, size) == 0)
+            return power_words[i].run;
+    return NULL;
+}
+
+/* In another thread: it waits for the end of the programs, and one of them may be asking. */
 static Error write_power(Resource *resource, const void *from, size_t size, size_t *written)
 {
-    static const char word[] = "restart\n";
-    const size_t length = sizeof word - 1;
-
     (void)resource;
     if (!from)
         return OK; /* there is always room */
-    if ((size != length && size != length - 1) || memcmp(from, word, size) != 0)
+
+    void (*run)(void *) = find_power_word(from, size);
+    if (!run)
         return ERROR_BAD_REQUEST;
-    if (!thread_create("power", run_restart, NULL, PC_LINK_WORK_STACK_SIZE, PRIORITY_NORMAL))
+    if (!thread_create("power", run, NULL, PC_LINK_WORK_STACK_SIZE, PRIORITY_NORMAL))
         return ERROR_NO_MEMORY;
     *written = size;
     return OK;

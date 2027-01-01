@@ -17,7 +17,8 @@ bool kernel_start_rest(void);
 /* False after an empty start, until kernel_start_rest. */
 bool kernel_is_whole(void);
 
-/* The platform calls it before a clean end, in a thread of thread_create, since it waits. */
+/* The platform calls it before a clean end, in a thread of thread_create, since it waits. Also after
+ * kernel_power_off, which has left only the drivers running. */
 void kernel_stop(void);
 
 /* Starts the computer again from zero. If a restart has begun already, only sleeps until it comes. Not from
@@ -26,6 +27,10 @@ _Noreturn void kernel_restart(void);
 
 /* The same, but then only the PC link starts, once. */
 _Noreturn void kernel_restart_empty(void);
+
+/* Ends the programs and saves all, as kernel_restart and with its conditions, and then the power can be turned off:
+ * platform_power_off. Of a restart and an off at once, only the first counts. */
+_Noreturn void kernel_power_off(void);
 
 /* The user asked for kshell. Returns at once; also from interrupts. Nothing happens if it is
  * open. Before kshell_init it counts too. */
@@ -38,6 +43,10 @@ void kshell_ask_because(const char *reason);
 /* After a kernel crash, with the other threads frozen: shows the reason on the screen, if it can, and
  * nothing on the console. For a platform that waits for a key before kshell_crashed. */
 void kshell_show_crash(void);
+
+/* With the other threads frozen and the driver of the screen still running: says on the screen, if it can, that the
+ * power can be turned off. For platform_power_off. */
+void kshell_show_off(void);
 
 /* After a kernel crash the platform calls it, once, with the other threads frozen: kshell, on the
  * console and what is left of the screen. If it returns, the platform halts. */

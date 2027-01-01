@@ -10,11 +10,12 @@ It is in `base2h.1`, in `/rom/lib`.
 
 ## What holds for all
 
-Errors are the kernel's [`Error`](../user/api.md#errors). Turning the computer off isn't built yet.
+Errors are the kernel's [`Error`](../user/api.md#errors).
 
 ## Functions
 
 - [b2h_power_restart](#b2h_power_restart)
+- [b2h_power_off](#b2h_power_off)
 
 ## b2h_power_restart
 
@@ -27,6 +28,24 @@ Error b2h_power_restart(void);
 ### Description
 
 Restarts the computer. **It returns, and the computer restarts soon after**: the programs are then stopped and the cards saved. A program that has something to save does it before the call.
+
+### Return value
+
+`OK`. `ERROR_NO_MEMORY`.
+
+## b2h_power_off
+
+### Synopsis
+
+```c fragment
+Error b2h_power_off(void);
+```
+
+### Description
+
+Turns the computer off. **It returns, and soon after the programs are stopped and the cards saved**, as with `b2h_power_restart`. The
+Nano can't cut its own power: the monitor then says that it can be turned off, and the reset button starts the
+computer again. The emulator ends.
 
 ### Return value
 

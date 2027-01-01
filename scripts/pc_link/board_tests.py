@@ -26,6 +26,8 @@ BEFORE = "before: "  # of an expected text: it comes before the CRASH line
 SILENT_S = 1  # after a crash: a board that restarts writes again sooner
 GOES_ON_S = 5  # so much longer, a board that still writes will not stop
 RESTARTED = "the board restarted"
+OFF_MARK = "kernel: off: "  # the last line of a computer that turns off
+OFF_SILENT_S = 3
 ALL_S = 300  # Andre's limit for all the tests, resets included. Passing it is only said, at the end
 
 
@@ -44,7 +46,7 @@ class Test:
             if found := re.fullmatch(r"silent for (\d+) s", self.expects[-1]):
                 self.silent = int(found[1])
                 self.expects.pop()
-        elif self.mark not in ("", "fresh", "reset", "restarted", "restarts", "by-hand", "skip"):
+        elif self.mark not in ("", "fresh", "reset", "restarted", "restarts", "turns-off", "by-hand", "skip"):
             raise LinkError(f"{LIST}: {self.name}: unknown mark: {self.mark}")
 
 
@@ -220,6 +222,25 @@ def explain_end(board, error, first):
     return str(error)
 
 
+def judge_off(board, first):
+    """Returns why the board didn't turn off and stay so, or None."""
+    try:
+        board.wait_log(OFF_MARK, TEST_S, first)
+    except Crashed:
+        return "crashed"
+    except TimeLimit:
+        return "it didn't turn off"
+    except LinkEnded as error:
+        return explain_end(board, error, first)
+    silent = wait_silence(board, OFF_SILENT_S + CRASH_QUIET_S)
+    after = "\n".join(board.log[first:])
+    if START_MARK in after:
+        return RESTARTED
+    if CRASH_MARK in after:
+        return "crashed"
+    return None if silent else "the board went on"
+
+
 class Result:
     def __init__(self, problem, answered=False, refused=False, restarted=False, crashed=False):
         self.problem = problem  # or None
@@ -242,6 +263,8 @@ def run_test(pool, board, test, first):
         return Result(f"sending it: {error}", refused=True)
     # In another thread: while kshell is open the answer waits, and so would this one.
     running = pool.submit(start_test, board, test.name, TEST_S)
+    if test.mark == "turns-off":
+        return Result(judge_off(board, first))
     try:
         if test.keys and not test.expects:
             return Result(type_keys(board, test, first))  # the last answer is the test's result
@@ -332,7 +355,7 @@ class Battery:
         if not self.board or test.mark == "reset":
             self.reset()
         elif self.whole or test.mark == "restarted" or (not self.fresh and
-                                               (test.mark in ("fresh", "restarts") or test.keys)):
+                                               (test.mark in ("fresh", "restarts", "turns-off") or test.keys)):
             self.restart()
         while True:
             first = len(self.board.log)

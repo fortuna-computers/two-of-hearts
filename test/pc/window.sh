@@ -75,4 +75,9 @@ status=$?
 [ $status -eq 0 ] && [ "$(grep -c 'kernel: restarting$' <<<"$output")" -eq 1 ] ||
     fail "restart: status $status: $output"
 
+output=$(TEST_CASE=off timeout 60 "$BUILD/test/pc/window" --dir "$tmp/off" --window --no-net-clock 2>&1)
+status=$?
+[ $status -eq 0 ] && [ "$(grep -c 'kernel: off: ' <<<"$output")" -eq 1 ] && [[ $output == *'kernel: stopped' ]] ||
+    fail "off: status $status: $output"
+
 finish

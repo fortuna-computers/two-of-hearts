@@ -530,6 +530,9 @@ static void try_commands(const char *reason)
     type("exit\n");
     EXPECT("exit: not after a crash\n");
     prompt();
+    type("off\n");
+    EXPECT("off: not after a crash\n");
+    prompt();
     type("\x04"); /* Ctrl-D */
     EXPECT("exit: not after a crash\n");
     prompt();

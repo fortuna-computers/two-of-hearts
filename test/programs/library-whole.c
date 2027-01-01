@@ -1,5 +1,5 @@
 /* That no function of our libraries was forgotten: the address of each one of .claude/tasks/9.1.md, those added since
- * too. It doesn't build or load without one of them. b2h_power_off isn't built yet: 7.31 adds it.
+ * too. It doesn't build or load without one of them.
  * test/kernel/library-base2h.c runs it. */
 #include "base2h/base2h.h"
 #include "res2h/res2h.h"
@@ -41,7 +41,7 @@ static void (*const functions[])(void) = {
     F(b2h_wifi_forget), F(b2h_bluetooth_search_open), F(b2h_bluetooth_search_list), F(b2h_bluetooth_search_close),
     F(b2h_bluetooth_pair), F(b2h_bluetooth_pair_next), F(b2h_bluetooth_pair_close), F(b2h_bluetooth_paired),
     F(b2h_bluetooth_forget), F(b2h_bluetooth_radio), F(b2h_clock_get), F(b2h_clock_set), F(b2h_clock_uptime),
-    F(b2h_power_restart), F(b2h_random), F(b2h_log),
+    F(b2h_power_restart), F(b2h_power_off), F(b2h_random), F(b2h_log),
 };
 
 int main(void)
