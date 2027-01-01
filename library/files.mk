@@ -2,7 +2,8 @@
 # NAME_FILES_<processor> only on that one. The Makefile includes it.
 # How they are built: doc/internals/c-library.md.
 
-LIBRARY_NAMES := res2h.1
+# NAME_NEEDS: the other libraries that it calls, which come before it here.
+LIBRARY_NAMES := res2h.1 soundfiles.1
 
 MUSL := third_party/musl
 COMPILER_RT := third_party/compiler-rt
@@ -38,6 +39,9 @@ res2h.1_FILES := $(LIBRARY_SHARED) \
     $(addprefix $(MUSL)/src/multibyte/,btowc.c c16rtomb.c c32rtomb.c internal.c mblen.c mbrlen.c mbrtoc16.c mbrtoc32.c \
         mbrtowc.c mbsinit.c mbsnrtowcs.c mbsrtowcs.c mbstowcs.c mbtowc.c wcrtomb.c wcsnrtombs.c wcsrtombs.c \
         wcstombs.c wctob.c wctomb.c)
+
+soundfiles.1_FILES := $(LIBRARY_SHARED) $(addprefix library/soundfiles/,source.c wavfile.c)
+soundfiles.1_NEEDS := res2h.1
 
 res2h.1_FILES_x86_64  := $(addprefix $(MUSL)/src/setjmp/x86_64/,setjmp.s longjmp.s)
 res2h.1_FILES_aarch64 := $(addprefix $(MUSL)/src/setjmp/aarch64/,setjmp.s longjmp.s)

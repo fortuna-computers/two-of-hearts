@@ -1170,3 +1170,7 @@
   title: "`res2h`: by path, and creating"
   parent: "9.1"
   done: 2027-01-01
+- id: "10.2"
+  title: "`soundfiles.1` begins, the library for sound files, with WAV, brought from Ace of Clubs (`sdk/wav`)"
+  parent: "10"
+  done: 2027-01-01

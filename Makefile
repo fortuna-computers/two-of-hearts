@@ -100,8 +100,8 @@ library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wal
 # Our own libraries above musl are compiled as programs are, also with MEMORY_CHECKS. They export only what their
 # headers say, and get only musl's public headers.
 OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
-                      -iquote library/shared -iquote kernel
-library-is-ours = $(filter library/res2h/% library/shared/folder-key.c kernel/%,$<)
+                      -iquote library -iquote library/shared -iquote kernel
+library-is-ours = $(filter library/res2h/% library/soundfiles/% library/shared/folder-key.c kernel/%,$<)
 # The files of library $(1) for processor $(2), and the object of each in folder $(3).
 library-files   = $($(1)_FILES) $($(1)_FILES_$(2))
 library-objects = $(addprefix $(3)/lib/objects/$(1)/,$(addsuffix .o,$(basename $(call library-files,$(1),$(2)))))
@@ -129,7 +129,7 @@ endef
 # $(eval $(call library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,LIBRARY,AFTER THE FILES)): FOLDER/lib/LIBRARY.
 define library-rules
 $(foreach kind,c s S,$(eval $(call library-object-rule,$(1),$(2),$(3),$(5),$(kind))))
-$(1)/lib/$(5): $(call library-objects,$(5),$(2),$(1))
+$(1)/lib/$(5): $(call library-objects,$(5),$(2),$(1)) $(addprefix $(1)/lib/,$($(5)_NEEDS))
 	$(3) $$(PROGRAM_LDFLAGS) $(4) -Wl,-soname,$(5) -o $$@ $$^ $(6)
 endef
 
@@ -142,7 +142,9 @@ LIBRARIES_c-memory       := res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
-C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_try-%,$(.VARIABLES)))
+LIBRARIES_soundfiles-wav    := soundfiles.1 res2h.1
+LIBRARIES_soundfiles-source := res2h.1
+C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
 
@@ -539,7 +541,7 @@ nano-programs: $(NANO_PROGRAMS)
 nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
 
 # In lib/small, those for the image of /rom. addr2line needs the others.
-$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/shared $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
+$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/soundfiles library/shared $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
 	@mkdir -p $(NANO)/lib/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-libraries && \
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done

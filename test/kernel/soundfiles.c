@@ -1,0 +1,54 @@
+/* soundfiles.1, the library of sound files, by programs: test/programs/soundfiles-wav.c, which uses it, and
+ * soundfiles-source.c, which tests what it hides. What it exports: test/pc/library-names.sh. */
+#include "program-tests.h"
+
+/* The libraries of the program, which is running. */
+static bool has_soundfiles(int number)
+{
+    char path[32], key[24], text[64];
+    bool found = false;
+
+    snprintf(path, sizeof path, "/proc/%d/info", number);
+
+    Database *info = open_db(path, OPEN_READ);
+
+    for (int i = 0;; i++) {
+        snprintf(key, sizeof key, "libraries/%d", i);
+        if (db_get_text(info, key, text, sizeof text, NULL) != OK)
+            break;
+        found = found || strcmp(text, "/rom/lib/soundfiles.1") == 0;
+    }
+    CHECK(db_close(info) == OK);
+    return found;
+}
+
+static void check_libraries(bool wanted)
+{
+    Started s;
+
+    start_waiting(&s, "w", NULL, NULL);
+    CHECK(has_soundfiles(s.number) == wanted);
+    wait_end(&s);
+    check_worked("w", &s.end);
+    wait_programs(0);
+}
+
+static void use(const char *name)
+{
+    program_name = name;
+    program = program_file(name, &program_size);
+}
+
+void kernel_main(void)
+{
+    program_tests_init("soundfiles-wav");
+    for (const char *letter = "p\0f\0c\0e\0s\0F\0"; *letter; letter += 2)
+        check_works(letter, NULL, NULL);
+    check_libraries(true);
+
+    use("soundfiles-source");
+    check_works("e", NULL, NULL);
+    check_works("l", NULL, NULL);
+    check_libraries(false);
+    test_end();
+}

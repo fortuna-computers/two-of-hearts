@@ -50,6 +50,14 @@ How it works: `doc/internals/audio.md`.
 | `test/kernel/audio-same.c` | The board gives the same samples: a checksum |
 | `test/nano/audio-speed.c` | The time of a piece: all the voices, 4 streams, and both; no gap while the card is read |
 
+`soundfiles.1`, the programs' library for sound files: `doc/developer/soundfiles.md`.
+
+| File | What it has |
+|---|---|
+| `library/soundfiles/source.h`, `source.c` | A file or a block of memory, for all the readers. Hidden |
+| `library/soundfiles/wavfile.h`, `wavfile.c` | The WAV reader |
+| `test/kernel/soundfiles.c`, `test/programs/soundfiles-wav.c`, `soundfiles-source.c`, `soundfiles.h` | Its tests, by programs. Only in the emulator |
+
 ## Decisions
 
 - **2026-12-28, Instruments are FM sounds (7.14).** (Andre.) In a synthesizer note one wave bends another, and each has its own ADSR, as in the AdLib cards and the keyboards of the 80s; the simple waves and noise stay too. Why: ADSR shapes only the loudness, so a simple wave with a piano's ADSR still sounds like a toy; an FM instrument is a small table of numbers and takes almost no memory. The cost: more arithmetic for each note, to be measured. Rejected: only simple waves with ADSR, as in Ace; recordings of real instruments, the closest to real, but they have to be found, stored and kept in memory, and much of it would be lost on the small speaker.

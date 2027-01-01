@@ -251,12 +251,6 @@
 - id: "10"
   title: Program libraries
   subtasks:
-    - id: "10.2"
-      title: "`soundfiles.1` begins, the library for sound files, with WAV, brought from Ace of Clubs (`sdk/wav`)"
-      designed: true
-      design: .claude/modules/kernel/audio.md
-      planned: true
-      needs: ["9.1.1"]
     - id: "10.3"
       title: "MP3 files: minimp3 and our reader, brought from Ace of Clubs (`sdk/mp3`)"
       designed: true

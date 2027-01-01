@@ -5,6 +5,7 @@ How to write programs for Two of Hearts, in C.
 There is no SDK yet: programs are compiled in this repository, as its test programs are.
 
 - [res2h.h](res2h.md): opens, reads and changes anything by its path: files, folders, settings and devices
+- [soundfiles](soundfiles.md): reads sound files, such as WAV
 
 ## The libraries
 
@@ -17,7 +18,8 @@ A program doesn't call the kernel by itself. Two libraries of our own do it:
   `b2h_`. It isn't built yet.
 
 `res2h` also has the part of the [standard C library](../internals/c-library.md) that needs no files: `malloc`, `strlen`,
-`qsort` and the like. There is no `printf` yet. How all the libraries fit together is in
+`qsort` and the like. There is no `printf` yet. Others are for one job, such as
+[`soundfiles`](soundfiles.md), for sound files. How all the libraries fit together is in
 [Internals](../internals/README.md).
 
 ## Streams, blocks and databases
