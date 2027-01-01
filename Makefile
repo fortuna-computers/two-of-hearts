@@ -103,12 +103,15 @@ library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wal
 # headers say, and get only musl's public headers.
 OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                       -iquote library -iquote library/shared -iquote kernel
-library-is-ours = $(filter library/res2h/% library/base2h/% library/soundfiles/% library/terminal/% third_party/libvterm/% \
+library-is-ours = $(filter library/res2h/% library/base2h/% library/posix/% library/soundfiles/% library/terminal/% third_party/libvterm/% \
                     library/shared/folder-key.c kernel/%,$<)
-library-decoder-flags = $(if $(filter $(LIBRARY_DECODERS),$<),-O2 $(LIBRARY_DECODER_INCLUDES)) \
+library-own-flags = $(if $(filter $(LIBRARY_DECODERS),$<),-O2 $(LIBRARY_DECODER_INCLUDES)) \
                         $(if $(filter $(LIBXM_FILES),$<),$(LIBXM_CFLAGS)) \
                         $(if $(filter $(TERMINAL_FILES),$<),-O2 $(TERMINAL_INCLUDES)) \
-                        $(if $(filter $(LIBVTERM_FILES),$<),-std=c99 -w)
+                        $(if $(filter $(LIBVTERM_FILES),$<),-std=c99 -w) \
+                        $(if $(filter library/posix/%,$<),$(ALL_OF_MUSL))
+# With _GNU_SOURCE, as the code of posix.1 and ported programs want it, musl's <endian.h> has a warning.
+ALL_OF_MUSL := -D_GNU_SOURCE -Wno-parentheses
 # The files of library $(1) for processor $(2), and the object of each in folder $(3).
 library-files   = $($(1)_FILES) $($(1)_FILES_$(2))
 library-objects = $(addprefix $(3)/lib/objects/$(1)/,$(addsuffix .o,$(basename $(call library-files,$(1),$(2)))))
@@ -128,7 +131,7 @@ endef
 define library-object-rule
 $(1)/lib/objects/$(4)/%.o: %.$(5) Makefile library/files.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
 	@mkdir -p $$(@D)
-	$(3) $$(if $$(library-is-ours),$$(OUR_LIBRARY_CFLAGS) $$(library-decoder-flags) $$(call musl-headers,$(1),$(2)),$$(LIBRARY_CFLAGS) \
+	$(3) $$(if $$(library-is-ours),$$(OUR_LIBRARY_CFLAGS) $$(library-own-flags) $$(call musl-headers,$(1),$(2)),$$(LIBRARY_CFLAGS) \
 	    $$(library-file-flags) -Ilibrary/c/adapted -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic \
 	    -I$(MUSL)/src/include -I$(MUSL)/src/internal -I$(1)/lib/include -I$(MUSL)/include) -MMD -MP -c -o $$@ $$<
 endef
@@ -156,6 +159,7 @@ LIBRARIES_c-time         := core.1 base2h.1 res2h.1
 LIBRARIES_c-assert       := core.1 base2h.1 res2h.1
 LIBRARIES_c-math         := math.1 core.1 base2h.1 res2h.1
 LIBRARIES_c-text         := text.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
@@ -201,7 +205,7 @@ LIBRARIES_library-threads := base2h.1 res2h.1
 LIBRARIES_try-threads     := base2h.1 res2h.1
 LIBRARIES_terminal-core   := core.1 base2h.1 res2h.1
 LIBRARIES_terminal-speed  := core.1 base2h.1 res2h.1
-C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-% LIBRARIES_terminal-%,$(.VARIABLES)))
+C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_posix-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-% LIBRARIES_terminal-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
 
@@ -236,6 +240,19 @@ $(C_TABLES:%=$(BUILD)/test/%.h): $(BUILD)/test/%.h: test/programs/%.py
 	python3 $< > $@
 $(foreach name,$(C_TABLES),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/programs/$(name).o: $(BUILD)/test/$(name).h))
 
+# What those of POSIX compare with: the same program, compiled for the PC's own Linux, writes it
+# (test/programs/posix-compare.h).
+POSIX_PROGRAMS := $(filter posix-%,$(C_PROGRAMS))
+$(POSIX_PROGRAMS:%=$(BUILD)/test/posix/%): $(BUILD)/test/posix/%: test/programs/%.c test/programs/posix-compare.h Makefile
+	@mkdir -p $(@D)
+	$(CC) -std=gnu17 -Wall -Wextra -Werror -g -D_GNU_SOURCE -DON_LINUX -o $@ $<
+$(POSIX_PROGRAMS:%=$(BUILD)/test/%-linux.h): $(BUILD)/test/%-linux.h: $(BUILD)/test/posix/%
+	@rm -f $@
+	$< </dev/null >$<.txt
+	@{ echo 'static const char *const linux_lines[] = {'; sed 's/[\\"]/\\&/g; s/.*/    "&",/' $<.txt; echo '};'; } >$@
+$(foreach name,$(POSIX_PROGRAMS),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/programs/$(name).o: C_PROGRAM_CFLAGS += $(ALL_OF_MUSL)))
+$(foreach name,$(POSIX_PROGRAMS),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/programs/$(name).o: $(BUILD)/test/$(name)-linux.h))
+
 # $(eval $(call c-object-rule,FOLDER,PROCESSOR,COMPILER,FOLDER OF THE PROGRAMS,FILE)): of test/programs/FILE.c.
 define c-object-rule
 $(4)/$(5).o: test/programs/$(5).c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
@@ -244,6 +261,7 @@ $(4)/$(5).o: test/programs/$(5).c Makefile | $(1)/lib/include/bits/alltypes.h $(
 endef
 
 # $(call library-flags,LIBRARY), for the linker: a program names core.1 only if it uses something of it, as c-ends doesn't.
+# A ported one always names posix.1, which has work before main.
 library-flags = $(if $(filter core.1,$(1)),-Wl$(comma)--as-needed,-Wl$(comma)--no-as-needed) -l:$(1)
 
 # $(eval $(call c-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,PROGRAM,AFTER THE FILES))
@@ -692,7 +710,7 @@ nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
 nano-rom-programs: $(PROGRAM_NAMES:%=$(NANO)/bin/%)
 
 # In lib/small, those for the image of /rom. addr2line needs the others.
-$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/soundfiles library/shared third_party/minimp3 third_party/micromod third_party/libxm $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
+$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/posix library/soundfiles library/shared third_party/minimp3 third_party/micromod third_party/libxm $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
 	@mkdir -p $(NANO)/lib/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-libraries && \
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done

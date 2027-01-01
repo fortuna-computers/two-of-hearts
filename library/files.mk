@@ -3,7 +3,7 @@
 # How they are built: doc/internals/c-library.md.
 
 # NAME_NEEDS: the other libraries that it calls, which come before it here.
-LIBRARY_NAMES := res2h.1 base2h.1 core.1 math.1 text.1 soundfiles.1
+LIBRARY_NAMES := res2h.1 base2h.1 core.1 math.1 text.1 posix.1 soundfiles.1
 
 MUSL := third_party/musl
 COMPILER_RT := third_party/compiler-rt
@@ -110,6 +110,13 @@ core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
     $(addprefix $(MUSL)/src/locale/,langinfo.c localeconv.c strcoll.c strxfrm.c strtod_l.c) \
     $(addprefix $(MUSL)/src/fenv/,__flt_rounds.c fegetexceptflag.c feholdexcept.c fesetexceptflag.c fesetround.c \
         feupdateenv.c)
+
+# POSIX, for ported programs. library/posix/names.txt has what it exports.
+posix.1_NEEDS := core.1 base2h.1 res2h.1
+posix.1_FILES := $(LIBRARY_SHARED) \
+    $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c) \
+    $(addprefix $(MUSL)/src/misc/,getopt.c getopt_long.c getsubopt.c basename.c dirname.c) \
+    $(addprefix $(MUSL)/src/unistd/,sleep.c usleep.c)
 
 # For the Nano also what GCC calls to turn a long double into a double and back, for %Lf and strtold.
 core.1_FILES_riscv32 := library/c/long-double.c $(MUSL)/src/fenv/riscv32/fenv.S

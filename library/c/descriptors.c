@@ -16,23 +16,33 @@
 
 #define FIRST_SIZE 16
 
-/* What numbers point to: with dup2 two of them will share one, so it counts them. */
+/* What numbers point to. After dup2 two of them share one, so it counts them. */
 typedef struct {
-    Stream *stream; /* NULL: still being opened */
-    int flags;
+    Stream *stream; /* NULL: a folder, or still being opened */
+    char *folder;   /* the full path of an open folder */
+    int flags; /* without O_CLOEXEC, which each number has */
     bool is_file;
-    bool move_to_end; /* before each write: it was opened without O_APPEND, so the kernel doesn't */
+    bool is_given;      /* as its number, by who started the program: only the kernel knows if it reads or writes */
+    bool opened_to_end; /* the kernel writes at the end, and can't be told to stop */
+    bool move_to_end;   /* before each write: O_APPEND came later, so the kernel doesn't */
     int numbers;
 } Opened;
+
+typedef struct {
+    Opened *opened; /* NULL: free */
+    bool close_on_exec;
+} Number;
 
 /* Held only for the table itself, never while a call waits. So a call works on a copy of Opened, and another thread
  * may close the stream meanwhile: the kernel then refuses its handle, which is never used again. */
 static volatile int lock[1];
-static Opened **table;
+static Number *table;
 static int table_size;
 
-/* 0, 1 and 2 are asked for when first used: a program may never do it. */
-static bool standard_known[3];
+/* What the program was started with has no list, so each number is asked for once, when it is first needed. */
+static bool asked[DESCRIPTORS_MOST];
+
+static DescriptorHooks hooks;
 
 static int failed(int number_of_errno)
 {
@@ -51,7 +61,7 @@ static bool grow(int number)
     if (size == table_size)
         return true;
 
-    Opened **larger = realloc(table, (size_t)size * sizeof *table);
+    Number *larger = realloc(table, (size_t)size * sizeof *table);
 
     if (!larger)
         return false;
@@ -66,36 +76,64 @@ static void fill_in(Opened *opened, Stream *stream, int flags)
     ResourceInfo info = { 0 };
 
     opened->stream = stream;
-    opened->flags = flags;
+    opened->flags = flags & ~O_CLOEXEC;
     /* A database as text has a position too. */
     opened->is_file = kernel_res_info(stream, &info) == OK &&
                       (info.type == RESOURCE_FILE || info.type == RESOURCE_DATABASE);
+    opened->opened_to_end = opened->is_file && flags & O_APPEND;
 }
 
 /* Puts one in this number, which is free. */
-static Opened *put(int number)
+static Opened *put(int number, int flags)
 {
     Opened *opened = grow(number) ? calloc(1, sizeof *opened) : NULL;
 
     if (opened) {
         opened->numbers = 1;
-        table[number] = opened;
+        table[number] = (Number){ .opened = opened, .close_on_exec = flags & O_CLOEXEC };
     }
     return opened;
 }
 
-static bool know_standard(int number)
+static Stream *standard(int number)
 {
-    if (number >= 3 || standard_known[number])
+    return number == 0 ? b2h_program_input() : number == 1 ? b2h_program_output() : b2h_program_error();
+}
+
+/* Given with the number as its label. NULL: none. */
+static Stream *given(int number)
+{
+    char label[sizeof "1023"];
+    size_t at = sizeof label;
+    Stream *stream;
+
+    _Static_assert(DESCRIPTORS_MOST <= 10000, "more digits");
+    label[--at] = '\0';
+    for (int left = number; left > 0; left /= 10)
+        label[--at] = (char)('0' + left % 10);
+    return res2h_get_inherited_stream(label + at, &stream) == OK ? stream : NULL;
+}
+
+/* Before looking at the number in the table. false: no memory. */
+static bool ask(int number)
+{
+    if (asked[number])
         return true;
 
-    Stream *stream = number == 0 ? b2h_program_input() : number == 1 ? b2h_program_output() : b2h_program_error();
-    Opened *opened = stream ? put(number) : NULL;
+    bool is_standard = number < 3;
+    Stream *stream = is_standard ? standard(number) : given(number);
 
-    if (!opened)
+    if (stream) {
+        Opened *opened = put(number, 0);
+
+        if (!opened)
+            return false;
+        fill_in(opened, stream, !is_standard ? O_RDWR : number == 0 ? O_RDONLY : O_WRONLY);
+        opened->is_given = !is_standard;
+    } else if (is_standard) {
         return false;
-    fill_in(opened, stream, number == 0 ? O_RDONLY : O_WRONLY);
-    standard_known[number] = true;
+    }
+    asked[number] = true;
     return true;
 }
 
@@ -106,14 +144,14 @@ static Opened *find(int number)
         errno = EBADF;
         return NULL;
     }
-    if (!know_standard(number)) {
+    if (!ask(number)) {
         errno = ENOMEM;
         return NULL;
     }
 
-    Opened *opened = number < table_size ? table[number] : NULL;
+    Opened *opened = number < table_size ? table[number].opened : NULL;
 
-    if (!opened || !opened->stream) {
+    if (!opened || (!opened->stream && !opened->folder)) {
         errno = EBADF;
         return NULL;
     }
@@ -123,15 +161,60 @@ static Opened *find(int number)
 /* The number is free. Returns the stream to close, if no other number has it. */
 static Stream *take_out(int number)
 {
-    Opened *opened = table[number];
+    Opened *opened = table[number].opened;
     Stream *stream = NULL;
 
-    table[number] = NULL;
+    table[number].opened = NULL;
     if (--opened->numbers == 0) {
         stream = opened->stream;
+        free(opened->folder);
         free(opened);
     }
     return stream;
+}
+
+/* The lowest free number from this one on. -1, and errno. */
+static int find_free(int lowest)
+{
+    for (int i = lowest; i < DESCRIPTORS_MOST; i++) {
+        if (i < 3 && !asked[i])
+            continue; /* it is there, and needs not be asked for yet */
+        if (i < table_size && table[i].opened)
+            continue;
+        if (!ask(i))
+            return failed(ENOMEM);
+        if (i >= table_size || !table[i].opened)
+            return i;
+    }
+    return failed(EMFILE);
+}
+
+static int reserve(int flags, int lowest)
+{
+    int number = find_free(lowest);
+
+    return number < 0 || put(number, flags) ? number : failed(ENOMEM);
+}
+
+/* Makes `to` another number of what `from` is, which the caller has found. Returns the stream to close. errno, in
+ * *error: nothing changed. */
+static Stream *share(Opened *opened, int to, int *error)
+{
+    Stream *old = NULL;
+
+    if (!ask(to) || !grow(to)) {
+        *error = ENOMEM;
+        return NULL;
+    }
+    if (table[to].opened && !table[to].opened->stream && !table[to].opened->folder) {
+        *error = EBUSY; /* another thread is opening it */
+        return NULL;
+    }
+    opened->numbers++; /* first: `to` may be the same one already */
+    if (table[to].opened)
+        old = take_out(to);
+    table[to] = (Number){ .opened = opened };
+    return old;
 }
 
 /* ---- What a call needs ---- */
@@ -148,14 +231,37 @@ static bool look(int number, Opened *copy)
     return opened != NULL;
 }
 
-/* After an error of a call on this stream: EBADF if another thread has closed the number. */
-static int failed_on(int number, const Stream *stream, Error e)
+/* After an error of a call on this one: EBADF if another thread has closed the number. */
+static int failed_on(int number, const Opened *opened, Error e)
 {
     Opened now;
 
-    if (!look(number, &now) || now.stream != stream)
+    if (!look(number, &now) || now.stream != opened->stream)
         return failed(EBADF);
     return failed(error_to_errno(e));
+}
+
+/* The same of a read or a write with this limit. */
+static int failed_to_move_bytes(int number, const Opened *opened, Error e, uint32_t limit)
+{
+    if (e == ERROR_TIME_LIMIT && limit == 0)
+        return failed(EAGAIN);
+    /* What the kernel says of a stream that isn't open for this. */
+    if (opened->is_given && (e == ERROR_FILE_READ_ONLY || e == ERROR_NOT_SUPPORTED || e == ERROR_BAD_REQUEST))
+        return failed(EBADF);
+    return failed_on(number, opened, e);
+}
+
+/* O_NONBLOCK does nothing in a file, which never waits for more to come. */
+static uint32_t limit_of(const Opened *opened)
+{
+    return opened->flags & O_NONBLOCK && !opened->is_file ? 0 : FOREVER;
+}
+
+/* After a call that an interruption ended before it did anything. */
+static bool goes_again(Error e)
+{
+    return e == ERROR_INTERRUPTED && hooks.again && hooks.again();
 }
 
 /* ---- Opening and closing ---- */
@@ -204,18 +310,6 @@ static Error open_stream(const char *path, int flags, Stream **stream)
     return e;
 }
 
-/* -1, and errno: none is free, or no memory. */
-static int reserve(void)
-{
-    for (int i = 0; i < DESCRIPTORS_MOST; i++) {
-        bool is_free = (i >= 3 || standard_known[i]) && (i >= table_size || !table[i]);
-
-        if (is_free)
-            return put(i) ? i : failed(ENOMEM);
-    }
-    return failed(EMFILE);
-}
-
 int descriptor_open(const char *path, int flags)
 {
     if (!*path)
@@ -224,7 +318,7 @@ int descriptor_open(const char *path, int flags)
     /* The number first: without one, no file is created or emptied. */
     LOCK(lock);
 
-    int number = reserve();
+    int number = reserve(flags, 0);
 
     UNLOCK(lock);
     if (number < 0)
@@ -235,11 +329,56 @@ int descriptor_open(const char *path, int flags)
 
     LOCK(lock);
     if (e == OK)
-        fill_in(table[number], stream, flags);
+        fill_in(table[number].opened, stream, flags);
     else
         take_out(number);
     UNLOCK(lock);
     return e == OK ? number : failed(error_to_errno(e));
+}
+
+int descriptor_add(Stream *stream, int flags, int lowest)
+{
+    if (lowest < 0 || lowest >= DESCRIPTORS_MOST)
+        return failed(EINVAL);
+    LOCK(lock);
+
+    int number = reserve(flags, lowest);
+
+    if (number >= 0)
+        fill_in(table[number].opened, stream, flags);
+    UNLOCK(lock);
+    return number;
+}
+
+int descriptor_add_folder(const char *path, int flags)
+{
+    char *copy = strdup(path);
+
+    if (!copy)
+        return failed(ENOMEM);
+    LOCK(lock);
+
+    int number = reserve(flags, 0);
+
+    if (number >= 0) {
+        table[number].opened->folder = copy;
+        table[number].opened->flags = flags & ~O_CLOEXEC;
+    }
+    UNLOCK(lock);
+    if (number < 0)
+        free(copy);
+    return number;
+}
+
+int descriptors_ask_all(void)
+{
+    int i = 0;
+
+    LOCK(lock);
+    while (i < DESCRIPTORS_MOST && ask(i))
+        i++;
+    UNLOCK(lock);
+    return i == DESCRIPTORS_MOST ? 0 : failed(ENOMEM);
 }
 
 int descriptor_close(int number)
@@ -258,33 +397,45 @@ int descriptor_close(int number)
     return e == OK ? 0 : failed(error_to_errno(e));
 }
 
-int descriptor_replace(int from, int to)
+int descriptor_share(int from, int to, int lowest)
 {
-    if (to < 0 || to >= DESCRIPTORS_MOST)
+    if (to >= DESCRIPTORS_MOST)
         return failed(EBADF);
+    if (to < 0 && (lowest < 0 || lowest >= DESCRIPTORS_MOST))
+        return failed(EINVAL);
     LOCK(lock);
 
     Stream *old = NULL;
     Opened *opened = find(from);
     int error = opened ? 0 : errno;
 
-    if (!error && from != to) {
-        if (!know_standard(to) || !grow(to))
-            error = ENOMEM;
-        else if (table[to] && !table[to]->stream)
-            error = EBUSY; /* another thread is opening it */
+    if (!error && to < 0) {
+        to = find_free(lowest);
+        error = to < 0 ? errno : 0;
     }
-    if (!error && from != to) {
-        if (table[to])
-            old = take_out(to);
-        table[to] = opened;
-        table[from] = NULL;
-    }
+    if (!error && from != to)
+        old = share(opened, to, &error);
     UNLOCK(lock);
     if (error)
         return failed(error);
     if (old)
         res2h_stream_close(old); /* as dup2: an error of what was written there isn't told */
+    return to;
+}
+
+int descriptor_replace(int from, int to)
+{
+    if (to < 0)
+        return failed(EBADF);
+
+    int flags = descriptor_flags(from);
+
+    if (flags < 0 || descriptor_share(from, to, 0) < 0)
+        return -1;
+    if (from != to) {
+        descriptor_add_flags(to, flags & O_CLOEXEC);
+        descriptor_close(from); /* `to` has it too, so nothing is closed */
+    }
     return to;
 }
 
@@ -299,14 +450,20 @@ ssize_t descriptor_read(int number, void *to, size_t size)
         return -1;
     if ((opened.flags & O_ACCMODE) == O_WRONLY)
         return failed(EBADF);
+    if (opened.folder)
+        return failed(EISDIR);
     if (size == 0)
         return 0;
 
-    Error e = res2h_stream_read(opened.stream, to, size < SSIZE_MAX ? size : SSIZE_MAX, &got, FOREVER);
+    const uint32_t limit = limit_of(&opened);
+    Error e;
 
+    do
+        e = res2h_stream_read(opened.stream, to, size < SSIZE_MAX ? size : SSIZE_MAX, &got, limit);
+    while (goes_again(e));
     if (e == ERROR_STREAM_END)
         return 0;
-    return e == OK ? (ssize_t)got : failed_on(number, opened.stream, e);
+    return e == OK ? (ssize_t)got : failed_to_move_bytes(number, &opened, e, limit);
 }
 
 ssize_t descriptor_write(int number, const void *from, size_t size)
@@ -321,11 +478,19 @@ ssize_t descriptor_write(int number, const void *from, size_t size)
     if (size == 0)
         return 0;
 
+    const uint32_t limit = limit_of(&opened);
     Error e = opened.move_to_end ? res2h_stream_move(opened.stream, 0, FROM_END, NULL) : OK;
 
-    if (e == OK)
-        e = res2h_stream_write(opened.stream, from, size < SSIZE_MAX ? size : SSIZE_MAX, &written, FOREVER);
-    return e == OK || written > 0 ? (ssize_t)written : failed_on(number, opened.stream, e);
+    if (e == OK) {
+        do
+            e = res2h_stream_write(opened.stream, from, size < SSIZE_MAX ? size : SSIZE_MAX, &written, limit);
+        while (goes_again(e));
+    }
+    if (e == ERROR_STREAM_NO_READER && hooks.no_reader)
+        hooks.no_reader(); /* also if a part went in, as in Unix */
+    if (e == OK || written > 0)
+        return (ssize_t)written;
+    return failed_to_move_bytes(number, &opened, e, limit);
 }
 
 off_t descriptor_move(int number, off_t distance, int whence)
@@ -347,16 +512,69 @@ off_t descriptor_move(int number, off_t distance, int whence)
 
     Error e = res2h_stream_move(opened.stream, distance, from, &position);
 
-    return e == OK ? (off_t)position : failed_on(number, opened.stream, e);
+    return e == OK ? (off_t)position : failed_on(number, &opened, e);
 }
 
 /* ---- What it is ---- */
 
-int descriptor_flags(int number)
+Stream *descriptor_stream(int number)
 {
     Opened opened;
 
-    return look(number, &opened) ? opened.flags : -1;
+    if (!look(number, &opened))
+        return NULL;
+    if (opened.folder)
+        errno = EISDIR;
+    return opened.stream;
+}
+
+bool descriptor_folder(int number, char *path, size_t size)
+{
+    LOCK(lock);
+
+    Opened *opened = find(number);
+    int error = !opened ? errno : !opened->folder ? ENOTDIR : strlen(opened->folder) >= size ? ERANGE : 0;
+
+    if (!error)
+        strcpy(path, opened->folder);
+    UNLOCK(lock);
+    if (error)
+        errno = error;
+    return !error;
+}
+
+int descriptor_flags(int number)
+{
+    LOCK(lock);
+
+    Opened *opened = find(number);
+    int flags = opened ? opened->flags | (table[number].close_on_exec ? O_CLOEXEC : 0) : -1;
+
+    UNLOCK(lock);
+    return flags;
+}
+
+/* With the lock. */
+static void set_append(Opened *opened, bool append)
+{
+    opened->move_to_end = append && opened->is_file && !opened->opened_to_end;
+    opened->flags = (opened->flags & ~O_APPEND) | (append ? O_APPEND : 0);
+}
+
+int descriptor_set_flags(int number, int flags)
+{
+    LOCK(lock);
+
+    Opened *opened = find(number);
+    int error = !opened ? errno : opened->opened_to_end && !(flags & O_APPEND) ? EINVAL : 0;
+
+    if (!error) {
+        set_append(opened, flags & O_APPEND);
+        opened->flags = (opened->flags & ~O_NONBLOCK) | (flags & O_NONBLOCK);
+        table[number].close_on_exec = flags & O_CLOEXEC;
+    }
+    UNLOCK(lock);
+    return error ? failed(error) : 0;
 }
 
 int descriptor_add_flags(int number, int flags)
@@ -366,9 +584,10 @@ int descriptor_add_flags(int number, int flags)
     Opened *opened = find(number);
 
     if (opened) {
-        if (flags & O_APPEND && !(opened->flags & O_APPEND))
-            opened->move_to_end = opened->is_file;
-        opened->flags |= flags & (O_APPEND | O_CLOEXEC);
+        if (flags & O_APPEND)
+            set_append(opened, true);
+        if (flags & O_CLOEXEC)
+            table[number].close_on_exec = true;
     }
     UNLOCK(lock);
     return opened ? 0 : -1;
@@ -379,4 +598,9 @@ bool descriptor_is_file(int number)
     Opened opened;
 
     return look(number, &opened) && opened.is_file;
+}
+
+void descriptors_set_hooks(const DescriptorHooks *wanted)
+{
+    hooks = *wanted;
 }

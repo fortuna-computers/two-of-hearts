@@ -58,11 +58,15 @@ check_library base2h.1 b2h_ 'library/base2h/program.h library/base2h/folder.h
     library/base2h/communication.h library/base2h/pty.h library/base2h/thread.h' \
     'library/base2h library/shared kernel/utilities third_party/musl/src/env' \
     'environ __environ _environ ___environ getenv setenv putenv unsetenv clearenv __putenv __env_rm_add'
-check_library core.1 'descriptor_|error_to_' 'library/c/descriptors.h library/c/errors.h' \
+check_library core.1 'descriptor_|descriptors_|error_to_' 'library/c/descriptors.h library/c/errors.h' \
     'library/c/core.c library/c/descriptors.c library/c/errors.c library/c/names.c library/c/remove.c
     library/c/rename.c library/c/clock.c library/c/locale.c library/c/entropy.c library/shared' \
     'remove rename clock_gettime clock_getres clock_settime gettimeofday time timespec_get clock clock_nanosleep nanosleep
     setlocale newlocale duplocale freelocale uselocale getrandom getentropy'
+
+# Its headers are musl's, which declare more, so a list has the names.
+different=$(diff library/posix/names.txt <(exported '' "$BUILD/lib/posix.1" | grep -vx library_entry | LC_ALL=C sort))
+[ -z "$different" ] || fail "posix.1: library/posix/names.txt (<) and exported (>) differ: $different"
 
 # All of stdio.h, but for what comes later: this list gets shorter (8.3).
 later='popen pclose renameat ctermid cuserid'

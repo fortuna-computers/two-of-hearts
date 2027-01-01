@@ -39,6 +39,7 @@ being built in parts: this page says what is there now, and [what is left](#what
 | `core.1` | both | [files](#files), with `stdio.h`, [`printf`, `scanf` and `strtod`](#formats-and-decimals), [time](#time) and the [locale](#locale) |
 | `math.1` | `core.1`, `res2h.1` | [`math.h`](#mathematics), for `float` and `double` |
 | `text.1` | `core.1`, `res2h.1` | [regular expressions](#regular-expressions), [wide characters](#wide-characters) and [`iconv`](#character-sets) |
+| `posix.1` | `core.1`, `base2h.1`, `res2h.1` | [POSIX](posix.md), for ported programs |
 | `soundfiles.1` | `res2h.1` | [sound files](../developer/soundfiles.md) |
 
 `base2h.1` has [our own functions](../developer/b2h-folder.md) `b2h_`, and
@@ -326,22 +327,33 @@ Assertion failed: volume > 0 (song.c: play: 42)
 ## Descriptors
 
 `library/c/descriptors.h` has the numbers that POSIX gives to open files, each for a stream of the kernel. `FILE` uses them,
-and the POSIX library will: it is exported for that. After an error each function returns -1, with `errno`.
+and so does the [POSIX library](posix.md): they are exported for it. After an error each function returns -1, with `errno`.
 
 | Function | |
 |---|---|
 | `descriptor_open` | opens a path with the flags of `fcntl.h`, and gives the lowest free number |
-| `descriptor_read`, `descriptor_write` | as `read` and `write`, without a time limit |
+| `descriptor_add` | gives a number to a stream that is already open, such as one end of a pipe |
+| `descriptor_add_folder` | the same for a folder, which has no stream, only its path |
+| `descriptor_read`, `descriptor_write` | as `read` and `write`, without a time limit, or without waiting after `O_NONBLOCK` |
 | `descriptor_move` | as `lseek`. `ESPIPE` if it isn't a file |
 | `descriptor_close` | as `close` |
+| `descriptor_share` | as `dup`, `dup2` and `F_DUPFD`: one more number for what is open |
 | `descriptor_replace` | gives one number what another has, which is then free |
 | `descriptor_flags`, `descriptor_add_flags` | how it was opened; later also `O_APPEND` and `O_CLOEXEC` |
+| `descriptor_set_flags` | the same, and also takes them off; `O_NONBLOCK` too |
+| `descriptor_stream`, `descriptor_folder` | its stream, or the path of its folder |
 | `descriptor_is_file` | whether it has an end and a position |
+| `descriptors_ask_all` | puts in the table all that the program was started with |
+| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and after an interruption |
 
 - **At most 1,024**, and the next one is `EMFILE`.
 - **0, 1 and 2** are asked of `base2h` when first used. One that wasn't given is `/dev/null`.
 - **What is opened only to write can't be read**: `EBADF`, though the kernel would allow it.
-- **`O_APPEND`**: the kernel writes each time at the end, also beside other programs. Added later, it is a move to
+- **3 and up** may have been handed over by who started the program, with the number as the label. The kernel has no list of
+  them, so each number is asked for once, when it is first used or could be the next free one. Asking for all takes 32 ms on
+  the Nano.
+- **`O_CLOEXEC`** belongs to the number; the other flags and the position to what is open, which several numbers can share.
+- **`O_APPEND`**: the kernel writes each time at the end, also beside other programs, and that can't be taken off. Added later, it is a move to
   the end and then a write, and between the two another program may write.
 - **A write that goes in only in part** says how much, and the error comes with the next one.
 - **Closing a number ends the calls of other threads on it**, with `EBADF`.
@@ -406,7 +418,7 @@ A test program in `test/programs/` does all that with one line in the `Makefile`
 LIBRARIES_c-strings := res2h.1
 ```
 
-The name begins with `c-`, `library-` or `try-`; those with `try-` also get `say()`, of `test/programs/say.h`, which
+The name begins with `c-`, `posix-` ([compared with Linux](posix.md#tests)), `library-` or `try-`; those with `try-` also get `say()`, of `test/programs/say.h`, which
 writes in the output while there is no `printf`. Without such a line a test program has no C library, as those that test the kernel.
 
 ## How a program starts and ends

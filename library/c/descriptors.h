@@ -1,4 +1,4 @@
-/* The numbers of open files, as POSIX has them, each for a stream of the kernel. FILE is built on them, and so will be
+/* The numbers of open files, as POSIX has them, each for a stream of the kernel. FILE is built on them, and so is
  * the POSIX library. Full description: doc/internals/c-library.md
  *
  * After an error: -1, and errno; EBADF if the number isn't open. Any thread may use them. Not from a function of
@@ -9,6 +9,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <sys/types.h>
+
+#include "program-types.h" /* Stream */
 
 #define DESCRIPTORS_MOST 1024
 
@@ -27,16 +29,48 @@ off_t descriptor_move(int number, off_t distance, int whence);
 /* The number is free also after an error, which is that of what was written before. Ends the calls of other threads. */
 int descriptor_close(int number);
 
+/* Something open gets the lowest free number from `lowest`, and is closed with it. flags: how it was opened, also
+ * O_CLOEXEC. After an error it is still the caller's. */
+int descriptor_add(Stream *stream, int flags, int lowest);
+
+/* The same for a folder, which has no stream: only its full path, which is copied. Reading it is EISDIR. */
+int descriptor_add_folder(const char *path, int flags);
+
+/* `to`, which is closed if it was open, is from now on another number of what `from` is, with the same position and
+ * flags, but for O_CLOEXEC. to under 0: the lowest free number from `lowest`. Returns the number. */
+int descriptor_share(int from, int to, int lowest);
+
 /* `to`, which needs not be open, is closed, and becomes what `from` is; `from` is free. Returns `to`. */
 int descriptor_replace(int from, int to);
 
 /* As it was opened, with those added later. */
 int descriptor_flags(int number);
 
-/* O_APPEND: from now on each write is at the end. O_CLOEXEC is only kept. */
+/* O_APPEND: from now on each write is at the end. O_CLOEXEC, of this number alone, is only kept. */
 int descriptor_add_flags(int number, int flags);
+
+/* From now on it has, of O_APPEND, O_NONBLOCK and O_CLOEXEC, exactly these. EINVAL: a file that was opened with
+ * O_APPEND can't lose it. */
+int descriptor_set_flags(int number, int flags);
+
+/* NULL, and errno: not open, or a folder (EISDIR). */
+Stream *descriptor_stream(int number);
+
+/* Its full path. false, and errno: not open, ENOTDIR: not a folder, ERANGE: it doesn't fit in size. */
+bool descriptor_folder(int number, char *path, size_t size);
 
 /* Something with an end and a position, unlike a pipe or a terminal. */
 bool descriptor_is_file(int number);
+
+/* What the program was started with is in the table only when its number is needed: this puts all of it there. ENOMEM. */
+int descriptors_ask_all(void);
+
+/* For the POSIX library, before main. Each can be NULL. */
+typedef struct {
+    void (*no_reader)(void); /* before the EPIPE of a write that nobody will read */
+    bool (*again)(void);     /* an interruption ended a call before it did anything: true repeats it */
+} DescriptorHooks;
+
+void descriptors_set_hooks(const DescriptorHooks *wanted);
 
 #endif

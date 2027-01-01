@@ -132,11 +132,6 @@
         - id: "8.3.1"
           title: "`posix.1` begins, with what `sh` needs: files and folders, processes, signals, the terminal"
           subtasks:
-            - id: "8.3.1.1"
-              title: "`posix.1` begins: descriptors (`open`, `dup2`, `pipe`, `fcntl`), and the tests against Linux"
-              planned: true
-              model: opus
-              needs: ["8.2.3.2"]
             - id: "8.3.1.2"
               title: "`posix.1`: files and folders (`stat`, `opendir`, `chdir`, links)"
               planned: true

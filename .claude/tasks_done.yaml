@@ -1314,3 +1314,7 @@
   title: "`text.1`: regular expressions, wide characters and `iconv`, with the Asian tables in files"
   parent: "8.2"
   done: 2027-01-01
+- id: "8.3.1.1"
+  title: "`posix.1` begins: descriptors (`open`, `dup2`, `pipe`, `fcntl`), and the tests against Linux"
+  parent: "8.3.1"
+  done: 2027-01-01

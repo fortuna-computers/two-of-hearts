@@ -121,6 +121,7 @@ library-communication test/kernel/library-communication.c fresh
 library-wifi        test/kernel/library-wifi.c         fresh
 library-bluetooth   test/kernel/library-bluetooth.c    fresh
 process-copy        test/kernel/process-copy.c          skip
+posix               test/kernel/posix.c                 fresh
 vfork               test/kernel/vfork.c                 skip
 posix-threads       test/kernel/posix-threads.c         fresh
 process-shared      test/kernel/process-shared.c        skip

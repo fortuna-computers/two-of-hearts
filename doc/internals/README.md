@@ -40,7 +40,7 @@ groups of [`base2h`](../developer/b2h-program.md) (the program itself, other pro
   programs may use it, but the system's own programs use files through `res2h` and `base2h`, not with its `fopen`, which
   is for ported software.
 - The **higher-level libraries** join several steps, or are for one kind of program, such as games.
-- The **POSIX layer** is only for software ported from other systems. It is built on the standard C library and `base2h`,
+- The **[POSIX layer](posix.md)** (begun) is only for software ported from other systems. It is built on the standard C library and `base2h`,
   with `res2h` or the kernel's calls for what they don't have. The system's own programs use it only inside a ported library.
 
 A program may use any of them, also the lowest, for what the others don't cover.
@@ -87,6 +87,7 @@ at the end of the page.
 - [Bluetooth](bluetooth.md): `/dev/bluetooth`: the start without a keyboard, searching, pairing, how the NVRAM keeps what is paired, and the settings
 - [I2C](i2c.md): `/dev/i2c`, the chips on the I2C bus: their registers, and plain bytes
 - [C library](c-library.md): musl in `/rom/lib`, what it has now, and how a program uses it, starts and ends
+- [POSIX library](posix.md): `posix.1`, for ported programs: what it has now, what differs from Linux, and how it is compared with it
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Init](init.md): how the kernel starts the first program, and what it does when that ends
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command
