@@ -107,6 +107,18 @@ def test_network(computer):
     check(end == Ended("finished", 0), f"the server ends well: {end}")
 
 
+def test_wifi_list(computer):
+    """Only the list: joining would take the computer out of its network. All of it takes 10 s, so it is stopped."""
+    if "wifi" not in [entry.name for entry in computer.list("/net")]:
+        return
+    computer.write_file("/tmp/try-wifi.prog", program_file("try-wifi"))
+    program = computer.start_program("/tmp/try-wifi.prog", pipes=("output",))
+    program.wait_output(" networks:\n", soon())
+    program.ask_to_stop()
+    end = program.wait(soon())
+    check(end == Ended("stopped", None), f"it ends by the stop: {end}")
+
+
 def test_small(computer):
     text = check_try_out(computer, "try-small")
     check(len([x for x in text.splitlines() if " UTC, up for " in x]) == 5, f"5 times: {text}")

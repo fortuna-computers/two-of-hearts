@@ -19,5 +19,6 @@
 #include "settings.h"
 #include "signal.h"
 #include "sound.h"
+#include "wifi.h"
 
 #endif

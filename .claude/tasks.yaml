@@ -198,11 +198,6 @@
           planned: true
           model: opus
           needs: ["9.1.4"]
-        - id: "9.1.12"
-          title: "`base2h`: Wi-Fi"
-          planned: true
-          model: sonnet
-          needs: ["9.1.11"]
         - id: "9.1.13"
           title: "`base2h`: Bluetooth"
           planned: true
