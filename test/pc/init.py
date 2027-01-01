@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """/rom/bin/init: that the kernel starts it, opens kshell if it ends, and stops and starts it when asked. Each
 emulator has an image of its own, whose init is test/programs/as-init.c. At the end, what the real one does when the
-terminal falls, with an image whose terminal is test/programs/shell-child.c; the rest of it: test/user/init.py.
+terminal falls, with an image whose terminal is test/programs/shell-child.c, and its home folder, with the real terminal
+and shell and a card for each case; the rest of it: test/user/init.py.
 
 BUILD is the folder with the compiled emulator, PROGRAMS that of the programs. All else is temporary."""
 import os
@@ -347,6 +348,140 @@ def wrong_setting(setting, reason):
     return test
 
 
+# ---- The home folder ----
+
+PROMPT_OF_SHELL = "\u2665>"
+
+
+def make_image(path):
+    """An empty card, whole at once at that path, as a card that is put in."""
+    new = path.with_suffix(".new")
+    with open(new, "wb") as file:
+        file.truncate(64 * 1024 * 1024)
+    subprocess.run([shutil.which("mkfs.fat") or "/usr/sbin/mkfs.fat", "-F", "32", new], check=True,
+                   stdout=subprocess.DEVNULL)
+    new.rename(path)
+
+
+def start_shell(tmp, card):
+    """With the real init, terminal and shell. card: its folder or image, which need not exist."""
+    files = {f"lib/{path.name}": path for path in (BUILD / "lib").glob("*.[0-9]")}
+    files.update({f"bin/{name}": BUILD / "bin" / name for name in ("terminal", "shell")})
+    return start(tmp, "", init=BUILD / "bin/init", options=["--card", card], files=files)
+
+
+GREETING = "help lists the commands."
+
+
+def wait_prompt(computer, folder):
+    """Until the shell asks for its first line, on an empty screen, in this folder."""
+    wait_screen(computer, f"{GREETING}\n{folder} {PROMPT_OF_SHELL}")
+
+
+def new_shell(computer, folder, before):
+    """After `exit`, in the folder `folder`. before: that of the shell that ends."""
+    computer.type("env HOME\n")
+    prompt = f"{before} {PROMPT_OF_SHELL}"
+    wait_screen(computer, f"{GREETING}\n{prompt} env HOME\n/home\n{prompt}")
+    computer.type("exit\n")
+    wait_prompt(computer, folder)
+
+
+def lines_of_init(computer):
+    """Those about the folders."""
+    return [line.split("init: ", 1)[1] for line in computer.log
+            if "init: " in line and ("/sd" in line or "/home" in line or "init: /: " in line)]
+
+
+def names(computer, path):
+    return sorted(entry.name for entry in computer.list(path))
+
+
+def here(tmp):
+    path = tmp / threading.current_thread().name
+    path.mkdir()
+    return path
+
+
+def test_home_made(tmp):
+    """It is created, and the log says so once."""
+    card = tmp / "made-card"
+    card.mkdir()
+    with start_shell(tmp, card) as computer:
+        wait_prompt(computer, "/home")
+        new_shell(computer, "/home", "/home")
+        check(names(computer, "/sd/home") == [], "it is there, and empty")
+        found = lines_of_init(computer)
+        check(found == ["created /sd/home"], f"said once: {found}")
+
+
+def test_home_there(tmp):
+    card = tmp / "there-card"
+    (card / "home").mkdir(parents=True)
+    (card / "home/mine").write_text("kept")
+    with start_shell(tmp, card) as computer:
+        wait_prompt(computer, "/home")
+        check(computer.read_file("/sd/home/mine") == b"kept", "the file stays")
+        check(lines_of_init(computer) == [], f"nothing to say: {lines_of_init(computer)}")
+
+
+def test_home_card_later(tmp):
+    """Without a card it is /. One that is put in gets the home at the next opening, and / again without it."""
+    card = tmp / "later.img"
+    with start_shell(tmp, card) as computer:
+        wait_prompt(computer, "/")
+        check(lines_of_init(computer) == [], f"no error without a card: {lines_of_init(computer)}")
+        make_image(card)
+        computer.wait_log("fs: sd: ", SOON_S)
+        new_shell(computer, "/home", "/")
+        check(names(computer, "/sd/home") == [], "it is there")
+        after = len(computer.log)
+        card.rename(tmp / "later-out.img")
+        computer.wait_log("sd: ", SOON_S, after)
+        limit = time.monotonic() + SOON_S
+        while "sd" in names(computer, "/") and time.monotonic() < limit:
+            time.sleep(0.05)
+        new_shell(computer, "/", "/home")
+        found = lines_of_init(computer)
+        check(found == ["created /sd/home"], f"nothing more: {found}")
+
+
+def test_home_is_a_file(tmp):
+    card = tmp / "file-card"
+    card.mkdir()
+    (card / "home").write_text("a file")
+    with start_shell(tmp, card) as computer:
+        wait_prompt(computer, "/sd")
+        new_shell(computer, "/sd", "/sd")
+        check(computer.read_file("/sd/home") == b"a file", "the file is as before")
+        found = lines_of_init(computer)
+        check(len(found) == 1 and found[0].startswith("/home: "), f"the reason, once: {found}")
+
+
+def test_home_read_only(tmp):
+    card = here(tmp) / "card.img"
+    make_image(card)
+    card.chmod(0o444)
+    threading.current_thread().name += "-run"
+    with start_shell(tmp, card) as computer:
+        wait_prompt(computer, "/sd")
+        found = lines_of_init(computer)
+        check(len(found) == 1 and found[0].startswith("/sd/home: "), f"the reason: {found}")
+
+
+def test_home_read_only_there(tmp):
+    card = here(tmp) / "card.img"
+    make_image(card)
+    threading.current_thread().name += "-first"
+    with start_shell(tmp, card) as computer:
+        wait_prompt(computer, "/home")
+    card.chmod(0o444)
+    threading.current_thread().name += "-then"
+    with start_shell(tmp, card) as computer:
+        wait_prompt(computer, "/home")
+        check(lines_of_init(computer) == [], f"nothing to say: {lines_of_init(computer)}")
+
+
 TESTS = {
     "runs": test_runs, "answers-later": test_answers_later, "ignores": test_ignores,
     "stop-at-start": test_stop_at_start, "ends-0": ends("0", "init ended with result 0"),
@@ -357,6 +492,9 @@ TESTS = {
     "setting-quote": wrong_setting('/rom/bin/terminal "a', "a quote isn't closed"),
     "setting-empty": wrong_setting("", "it is empty"),
     "setting-pipe": wrong_setting("/rom/bin/terminal | b", "only one program and its arguments can be there"),
+    "home-made": test_home_made, "home-there": test_home_there, "home-card-later": test_home_card_later,
+    "home-is-a-file": test_home_is_a_file, "home-read-only": test_home_read_only,
+    "home-read-only-there": test_home_read_only_there,
 }
 
 

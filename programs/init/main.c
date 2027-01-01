@@ -10,6 +10,8 @@
 #include "res2h/res2h.h"
 
 #define PATH "/rom/bin:/sd/bin"
+#define HOME "/home"          /* the kernel's link to HOME_ON_CARD */
+#define HOME_ON_CARD "/sd/home" /* created by this path: nothing is created through a link whose target is missing */
 #define DEFAULT_PROGRAM "/rom/bin/terminal /rom/bin/shell"
 #define SETTING "the program in /settings/init"
 #define SETTING_SIZE 2048
@@ -155,6 +157,40 @@ static void wait_key(void)
     }
 }
 
+/* ---- The home folder ---- */
+
+/* Init's current folder, which what it opens inherits: the home, which is created if the card has none. It is done
+ * before each opening, since the card may have been put in, taken out or changed. Why the home isn't it goes to the
+ * log, once until that changes. */
+static void go_home(void)
+{
+    static char logged[TEXT_SIZE];
+    char wrong[TEXT_SIZE] = "";
+    B2hFileInfo info;
+    bool has_card = b2h_file_info("/sd", &info) == OK;
+
+    if (has_card) {
+        Error e = b2h_folder_create(HOME_ON_CARD);
+
+        if (e == OK)
+            b2h_log("created " HOME_ON_CARD);
+        else if (e != ERROR_FILE_EXISTS && b2h_file_info(HOME_ON_CARD, &info) != OK) /* read-only: also if there */
+            snprintf(wrong, sizeof wrong, "%s: %s", HOME_ON_CARD, res2h_error_text(e));
+    }
+
+    Error e = b2h_program_set_folder(HOME);
+
+    if (e != OK) {
+        if (has_card && !wrong[0])
+            snprintf(wrong, sizeof wrong, "%s: %s", HOME, res2h_error_text(e));
+        if (b2h_program_set_folder("/sd") != OK && (e = b2h_program_set_folder("/")) != OK)
+            log_error_of("/", e);
+    }
+    if (wrong[0] && strcmp(wrong, logged) != 0)
+        b2h_log(wrong);
+    strcpy(logged, wrong);
+}
+
 /* ---- Opening a program ---- */
 
 /* How one opening went. */
@@ -279,6 +315,9 @@ static void open_once(void)
         b2h_settings_get_text("init", "program", DEFAULT_PROGRAM, program, sizeof program);
 
     bool is_default = strcmp(program, DEFAULT_PROGRAM) == 0;
+
+    go_home();
+
     Life life = open_program(program);
 
     if (stop_asked)
@@ -313,7 +352,8 @@ int main(void)
     take_signals();
     if ((e = b2h_program_set_env("PATH", PATH)) != OK)
         log_error_of("PATH", e);
-    b2h_program_set_folder("/sd"); /* without a card it stays in /, where the kernel starts it */
+    if ((e = b2h_program_set_env("HOME", HOME)) != OK)
+        log_error_of("HOME", e);
     while (!stop_asked)
         open_once();
     message_hide();

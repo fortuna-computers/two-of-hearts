@@ -203,16 +203,6 @@
     - id: "11.8"
       title: "Coreutils"
       designed: true
-    - id: "11.9"
-      title: "Init: the first program, which opens the shell, and later the window manager"
-      designed: true
-      design: .claude/design.md
-      subtasks:
-        - id: "11.9.3"
-          title: "Init creates `/sd/home` if there is a card and it is missing, and sets `HOME=/home`; its program starts there"
-          planned: true
-          model: sonnet
-          needs: ["11.9.2", "7.35"]
     - id: "11.10"
       title: "Our own shell, first version: much like DOS, it only runs commands"
       designed: true

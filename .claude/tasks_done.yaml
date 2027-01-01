@@ -1358,3 +1358,11 @@
   title: "The program `init`: opens the terminal with the shell, and again when it ends"
   parent: "11.9"
   done: 2027-01-01
+- id: "11.9.3"
+  title: "Init creates `/sd/home` if there is a card and it is missing, and sets `HOME=/home`; its program starts there"
+  parent: "11.9"
+  done: 2027-01-01
+- id: "11.9"
+  title: "Init: the first program, which opens the shell, and later the window manager"
+  parent: "11"
+  done: 2027-01-01

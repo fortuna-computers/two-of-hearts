@@ -72,13 +72,16 @@ def setting(computer, program):
 
 
 def test_shell(computer):
-    """Its folder and PATH, and a new one after `exit`."""
+    """Its folder, HOME and PATH, and a new one after `exit`. The home of the board is the user's: it is only looked
+    at."""
     with setting(computer, None), init(computer):
-        wait_screen(computer, f"/sd {PROMPT}")
+        wait_screen(computer, f"/home {PROMPT}")
+        computer.type("env HOME\n")
+        wait_screen(computer, "env HOME\n/home\n")
         computer.type("env PATH\n")
         wait_screen(computer, "\n/rom/bin:/sd/bin\n")
         computer.type("exit\n")
-        wait_screen(computer, f"/sd {PROMPT}", without="env PATH")
+        wait_screen(computer, f"/home {PROMPT}", without="env PATH")
 
 
 def test_background(computer):

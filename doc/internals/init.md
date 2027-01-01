@@ -36,8 +36,8 @@ and after an [empty start](emulator.md#how-a-test-runs).
 
 ## What the program does
 
-It sets `PATH=/rom/bin:/sd/bin`, goes to the folder `/sd`, or stays in `/` without a card, and what it opens inherits both.
-Then, again and again, it opens a program and waits for its end.
+It sets `PATH=/rom/bin:/sd/bin` and `HOME=/home`. Then, again and again, it goes to the [home folder](#the-home-folder),
+opens a program and waits for its end. What it opens inherits the folder and both variables.
 
 **Which one** is the text `program` in [`/settings/init`](../user/settings.md#what-opens-at-the-start), read before each
 opening. Without it, `/rom/bin/terminal /rom/bin/shell`, the default. The text is read as the shell
@@ -68,6 +68,19 @@ starts the count again.
 
 **What it writes** goes in [`/dev/screen/text`](screen.md#devscreentext), below the cursor, with the text mode on, and in
 the log. Without a screen, only in the log. The results are only in the log.
+
+### The home folder
+
+`/home` is a [link](resolver.md#links-for-ported-software) to `/sd/home`. Before each opening, so that a card that was put
+in, taken out or changed counts:
+
+1. With a card, init creates `/sd/home` if it is missing, and the log says `created /sd/home`.
+2. Its folder becomes `/home`. If that fails, `/sd`, and if that fails too, `/`, which is what happens without a card.
+   `HOME` is `/home` all the same.
+
+With a card in, why the home can't be created or used, such as a read-only card or a file with the name `home`, goes
+only to the log: `/sd/home: read-only`. It is written once, and again only if it changes. The program opens all the same,
+and it doesn't count as a fall.
 
 **At "stop"** it asks the same of its program, which 3 s later is ended by force. Then it turns the text mode off and ends
 with 0. It never ends by itself, but for an error without which it can't work, such as in waiting: then its result is the
@@ -102,9 +115,10 @@ tries, can't share them with what init opens.
 
 ## Tests
 
-- `test/pc/init.py`: the kernel's part, and the program when the terminal falls, with a setting that can't be read, and with
-  a program that doesn't stop. Each case has an emulator and an image of its own.
-- `test/user/init.py`, on both: the shell, the setting, and that nothing is left after `do init stop`.
+- `test/pc/init.py`: the kernel's part, and the program when the terminal falls, with a setting that can't be read, with
+  a program that doesn't stop, and the home folder with different cards. Each case has an emulator and an image of its own.
+- `test/user/init.py`, on both: the shell, its folder and variables, the setting, and that nothing is left after
+  `do init stop`.
 - `test/kernel/init-program.c`: without a screen and without a card.
 
 ## first-program.h

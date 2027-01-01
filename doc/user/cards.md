@@ -3,6 +3,15 @@
 Cards with FAT or exFAT, as they are sold, work without preparing anything. A card is ready a
 moment after it is put in.
 
+## The home folder
+
+The system creates a folder `home` on the card, if there is none: when the computer starts, or, for a card put in later,
+when a new [shell](shell.md) opens, such as after `exit`. It is where your own files go. The shell starts there, as
+`/home`, which is the same as `/sd/home`, so `cd /sd` shows the whole card.
+
+If it can't be used, as on a read-only card without it, or when a file has the name `home`, the shell starts in `/sd`,
+and [the log](kshell.md) says why.
+
 ## Taking a card out
 
 There is nothing to do first: wait until about a second after the last writing, then take it

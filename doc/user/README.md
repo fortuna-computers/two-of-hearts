@@ -3,8 +3,8 @@
 How Two of Hearts behaves and how to use it, in words. The kernel's C headers are in
 [Internals](../internals/README.md#headers).
 
-When it is turned on, the computer opens [the shell](shell.md), in full screen, in the folder of the SD card, or in `/`
-without one:
+When it is turned on, the computer opens [the shell](shell.md), in full screen, in the home folder, `/home`, which is on
+[the SD card](cards.md#the-home-folder), or in `/` without a card:
 
 ![screenshot: the shell's prompt after the start](img/start.png)
 
