@@ -52,3 +52,7 @@ Of `base2h`, the program itself (without signals), folders, links, the keyboard,
 - **2027-01-01, Building the first part of `base2h` (9.1.3).** (Claude.)
   - The folder that a program is started with is cleaned; one that is no full path leaves `/`. Why: the kernel doesn't look at it, and `path_join` needs a clean base.
   - `gate.c` has an empty weak `library_begin`, which `base2h` replaces. Why: a weak name that nothing defines is harder to link on every processor.
+- **2027-01-01, Settings, what the plan didn't say (9.1.5).** (Claude.)
+  - A program name of `.` or `..`, or NULL, is a bad one, as one with a `/`. Why: a path is cleaned before it is read, so `/settings/..` would be `/`.
+  - `b2h_settings_open` gives the database as `res2h` does, so it creates no objects that a key is in.
+  - On the Nano, with a card in memory, a read takes 3.8 ms and a save 10.8 ms (one run of `library-settings`).
