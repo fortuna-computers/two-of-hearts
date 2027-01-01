@@ -16,6 +16,10 @@ Of `base2h`, the program itself (without `b2h_signal_on`, 9.1.14), starting prog
 
 ## Decisions
 
+- **2027-01-01, Sound, small choices (9.1.10).** (Claude.)
+  - `b2h_sound_open` checks the format itself. Why: the WAV header can't say some wrong numbers (65,537 channels would be 1).
+  - The user test runs only `try-sound 3`. Why: all of it takes about 15 s, and a user test on the board waits 10 s.
+  - The kernel's test programs still use no library: `use-sound.c` writes the beep's bytes.
 - **2027-01-01, Keyboard and mouse, small choices (9.1.8).** (Claude.)
   - `b2h_keyboard_handle` and `b2h_mouse_handle` return the `Handle *`, not an `Error`. Why: they can't fail.
   - The keyboard and the mouse keep `/dev/clock` open. Why: a read with a limit that leaves out a message goes on with what is left of it, by `uptime`.

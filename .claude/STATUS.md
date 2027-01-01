@@ -9,8 +9,8 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - **PC link and test tools (3), kshell (4), emulator (6):** done. Pictures in the PC tool and in the user tests are 14.11 and 14.12.
 - **Drivers on the Nano (5):** all work, also USB and Bluetooth keyboards, the monitor and Wi-Fi. Left: the Bluetooth mouse (5.8.6, waits for Andre's check) and Ethernet (5.10.6, with Andre).
 - **Kernel modules (7):** files, resources, processes, settings, input, audio, network, Bluetooth, pty and the screen (`/dev/screen`, two pictures, screenshots) are built. `net` is done, over real Wi-Fi too (7.15). Left on the Nano: pairing by the OS (7.16.5, with Andre).
-- **Programs:** they load with shared libraries (8.5), and `/rom/lib` has the first one, `res2h.1`, with the part of the C library that needs no files: strings, `strtol`, `qsort`, UTF-8, `setjmp`, `double` on the Nano, `exit`, and with `malloc` and an `errno` for each thread (8.2.1, 8.2.2; `doc/internals/c-library.md`). It also has our own `res2h`, whole (9.1.1, 9.1.2), and beside it `base2h.1`, with the program itself, folders and links (9.1.3), starting programs and reading signals (9.1.4; not yet a function that runs at each signal, 9.1.14), the keyboard and mouse (9.1.8), and settings (9.1.5; `doc/developer/`). The kernel starts `/rom/bin/init` (11.9.1), which no image has yet.
-- **Tests:** the full battery was all green at 7bcfed0, the board's too. 2.14, 3.11, 5.10.5, 7.33, 14.9.3, 11.9.1, 8.2.1.1, 8.2.1.2, 8.2.2, 7.15.10, 9.1.1, 9.1.2, 9.1.3, 10.2, 10.6, 10.3, 9.1.8, 9.1.5, 9.1.4 and 10.4 came after it, and ran only part of the board's tests. The board's list took 488 s, over the goal of 300, and 7.15.10 added 33.
+- **Programs:** they load with shared libraries (8.5), and `/rom/lib` has the first one, `res2h.1`, with the part of the C library that needs no files: strings, `strtol`, `qsort`, UTF-8, `setjmp`, `double` on the Nano, `exit`, and with `malloc` and an `errno` for each thread (8.2.1, 8.2.2; `doc/internals/c-library.md`). It also has our own `res2h`, whole (9.1.1, 9.1.2), and beside it `base2h.1`, with the program itself, folders and links (9.1.3), starting programs and reading signals (9.1.4; not yet a function that runs at each signal, 9.1.14), the keyboard and mouse (9.1.8), settings (9.1.5), and sound (9.1.10; `doc/developer/`). The kernel starts `/rom/bin/init` (11.9.1), which no image has yet.
+- **Tests:** the full battery was all green at 7bcfed0, the board's too. 2.14, 3.11, 5.10.5, 7.33, 14.9.3, 11.9.1, 8.2.1.1, 8.2.1.2, 8.2.2, 7.15.10, 9.1.1, 9.1.2, 9.1.3, 10.2, 10.6, 10.3, 9.1.8, 9.1.5, 9.1.4, 10.4 and 9.1.10 came after it, and ran only part of the board's tests. The board's list took 488 s, over the goal of 300, and 7.15.10 added 33.
 
 ## Next
 - **The way to the shell** (order of Andre, 2026-12-31; all planned): 9.1 (`res2h` and `base2h`), next 9.1.6 and 9.1.7; then the rest of 8.2; the terminal (7.30); the shell (11.10); init (11.9.2). The terminal, the shell and init need 9.1 only up to 9.1.8.
@@ -19,6 +19,7 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - **To design:** the POSIX library (8.3), after 9.1; and the compiler on the board: vcc works on the Nano (9.2), and `/design 9` starts from "For the design" in `reports/9.2.md`.
 
 ## Watch out
+- **A fresh checkout doesn't build** (seen 2027-01-01): 10.4's `.mod` files of `test/sound-files/` aren't in git, since `.gitignore` has `*.mod*` (OPEN_QUESTIONS).
 - **`make test-small` has nothing left**, 165 KB of 165: a task that adds memory to the kernel probably fails there, until Andre decides (OPEN_QUESTIONS).
 - On the Nano kshell sometimes opens by itself about 1 s after the start, and a user test that runs alone then hangs: `scripts/pc-link.py --nano kshell exit`, or a reset, frees it (OPEN_QUESTIONS).
 - `user/programs` hangs now and then on the board: run it again (OPEN_QUESTIONS).
@@ -37,6 +38,7 @@ On the board, with the OS:
 - **A setting on the real card** (7.10.3), in kshell: `set /settings/system system/time_zone "-03:00"`, `date`, `restart`, `date`.
 - **A secret** with the real NVRAM and card (7.10.2), in kshell: `set /settings/secrets password "x"`, `restart`, `cat /settings/secrets`, then `rm /settings/secrets`.
 - **The card** (5.6): take it out and put it in, watching `show sd`, `show fs`, the log, and the monitor for a blink of blue.
+- **Sound from a program** (9.1.10): `make nano-flash`, then `scripts/pc-link.py --nano run build/nano/programs/try-sound.prog`: each part must sound as it says (an argument, 1 to 7, plays one).
 - **Sound** (5.9): `scripts/pc-link.py --nano do sound tone` at volumes 30 and 100 (`set sound.volume 30`): no click or hiss before and after; then `do sound restart` while it sounds.
 - **The volume** (7.14.5): `do audio note 19 60 5000`, and meanwhile `set /dev/audio/settings volume 30`: it must get quieter. After `restart` it is still 30, with the card in.
 - **Voices** (7.14.4): `make test` and listen to `build/audio-demo.wav`; then on the board `do audio note 0 60 500` and `do audio drum 38`. Is a voice as loud as it should be beside samples (OPEN_QUESTIONS)?
