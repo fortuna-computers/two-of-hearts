@@ -27,16 +27,17 @@ def describe_position(addr2line, program, position):
 
 def replace_positions(text, describe):
     """The answer of `ps N`, with "at decode, player.c:12" in place of each "at 0x178" that
-    describe(program's name, position) knows. Any other text comes back as it is."""
+    describe(program's name, library's name or None, position) knows, and "at add, numbers.c:12 of numbers.1" in
+    place of "at 0x178 of numbers.1". Any other text comes back as it is."""
     program = re.search(r"^name +(.+?)\r?$", text, re.MULTILINE)
     if not program:
         return text
 
     def change(found):
-        place = describe(program[1], found[2])
-        return found[1] + place if place else found[0]
+        place = describe(program[1], found[4], found[2])
+        return found[1] + place + (found[3] or "") if place else found[0]
 
-    return re.sub(r"^( +at )(0x[0-9a-f]+)(?=\r?$)", change, text, flags=re.MULTILINE)
+    return re.sub(r"^( +at )(0x[0-9a-f]+)( of (.+?))?(?=\r?$)", change, text, flags=re.MULTILINE)
 
 
 class EmulatorFunctions:
@@ -55,14 +56,14 @@ class EmulatorFunctions:
 
     def name_positions(self, text):
         """The answer of a command of kshell, with the functions' names in place of the positions of `ps N`."""
-        def describe(name, position):
-            program = self._running_file(name)
-            return program and describe_position(shutil.which("addr2line"), program, position)
+        def describe(name, library, position):
+            file = self._running_file(library or name)
+            return file and describe_position(shutil.which("addr2line"), file, position)
 
         return replace_positions(text, describe)
 
     def _running_file(self, name):
-        """The file of a program that runs: the emulator keeps each one open, in memory, under its name. None
+        """The file of a program that runs, or of a library in one: the emulator keeps each one open, in memory, under its name. None
         if there is none, or if several of that name differ."""
         link = b"/memfd:" + os.fsencode(name)[:31] + b" (deleted)"  # cut there, as the process's name
         files = []
@@ -114,21 +115,22 @@ class NanoFunctions:
 
     def name_place(self, line):
         """A line of the log. If it says that a program crashed "in position 0x15e", the same with the
-        function and the line there, such as "in crash, bad-read.c:8"."""
-        found = re.search(r" program: ERROR: (\S+) \(\d+\) crashed: .*, in (position (0x[0-9a-f]+))", line)
+        function and the line there, such as "in crash, bad-read.c:8". In a library " of numbers.1" follows
+        both."""
+        found = re.search(r" program: ERROR: (\S+) \(\d+\) crashed: .*, in (position (0x[0-9a-f]+))(?: of (\S+))?", line)
         if not found:
             return line
-        place = self._describe(found[1], found[3])
+        place = self._describe(found[1], found[4], found[3])
         return f"{line[:found.start(2)]}{place}{line[found.end(2):]}" if place else line
 
     def name_positions(self, text):
         """The answer of a command of kshell, with the functions' names in place of the positions of `ps N`."""
         return replace_positions(text, self._describe)
 
-    def _describe(self, name, position):
+    def _describe(self, name, library, position):
         name = re.sub(r"^run-\d+-", "", pathlib.PurePath(name).name)  # of the copy that the tool's run made
-        program = PROGRAMS / f"{name}.prog"
-        return describe_position(find_tool("addr2line"), program, position) if program.exists() else None
+        file = PROGRAMS / (library or f"{name}.prog")
+        return describe_position(find_tool("addr2line"), file, position) if file.is_file() else None
 
     def explain(self, line):
         """What to show after this line of a report, as a list of lines."""

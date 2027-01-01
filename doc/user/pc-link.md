@@ -278,10 +278,12 @@ computers. `kshell "ps 12"` shows the function and the line in its place:
             at decode, player.c:12
 ```
 
-- With the emulator, the names are those of the program that runs, and need `addr2line`.
-- With `--nano`, they are those of the program in `build/nano/programs`, and need ESP-IDF.
-- The position stays if the program isn't found or has no debug information, if there is no `addr2line`, or if the
-  emulator runs different programs of that name.
+In a library its name stays at the end, as in `at add, numbers.c:12 of numbers.1`, here and in the log.
+
+- With the emulator, the names are those of the program and libraries that run, and need `addr2line`.
+- With `--nano`, they are those of the program and libraries in `build/nano/programs`, and need ESP-IDF.
+- The position stays if the program or library isn't found or has no debug information, if there is no `addr2line`, or if the
+  emulator runs different programs or libraries of that name.
 - Only in a command that begins with `ps`. Kshell without commands shows the position.
 
 It also works after the kernel has crashed, and then leaves kshell open. That is for the Nano, and an

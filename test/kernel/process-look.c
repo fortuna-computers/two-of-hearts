@@ -57,7 +57,8 @@ static void test_waits(void)
     WAIT_SOON(waits_for(s.number, 2, THREAD_WAITS_THING, PIPE_PATH));
     details = thread_of(s.number, 2);
     CHECK(details.wait == THREAD_WAITS_THING && details.more == 0 && details.holder == 0);
-    CHECK(details.has_position && details.position > 0 && details.position < program_size);
+    CHECK(details.has_position && details.position.position > 0 && details.position.position < program_size);
+    CHECK(!details.position.library[0]);
     check_since(s.number, 2);
     CHECK(waits_for(s.number, 3, THREAD_WAITS_NOT, "")); /* it calculates */
 
@@ -73,7 +74,7 @@ static void test_waits(void)
     /* In its own instructions the place is known only while it is paused. */
     processes_pause();
     WAIT_SOON(thread_of(s.number, 3).has_position);
-    CHECK(thread_of(s.number, 3).has_position && thread_of(s.number, 3).position < program_size);
+    CHECK(thread_of(s.number, 3).has_position && thread_of(s.number, 3).position.position < program_size);
     processes_resume();
     end(&s);
 

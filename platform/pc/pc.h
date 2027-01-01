@@ -96,13 +96,13 @@ typedef struct {
     atomic_bool stopping; /* changed with the thread's mutex held */
     atomic_bool pausing;  /* the same; from code_pause to code_resume */
     atomic_bool paused;   /* the thread waits in park, or for ever in on_freeze */
-    atomic_uintptr_t place; /* where it is, as a position in the program's file, or 0: unknown. Old while the
-                             * program's instructions run */
+    atomic_uintptr_t place; /* the address where it is, in the program or a library, or 0: unknown. Old while
+                             * the program's instructions run */
     void (*_Atomic interrupt)(void); /* what code_interrupt runs, or NULL. Changed with the mutex held */
     atomic_bool asked;       /* to run it, and it hasn't begun; set with the mutex held */
     atomic_bool interrupted; /* it is running, or the program left it by longjmp */
     bool running;         /* inside code_run; needs the mutex */
-    Code *code;
+    Code *code;           /* becomes NULL with the mutex held */
     GateHandler *handler;
     void *context;
     uintptr_t stack_start, stack_end; /* the program's part of the stack */

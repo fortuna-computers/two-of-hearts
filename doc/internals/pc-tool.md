@@ -451,12 +451,13 @@ the program from its process. It needs `addr2line`; for the Nano that of ESP-IDF
 without loading IDF, and the same program in `build/nano`.
 
 `computer.functions.name_place(line)` gives a line of the log back, with the function and the line of the
-source where the Nano wrote only the position at which a program crashed. Any other line stays as it is.
+source where the Nano wrote only the position at which a program crashed, also in a library. Any other line stays as it is.
 
 `computer.functions.name_positions(text)` gives the answer of a command of kshell back, with the function and the line
 in place of each position of [`ps 12`](../user/kshell.md#programs-and-threads). Any other text stays as it is.
-`computer.kshell` doesn't call it; `scripts/pc-link.py` does, for `ps`. For an emulator it reads the program's file
-from `/proc/PID/fd`, where it is open as `/memfd:NAME`, so it is the one that runs.
+`computer.kshell` doesn't call it; `scripts/pc-link.py` does, for `ps`. For an emulator it reads the file of the program
+or library from `/proc/PID/fd`, where it is open as `/memfd:NAME`, so it is the one that runs. For the Nano the files are
+`NAME.prog` and, of a library, `NAME`, in `build/nano/programs`.
 
 ## One user
 

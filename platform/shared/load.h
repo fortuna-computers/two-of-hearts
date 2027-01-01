@@ -19,6 +19,7 @@ typedef struct {
     size_t count;
     const ElfSegment *segments;
     uintptr_t hash, symbols, texts; /* the table of its symbols, as addresses of the file. 0: not there */
+    char library[sizeof ((CodePosition *)0)->library]; /* as there */
 } CodePart;
 
 /* Whether the files are a program and libraries, and how many bytes their CodeParts take. */
@@ -26,6 +27,9 @@ CodeStatus load_check(const CodeFile *files, size_t count, size_t *parts_size);
 
 /* Fills in the parts, one for each file, with their segments after the last one. */
 void load_parts(const CodeFile *files, size_t count, CodePart *parts);
+
+/* This instruction, which is in the part, as a position in its file. */
+CodePosition load_position(const CodePart *part, uintptr_t instruction);
 
 /* The piece of memory. */
 typedef struct {

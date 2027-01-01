@@ -135,7 +135,7 @@ typedef struct {
     size_t more;               /* THING: how many others it waits for too */
     int holder, holder_thread; /* LOCK: who has it. 0: nobody any more; the thread of a module is 0 */
     bool has_position;
-    uintptr_t position;        /* as in thread_position */
+    CodePosition position;     /* as in thread_position */
 } ProcessThreadDetails;
 LookResult process_thread_details(int number, int thread, ProcessThreadDetails *details);
 

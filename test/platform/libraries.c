@@ -4,6 +4,7 @@
 #include <stdlib.h>
 
 #include "../programs/use-libraries.h"
+#include "log.h"
 #include "running.h"
 
 /* Is a program that writes to a library's code stopped? On the board the libraries are where it may write. */
@@ -194,6 +195,28 @@ static void test_same_name(void)
 
 /* ---- Crashes ---- */
 
+/* Does `where` say that it was in this function of this file, in this library? The board has only the position. */
+static bool is_in(const CodeEnd *end, const char *function, const char *file, const char *library)
+{
+    char start[64], rest[64];
+    unsigned long number;
+    int length = 0;
+
+#ifdef ESP_PLATFORM
+    (void)function, (void)file;
+    snprintf(start, sizeof start, "position 0x");
+#else
+    snprintf(start, sizeof start, "%s, %s:", function, file);
+#endif
+    snprintf(rest, sizeof rest, " of %s", library);
+    bool right = strncmp(end->where, start, strlen(start)) == 0 &&
+                 sscanf(end->where + strlen(start), "%lx%n", &number, &length) == 1 && number > 0 &&
+                 strcmp(end->where + strlen(start) + length, rest) == 0;
+    if (!right)
+        log_error("test", "it crashed in %s", end->where);
+    return right;
+}
+
 static void check_use_crashes(Code *code, int what, const char *text)
 {
     CodeEnd end = use(code, what);
@@ -211,7 +234,11 @@ static void test_crashes(void)
 
         CHECK(end.reason == CODE_CRASHED && strcmp(end.what, "write to 0x8") == 0);
         CHECK(crash.entries == library && !crash.asked);
+        CHECK(is_in(&end, "library_entry", library == NUMBERS ? "numbers.c" : "words.c", files[library].name));
     }
+    CodeEnd bad = use(code, USE_READ_BAD);
+    CHECK(bad.reason == CODE_CRASHED && strcmp(bad.what, "read from 0x8") == 0);
+    CHECK(is_in(&bad, "numbers_read", "numbers.c", "numbers.1"));
     check_use_crashes(code, USE_OVERFLOW, OVERFLOW);
     if (PROTECTED)
         check_use_crashes(code, USE_WRITE_OWN, "write to 0x");
@@ -220,6 +247,22 @@ static void test_crashes(void)
         check_use_crashes(code, USE_WRITE_LIBRARY, "write to 0x");
     else
         check_finished(use(code, USE_WRITE_LIBRARY), 0);
+    code_unload(code);
+}
+
+/* Of a whole path only the last part is shown, cut. */
+static void test_long_name(void)
+{
+    CodeFile list[FILES] = { files[PROGRAM], files[NUMBERS], files[WORDS] };
+    Code *code = NULL;
+
+    list[NUMBERS].name = "/sd/lib/more-than-thirty-one-characters.1";
+    list[NUMBERS].path = "numbers.1";
+    CHECK(code_load(list, FILES, &code) == CODE_OK);
+    if (!code)
+        test_end();
+    CodeEnd end = use(code, USE_READ_BAD);
+    CHECK(end.reason == CODE_CRASHED && is_in(&end, "numbers_read", "numbers.c", "more-than-thirty-one-characters"));
     code_unload(code);
 }
 
@@ -383,6 +426,7 @@ void kernel_main(void)
     test_two_copies();
     test_same_name();
     test_crashes();
+    test_long_name();
     test_missing();
     test_nothing_left_behind();
     for (int i = 0; i < FILES; i++)

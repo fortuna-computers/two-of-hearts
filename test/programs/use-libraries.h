@@ -22,6 +22,7 @@ enum {
     USE_WRITE_OWN,     /* writes to the program's code */
     USE_WRITE_LIBRARY, /* writes to a library's code, and answers 0 if it is still alive */
     USE_OVERFLOW,      /* uses all of the stack */
+    USE_READ_BAD,      /* numbers.1 reads from 0x8 */
 };
 
 #endif

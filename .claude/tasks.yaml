@@ -192,16 +192,6 @@
       title: "The shell tools of POSIX (`ls`, `grep`, `sed`, ...): which ones, and from where"
       model: opus
       needs: ["8.3"]
-    - id: "8.5"
-      title: "Shared libraries: a program names them, and the kernel loads them with it"
-      designed: true
-      design: .claude/modules/kernel/posix.md
-      subtasks:
-        - id: "8.5.4"
-          title: A crash and the list of threads name the library
-          planned: true
-          model: opus
-          needs: ["8.5.3"]
     - id: "8.6"
       title: "Shared libraries: running programs share one copy of the code in memory"
       model: opus

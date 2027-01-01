@@ -186,6 +186,11 @@ typedef struct {
     bool wait; /* in the call, for ever */
 } Placed;
 
+static bool is_between(const CodePosition *position, const Placed *placed, uintptr_t start, uintptr_t end)
+{
+    return position->position >= start - placed->places.base && position->position < end - placed->places.base;
+}
+
 static long take_places(void *context, long number, const long args[6])
 {
     Placed *placed = context;
@@ -199,27 +204,32 @@ static long take_places(void *context, long number, const long args[6])
     return 0;
 }
 
-/* Frozen without a pause, one in its own instructions and one in a call. */
+/* Frozen without a pause, two in their own instructions, one of them in a library, and one in a call. */
 void look_at_positions(void)
 {
-    static Placed spinning, calling = { .wait = true };
-    static Running spins, calls;
-    const PositionPlaces *places = &spinning.places;
-    uintptr_t position = 0;
+    static Placed spinning, calling = { .wait = true }, inside;
+    static Running spins, calls, in_library;
+    CodePosition position = { 0 };
 
     start_running(&spins, load("position"), take_places, &spinning);
     start_running(&calls, load("position"), take_places, &calling);
-    WAIT_SOON(atomic_load(&spinning.ready) && atomic_load(&calling.ready));
-    CHECK(atomic_load(&spinning.ready) && atomic_load(&calling.ready));
+    start_running(&in_library, load_with("stay-in-library", "stay.1"), take_places, &inside);
+    WAIT_SOON(atomic_load(&spinning.ready) && atomic_load(&calling.ready) && atomic_load(&inside.ready));
+    CHECK(atomic_load(&spinning.ready) && atomic_load(&calling.ready) && atomic_load(&inside.ready));
     thread_sleep(50);
     CHECK(!thread_position(spins.thread, &position));
     threads_freeze();
     WAIT_SOON(thread_position(spins.thread, &position));
     CHECK(thread_position(spins.thread, &position));
-    CHECK(position >= places->spin - places->base && position < places->spin_end - places->base);
-    places = &calling.places;
+    CHECK(is_between(&position, &spinning, spinning.places.spin, spinning.places.spin_end));
+    CHECK(!position.library[0]);
+    WAIT_SOON(thread_position(in_library.thread, &position));
+    CHECK(thread_position(in_library.thread, &position));
+    CHECK(is_between(&position, &inside, inside.places.spin, inside.places.spin_end));
+    CHECK(strcmp(position.library, "stay.1") == 0);
     CHECK(thread_position(calls.thread, &position));
-    CHECK(position >= places->call - places->base && position < places->call - places->base + 256);
+    CHECK(is_between(&position, &calling, calling.places.call, calling.places.call + 256));
+    CHECK(!position.library[0]);
     kernel_crash("%d checks failed", atomic_load(&test_failures));
 }
 

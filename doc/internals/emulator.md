@@ -486,7 +486,8 @@ log says why, and the emulator goes on too. After a restart the program starts a
 what it can ask.
 
 - A program that crashes ends alone, and the emulator goes on. `addr2line` gives the function
-  and the line; without it there is only the position in the file, such as `position 0x284`.
+  and the line; without it there is only the position in the file, such as `position 0x284`. In a library, its name
+  follows, such as `of numbers.1`.
 - Nothing stops a program from writing to the kernel's memory, except in
   [`make test-memory`](#memory-checks).
 - An integer division by zero gives 0 on ARM, without a crash, and is a crash on Intel.
@@ -509,8 +510,8 @@ it in: the code can't be written, and the variables can't be run. The same for e
   refused, with a line in the log.
 - A program never gets a function of the emulator or of Linux, even if it asks for one by its name. The only exceptions
   are the [memory checks](#memory-checks), whose names begin with `__asan_`.
-- A copy of the file stays open, in memory, while the program is loaded: `addr2line` and the
-  [PC tool](pc-tool.md) read it.
+- A copy of the file, and of each library's, stays open, in memory, while the program is loaded: `addr2line` and the
+  [PC tool](pc-tool.md) read them.
 
 The corrections that the loader knows, by processor:
 

@@ -311,7 +311,8 @@ A fault of the processor, or a stack that ran out, ends only the program: `code_
 | ran an invalid instruction | `invalid instruction` |
 | used all of its stack | `stack overflow` |
 
-`where` is `position 0x15e`, counted from the program's start, or `code outside the program`. The
+`where` is `position 0x15e`, counted from the program's start, or `code outside the program`. In a library it is
+`position 0x15e of numbers.1`, counted from the start of the library. The
 [PC tool](../user/pc-link.md#log) shows the function and the line instead.
 
 The processor saves the registers on the stack in use and calls IDF's handler, before which the linker

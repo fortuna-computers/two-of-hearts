@@ -227,7 +227,8 @@ static inline bool inside(uintptr_t p, size_t size, uintptr_t start, uintptr_t e
     return p >= start && p <= end && size <= end - p;
 }
 
-static bool IRAM_ATTR code_contains(const Code *code, uintptr_t instruction)
+/* The program or the library whose code has this instruction, or NULL. */
+static const CodePart *IRAM_ATTR part_at(const Code *code, uintptr_t instruction)
 {
     for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++) {
         for (size_t i = 0; i < part->count; i++) {
@@ -236,10 +237,15 @@ static bool IRAM_ATTR code_contains(const Code *code, uintptr_t instruction)
 
             if (s->p_type == PT_LOAD && (s->p_flags & PF_X) &&
                 inside(instruction, 1, start, start + s->p_memsz))
-                return true;
+                return part;
         }
     }
-    return false;
+    return NULL;
+}
+
+static bool IRAM_ATTR code_contains(const Code *code, uintptr_t instruction)
+{
+    return part_at(code, instruction) != NULL;
 }
 
 static void IRAM_ATTR clear_guard(void)
@@ -387,11 +393,15 @@ bool code_stack_full(Thread *t)
 /* The PC tool finds the function and the line (scripts/pc_link/functions.py). */
 static void describe_place(const Code *code, uintptr_t instruction, CodeEnd *end)
 {
-    if (code_contains(code, instruction))
-        snprintf(end->where, sizeof end->where, "position 0x%lx",
-                 (unsigned long)(instruction - code->parts[0].base));
-    else
+    const CodePart *part = part_at(code, instruction);
+
+    if (!part) {
         snprintf(end->where, sizeof end->where, "code outside the program");
+        return;
+    }
+    CodePosition place = load_position(part, instruction);
+    snprintf(end->where, sizeof end->where, "position 0x%lx%s%s", (unsigned long)place.position,
+             place.library[0] ? " of " : "", place.library);
 }
 
 static void describe_crash(const ProgramState *p, CodeEnd *end)
@@ -994,7 +1004,7 @@ bool code_interrupt_waits(void)
 
 /* ---- Where it is ---- */
 
-static bool find_position(const Thread *t, uintptr_t *position)
+static bool find_position(const Thread *t, CodePosition *position)
 {
     const ProgramState *p = &t->program;
 
@@ -1002,13 +1012,14 @@ static bool find_position(const Thread *t, uintptr_t *position)
         return false;
     uintptr_t place = atomic_load(&p->in_program) ? next_instruction(t)
                                                   : *return_address(p) - CALL_LENGTH;
-    if (!code_contains(p->code, place))
+    const CodePart *part = part_at(p->code, place);
+    if (!part)
         return false;
-    *position = place - p->code->parts[0].base;
+    *position = load_position(part, place);
     return true;
 }
 
-bool thread_position(const Thread *t, uintptr_t *position)
+bool thread_position(const Thread *t, CodePosition *position)
 {
     if (threads_frozen()) {
         /* Nobody saved the registers of the thread that core 0 was running. */

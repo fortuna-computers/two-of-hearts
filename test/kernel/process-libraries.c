@@ -2,7 +2,6 @@
  * changed in its bytes, which gives all the wrong and long lists without a file for each. */
 #include "program-tests.h"
 
-#include "block.h"
 #include "fs.h"
 #include "memory-cards.h"
 #include "process/process_internal.h"
@@ -47,37 +46,11 @@ static Error open_slow(void *instance, const char *inside, unsigned how, Resourc
 
 /* ---- Files ---- */
 
-static void put(const char *path, const void *content, size_t size)
-{
-    Block *block;
-
-    CHECK(block_open(path, OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &block) == OK && block);
-    if (!block)
-        test_end();
-    CHECK(block_write(block, 0, content, size, NULL) == OK && block_close(block) == OK);
-}
-
 static void remove_library(const char *name)
 {
     Database *folder = open_db("/sd/lib", OPEN_WRITE);
 
     CHECK(db_remove(folder, name) == OK && db_close(folder) == OK);
-}
-
-/* Another name, not longer, in place of this one. */
-static void rename_need(char *file, size_t size, const char *from, const char *to)
-{
-    const size_t length = strlen(from) + 1;
-    int found = 0;
-
-    CHECK(strlen(to) < length);
-    for (size_t at = 0; at + length <= size; at++)
-        if (memcmp(file + at, from, length) == 0) {
-            memset(file + at, 0, length);
-            memcpy(file + at, to, strlen(to));
-            found++;
-        }
-    CHECK(found > 0);
 }
 
 /* A library of test/libraries at this path. from can be NULL. */

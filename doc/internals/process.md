@@ -1150,7 +1150,7 @@ typedef struct {
     size_t more;
     int holder, holder_thread;
     bool has_position;
-    uintptr_t position;
+    CodePosition position;
 } ProcessThreadDetails;
 
 LookResult process_thread_details(int number, int thread, ProcessThreadDetails *details);
@@ -1168,7 +1168,7 @@ Tells what a thread of a program is waiting for, and where it is:
 - `more`: of several things, how many there are besides that of `path`.
 - `holder`, `holder_thread`: the numbers of the program and the thread that have the lock. `holder` is 0 if nobody has it
   any more. `holder_thread` is 0 if a module has it.
-- `position`: as in [`thread_position`](platform.md#thread_position), if `has_position`.
+- `position`: as in [`thread_position`](platform.md#thread_position), also with the library, if `has_position`.
 
 ### Parameters
 

@@ -34,7 +34,8 @@ typedef struct {
 struct Code {
     void *memory;       /* all of it, from mmap, or NULL */
     size_t memory_size; /* in whole pages */
-    int file; /* the program's file, in memory, open until the end: addr2line and the PC tool read it */
+    int files[CODE_FILES_MOST]; /* that of each part, in memory, open until the end: addr2line and the PC tool
+                                 * read them. -1: none */
     CodeEntry *entry;
     uintptr_t entries; /* the list of the libraries' first functions, which the program only reads */
     size_t entries_size;
@@ -65,7 +66,7 @@ static bool reserve(Code *code)
     return true;
 }
 
-/* A file that exists only in memory, with a copy of the program. -1: errno says why. */
+/* A file that exists only in memory, with a copy of the program or library. -1: errno says why. */
 static int memory_file(const char *name, const char *from, size_t size)
 {
     char short_name[32];
@@ -199,7 +200,14 @@ static CodeStatus load(const CodeFile *files, Code *code)
     void *memory = mmap(NULL, code->memory_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (memory != MAP_FAILED)
         code->memory = memory;
-    if (!code->memory || (code->file = memory_file(files[0].name, files[0].content, files[0].size)) < 0) {
+    bool complete = code->memory != NULL;
+    for (size_t i = 0; i < count && complete; i++) {
+        const char *name = i == 0 ? files[0].name : code->parts[i].library;
+
+        code->files[i] = memory_file(name, files[i].content, files[i].size);
+        complete = code->files[i] >= 0;
+    }
+    if (!complete) {
         log_error("platform", "cannot load %s: %s", files[0].name, strerror(errno));
         return CODE_NO_MEMORY;
     }
@@ -235,7 +243,8 @@ CodeStatus code_load(const CodeFile *files, size_t count, Code **out)
     code->part_count = count;
     load_parts(files, count, code->parts);
     lock_init(&code->giving);
-    code->file = -1;
+    for (size_t i = 0; i < CODE_FILES_MOST; i++)
+        code->files[i] = -1;
     code->page = (uintptr_t)sysconf(_SC_PAGESIZE);
 
     status = load(files, code);
@@ -254,8 +263,9 @@ void code_unload(Code *code)
         kernel_crash("code_unload: a thread of the program isn't over");
     if (code->memory)
         munmap(code->memory, code->memory_size);
-    if (code->file >= 0)
-        close(code->file);
+    for (size_t i = 0; i < CODE_FILES_MOST; i++)
+        if (code->files[i] >= 0)
+            close(code->files[i]);
     memory_release(code->counted);
     given_free(&code->given);
     free(code);
@@ -388,7 +398,7 @@ bool code_stack_has(const void *p)
 #define ADDR2LINE_LIMIT_MS 2000
 
 /* Runs addr2line and reads its answer. False if it isn't installed or takes too long. */
-static bool ask_addr2line(const Code *code, uintptr_t offset, char *answer, size_t size)
+static bool ask_addr2line(int file, uintptr_t offset, char *answer, size_t size)
 {
     char path[48], position[24];
     char *arguments[] = { "addr2line", "-s", "-f", "-e", path, position, NULL };
@@ -400,7 +410,7 @@ static bool ask_addr2line(const Code *code, uintptr_t offset, char *answer, size
     int ends[2];
     bool complete = false;
 
-    file_path(code->file, path, sizeof path);
+    file_path(file, path, sizeof path);
     snprintf(position, sizeof position, "0x%lx", (unsigned long)offset);
     if (pipe2(ends, O_CLOEXEC) != 0)
         return false;
@@ -449,7 +459,8 @@ static bool ask_addr2line(const Code *code, uintptr_t offset, char *answer, size
     return complete;
 }
 
-static bool in_code(const Code *code, uintptr_t instruction)
+/* The program or the library whose code has this instruction, or NULL. */
+static const CodePart *part_at(const Code *code, uintptr_t instruction)
 {
     for (const CodePart *part = code->parts; part < code->parts + code->part_count; part++) {
         for (size_t i = 0; i < part->count; i++) {
@@ -458,23 +469,36 @@ static bool in_code(const Code *code, uintptr_t instruction)
 
             if (s->p_type == PT_LOAD && (s->p_flags & PF_X) &&
                 inside(instruction, 1, start, start + s->p_memsz))
-                return true;
+                return part;
         }
     }
-    return false;
+    return NULL;
+}
+
+static bool in_code(const Code *code, uintptr_t instruction)
+{
+    return part_at(code, instruction) != NULL;
 }
 
 static void describe_place(const Code *code, uintptr_t instruction, char *where, size_t size)
 {
-    char answer[256], function[64], line[64];
+    char answer[256], function[64], line[64], rest[sizeof line + sizeof ", " + 64];
+    const CodePart *part = part_at(code, instruction);
 
-    if (!in_code(code, instruction))
+    if (!part) {
         snprintf(where, size, "code outside the program");
-    else if (ask_addr2line(code, instruction - code->parts[0].base, answer, sizeof answer) &&
-             sscanf(answer, "%63s %63s", function, line) == 2 && function[0] != '?')
-        snprintf(where, size, "%s, %s", function, line);
-    else
-        snprintf(where, size, "position 0x%lx", (unsigned long)(instruction - code->parts[0].base));
+        return;
+    }
+    CodePosition place = load_position(part, instruction);
+    const char *of = place.library[0] ? " of " : "";
+    if (ask_addr2line(code->files[part - code->parts], place.position, answer, sizeof answer) &&
+        sscanf(answer, "%63s %63s", function, line) == 2 && function[0] != '?') {
+        /* The function is what gives way, if it is all too long. */
+        int length = snprintf(rest, sizeof rest, ", %s%s%s", line, of, place.library);
+        snprintf(where, size, "%.*s%s", (int)size - 1 - length, function, rest);
+    } else {
+        snprintf(where, size, "position 0x%lx%s%s", (unsigned long)place.position, of, place.library);
+    }
 }
 
 /* Linux had to put the program's registers on its stack, for a signal, and there was no room. */
@@ -532,7 +556,7 @@ static uintptr_t find_call(const Code *code)
 
 static void set_place(ProgramState *p, uintptr_t instruction)
 {
-    atomic_store(&p->place, in_code(p->code, instruction) ? instruction - p->code->parts[0].base : 0);
+    atomic_store(&p->place, in_code(p->code, instruction) ? instruction : 0);
 }
 
 void code_note_place(ProgramState *p, const void *context)
@@ -542,17 +566,30 @@ void code_note_place(ProgramState *p, const void *context)
     set_place(p, in_code(p->code, instruction) ? instruction : find_call(p->code));
 }
 
-bool thread_position(const Thread *t, uintptr_t *position)
+static bool find_position(const ProgramState *p, CodePosition *position)
 {
-    const ProgramState *p = &t->program;
-
     if (atomic_load(&p->in_program) && !atomic_load(&p->paused))
         return false;
-    uintptr_t place = atomic_load(&p->place);
-    if (place == 0)
+    uintptr_t place = atomic_load(&p->place); /* before code, which is set first */
+    const CodePart *part = place && p->code ? part_at(p->code, place) : NULL;
+    if (!part)
         return false;
-    *position = place;
+    *position = load_position(part, place);
     return true;
+}
+
+bool thread_position(const Thread *t, CodePosition *position)
+{
+    pthread_mutex_t *mutex = (pthread_mutex_t *)&t->mutex;
+    bool locked = !threads_frozen();
+
+    /* So that the program can't be over, and its code gone, in between. */
+    if (locked)
+        pthread_mutex_lock(mutex);
+    bool found = find_position(&t->program, position);
+    if (locked)
+        pthread_mutex_unlock(mutex);
+    return found;
 }
 
 /* ---- Running, stopping, pausing and interrupting ---- */
@@ -794,9 +831,9 @@ static void run_program(Thread *t, Code *code, const CodeRun *run, CodeEnd *end)
     }
     remove_stack(code, stack);
     atomic_store(&p->place, 0);
-    p->code = NULL;
 
     pthread_mutex_lock(&t->mutex);
+    p->code = NULL; /* with the mutex, for thread_position */
     p->running = false;
     /* The next code_run begins without a function, and until then there is none to ask for. */
     atomic_store(&p->interrupt, NULL);

@@ -510,7 +510,7 @@ thread 2    decode: 3120 of 65536 bytes of stack, 0.220 s
 | `waiting ... for` | what the thread waits for; `and 2 more` when it waits for several things at once. For a lock, who has it: a process and its thread, `this program`, or only a process when it is a part of the kernel |
 | `sleeping for` | it sleeps |
 | `has the lock of` | a [lock](../internals/process.md#locks) that the thread has, one line for each |
-| `at` | where in the program's file the thread is. It is missing when that isn't known |
+| `at` | where in the program's file the thread is, or in that of a library: `at 0x178 of numbers.1`. It is missing when that isn't known |
 
 - A thread that doesn't wait has no line about it.
 - The time of a wait is that of the present call only, so a program that calls again and again with a time limit

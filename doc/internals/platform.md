@@ -542,7 +542,8 @@ What is there is up to the caller. The kernel's is a
   - `CODE_CRASHED`: `what` says what it did, such as `write to 0x8`, or `bad function 0x8` if `run` isn't in the
     program's code, and then nothing ran; and `where` the function
     and line, such as `crash, hello.c:5`. The Nano gives a position, such as `position 0x15e`
-    ([Nano](nano.md#a-program-that-crashes)).
+    ([Nano](nano.md#a-program-that-crashes)). In a library, its name follows: `add, numbers.c:12 of numbers.1`, or
+    `position 0x15e of numbers.1`.
   - `CODE_STOPPED`: by `code_stop`.
 
 ### Notes
@@ -1215,7 +1216,12 @@ The Nano refuses the [registers](nano.md#differences-from-the-pc).
 ### Synopsis
 
 ```c fragment
-bool thread_position(const Thread *t, uintptr_t *position);
+typedef struct {
+    uintptr_t position;
+    char library[32];
+} CodePosition;
+
+bool thread_position(const Thread *t, CodePosition *position);
 ```
 
 ### Description
@@ -1224,8 +1230,11 @@ Tells where the program that `t` runs is: the next instruction or, in a call to 
 instruction that made the call. The program must be in a call, paused by [`code_pause`](#code_pause), or
 stopped by [`threads_freeze`](#threads_freeze).
 
-It is a position in the program's file, as in `position 0x178` of a [crash](#code_run). Before its first
-instruction the program is at the start of the function that it will run.
+- `position`: counted in the file of the program or library, as in `position 0x178` of a [crash](#code_run).
+- `library`: the library that it is in: the last part of its name, at most 31 bytes of it. `""` if it is in the program
+  itself.
+
+Before its first instruction the program is at the start of the function that it will run.
 
 ### Parameters
 
@@ -1234,7 +1243,7 @@ instruction the program is at the start of the function that it will run.
 
 ### Return value
 
-False if `t` runs no program, or if the place is unknown or outside the program's code.
+False if `t` runs no program, or if the place is unknown or outside the code of the program and its libraries.
 
 ### Notes
 

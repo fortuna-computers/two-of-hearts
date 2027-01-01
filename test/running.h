@@ -13,18 +13,27 @@ typedef struct {
     atomic_bool released; /* the owner won't use the thread any more */
 } Running;
 
-static inline Code *load(const char *name)
+/* With a library, or NULL. */
+static inline Code *load_with(const char *name, const char *library)
 {
-    size_t size;
-    void *file = program_file(name, &size);
+    CodeFile files[2] = { { .name = name }, { .name = library } };
     Code *code = NULL;
-    CodeStatus status = code_load(&(CodeFile){ .name = name, .content = file, .size = size }, 1, &code);
 
-    mem_free(file);
+    files[0].content = program_file(name, &files[0].size);
+    if (library)
+        files[1].content = library_file(library, &files[1].size);
+    CodeStatus status = code_load(files, library ? 2 : 1, &code);
+    for (int i = 0; i < 2; i++)
+        mem_free((void *)files[i].content);
     CHECK(status == CODE_OK);
     if (status != CODE_OK)
         test_end();
     return code;
+}
+
+static inline Code *load(const char *name)
+{
+    return load_with(name, NULL);
 }
 
 static inline void running_thread(void *arg)

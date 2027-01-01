@@ -343,8 +343,13 @@ static void show_thread(int number, const ProcessThreadInfo *thread, const Threa
     else if (result == LOOK_DAMAGED)
         show_damaged("");
     show_locks(number, thread->number);
-    if (result == LOOK_OK && details.has_position)
-        kshell_print(COLOR_NORMAL, INDENT "at 0x%" PRIxPTR "\n", details.position);
+    if (result == LOOK_OK && details.has_position) {
+        char *library = details.position.library;
+
+        path_hide_controls(library);
+        kshell_print(COLOR_NORMAL, INDENT "at 0x%" PRIxPTR "%s%s\n", details.position.position,
+                     library[0] ? " of " : "", library);
+    }
 }
 
 static void show_threads(int number, size_t thread_count)

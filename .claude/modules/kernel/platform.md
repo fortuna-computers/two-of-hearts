@@ -65,7 +65,7 @@ The platform interface (`kernel/platform.h`) and its versions for the PC and the
 | `test/pc/window.sh`, `window.c` | The window on SDL's dummy display, with events put in its queue |
 | `test/pc/crashes.sh`, `misuse.c`, `crash.c` | What must end in a kernel crash, also with the window |
 | `test/programs/*.c` | The programs of the tests, one behavior each. `start.c` and `program.h` go into all: the start, the gate, the mark; `gcc-calls.c` also into the libraries |
-| `test/libraries/*.c`, `test/platform/libraries.c` | The test libraries, with their mark in `mark.c`; their test, with the program `use-libraries.c` (8.5.2) |
+| `test/libraries/*.c`, `test/platform/libraries.c` | The test libraries, with their mark in `mark.c`; their test, with the program `use-libraries.c` (8.5.2). `stay.c`, with the program `stay-in-library.c`, is for where a thread is (8.5.4) |
 | `test/platform/code.c`, `pause.c`, `stuck.c`, `test/running.h` | Programs that behave, that crash, that are stopped and paused, on both platforms. `stuck.c` has what ThreadSanitizer can't run (`not-threads` in `tests.txt`) |
 | `test/platform/interrupt.c`, `test/programs/interrupted.c`, `interrupted.h` | A function of the program that interrupts it (7.8.5.4.1), `interrupted` in `tests.txt` |
 | `test/nano/interrupt-program.c`, `test/programs/interrupt-wrong.c`, `interrupt-wrong.h` | The same on the board: the function returns as it shouldn't, 100,000 interruptions, and the time (7.8.5.4.2) |

@@ -178,6 +178,19 @@ static void test_locks_shown(void)
     process_leave(module);
 }
 
+/* A program that is in its library. */
+static void test_library_shown(void)
+{
+    Started s;
+
+    start_in_library(&s);
+    show(s.number);
+    SHOWS("\n            at 0x");
+    SHOWS(" of s\n");
+    end_program(&s);
+    use_program("use-locks");
+}
+
 /* More things than fit, and a path with what would move the cursor. */
 static void test_open_shown(void)
 {
@@ -265,6 +278,7 @@ void kernel_main(void)
     look_tests_init();
     test_ps();
     test_locks_shown();
+    test_library_shown();
     test_open_shown();
     test_waits_shown();
     test_crossing();

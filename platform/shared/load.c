@@ -1,5 +1,6 @@
 #include "load.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "kernel.h"
@@ -158,7 +159,20 @@ void load_parts(const CodeFile *files, size_t count, CodePart *parts)
         memcpy(segments, file + header.e_phoff, header.e_phnum * sizeof *segments);
         parts[i] = (CodePart){ .count = header.e_phnum, .segments = segments };
         segments += header.e_phnum;
+        if (i > 0) {
+            const char *slash = strrchr(files[i].name, '/');
+
+            snprintf(parts[i].library, sizeof parts[i].library, "%s", slash ? slash + 1 : files[i].name);
+        }
     }
+}
+
+CodePosition load_position(const CodePart *part, uintptr_t instruction)
+{
+    CodePosition position = { .position = instruction - part->base };
+
+    memcpy(position.library, part->library, sizeof position.library);
+    return position;
 }
 
 /* ---- The segments ---- */

@@ -203,7 +203,7 @@ typedef struct {
     uint64_t sleeping_since;
     const OpenResource *wants_lock; /* only to compare; NULL: none */
     bool has_position;
-    uintptr_t position;
+    CodePosition position;
 } ThreadMoment;
 LookResult process_thread_moment(const Process *process, int number, ThreadMoment *moment);
 

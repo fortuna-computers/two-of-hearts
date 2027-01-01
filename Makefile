@@ -76,6 +76,7 @@ $(call use-libraries,$(1),again.1,links.1 base.1)
 $(call use-libraries,$(1),chain.1,user-test.1 base.1)
 $(call use-libraries,$(1),use-links.prog,again.1 links.1 base.1)
 $(call use-libraries,$(1),use-one.prog,user-test.1)
+$(call use-libraries,$(1),stay-in-library.prog,stay.1)
 endef
 # For the linker, after the objects. It writes the names in the file, also of those that aren't used.
 NAMED_FLAGS = $(if $(NAMED),-Wl$(comma)--no-as-needed -L$(@D) $(addprefix -l:,$(NAMED)))

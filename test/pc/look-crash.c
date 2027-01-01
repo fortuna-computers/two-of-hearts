@@ -14,7 +14,7 @@
 
 #define BAD ((void *)8)
 
-static Started holder, waiting, pieces;
+static Started holder, waiting, pieces, in_library;
 static size_t pieces_memory;
 
 /* holder has two locks, waiting wants one of them, and pieces has more memory. */
@@ -26,6 +26,7 @@ static void start_programs(void)
     WAIT_SOON(waits_for(waiting.number, 1, THREAD_WAITS_LOCK, FILE_PATH));
     CHECK(waits_for(waiting.number, 1, THREAD_WAITS_LOCK, FILE_PATH));
     pieces_memory = start_two_pieces(&pieces);
+    start_in_library(&in_library);
 }
 
 /* As the crash call, but the test goes on. */
@@ -53,6 +54,9 @@ static void check_all(void)
     CHECK(waits_for(pieces.number, 1, THREAD_WAITS_TIME, ""));
     CHECK(holder_is(holder.number, 2, holder.number, 1) && holder_is(waiting.number, 1, holder.number, 1));
     CHECK(thread_of(holder.number, 1).has_position && thread_of(holder.number, 1).since_us > 0);
+    CHECK(!thread_of(holder.number, 1).position.library[0]);
+    CHECK(thread_of(in_library.number, 1).has_position);
+    CHECK(strcmp(thread_of(in_library.number, 1).position.library, "s") == 0);
     CHECK(locks_of(holder.number, 1, &file, &other) == 2 && file && other);
     CHECK(process_details(9999, &details) == LOOK_NONE);
 }
@@ -222,6 +226,7 @@ static void test_damaged(void)
     start_waiting(&wants, "w", "/shared/block", "");
     WAIT_SOON(uses(wants.number, "/shared/block"));
     CHECK(uses(wants.number, "/shared/block"));
+    start_in_library(&in_library);
     pieces_memory = start_two_pieces(&pieces);
     CHECK(process_add_module("module", &module_number) == OK);
     Process *module = process_use(module_number), *program = process_use(holder.number);

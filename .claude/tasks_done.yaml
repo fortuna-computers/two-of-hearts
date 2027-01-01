@@ -1098,3 +1098,11 @@
   title: "The drivers `graphics`: pictures and a palette that never move, and the mode in use"
   parent: "14.9"
   done: 2026-12-31
+- id: "8.5.4"
+  title: A crash and the list of threads name the library
+  parent: "8.5"
+  done: 2026-12-31
+- id: "8.5"
+  title: "Shared libraries: a program names them, and the kernel loads them with it"
+  parent: "8"
+  done: 2026-12-31

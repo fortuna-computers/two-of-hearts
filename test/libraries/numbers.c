@@ -26,6 +26,11 @@ EXPORT int numbers_apply(int (*function)(int), int number)
     return function(number);
 }
 
+EXPORT int numbers_read(const int *from)
+{
+    return *(const volatile int *)from;
+}
+
 EXPORT int which(void)
 {
     return 1;

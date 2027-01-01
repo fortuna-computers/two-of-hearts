@@ -13,11 +13,11 @@ fail() {
     failed=1
 }
 
-# start NAME [PROGRAM]: runs one, with the /rom of the tests, in the folder $tmp/NAME, with the file $input as its keys, sets pid,
+# start NAME [PROGRAM]: runs one, with the /rom of the tests or the image $rom, in the folder $tmp/NAME, with the file $input as its keys, sets pid,
 # and waits until the kernel has started. The array options has more of its options. TEST_CASE is for test/pc/pc-link, whose part "fake" can crash.
 start() {
     TEST_CASE=computer "$BUILD/${2-emulator}" --dir "$tmp/$1" --no-card --no-net-clock "${options[@]}" \
-        --rom "$BUILD/test/kernel/rom.img" >"$tmp/$1.log" 2>&1 <"${input:-/dev/null}" &
+        --rom "${rom:-$BUILD/test/kernel/rom.img}" >"$tmp/$1.log" 2>&1 <"${input:-/dev/null}" &
     pid=$!
     wait_text "$1.log" 'kernel: started$'
 }
@@ -266,7 +266,11 @@ wait_text shown '^-- the emulator ended or restarted; waiting for it --$' 2
 mkdir "$tmp/bin"
 ln -s "$(command -v addr2line)" "$tmp/bin/riscv32-esp-elf-addr2line"
 place=$(nm "$BUILD/test/programs/bad-read.prog" | sed -n 's/^0*\([0-9a-f]*\) t crash$/0x\1/p')
-PATH=$tmp/bin:$PATH python3 - "$(dirname "$tool")" "$BUILD/test/programs" "$place" <<'END' || fail "the place of a crash"
+in_library=$(nm "$BUILD/test/programs/numbers.1" | sed -n 's/^0*\([0-9a-f]*\) T numbers_read$/0x\1/p')
+# The line of its first instruction, which differs with the checks of make test-memory.
+library_line=$(addr2line -s -e "$BUILD/test/programs/numbers.1" "$in_library" | sed 's/^numbers\.c:\([0-9]*\).*/\1/')
+PATH=$tmp/bin:$PATH python3 - "$(dirname "$tool")" "$BUILD/test/programs" "$place" "$in_library" \
+    "numbers_read, numbers.c:$library_line of numbers.1" <<'END' || fail "the place of a crash"
 import pathlib
 import sys
 
@@ -287,7 +291,11 @@ check(f"{start}bad-read (3) crashed: read from 0x8, in position {sys.argv[3]}",
       f"{start}bad-read (3) crashed: read from 0x8, in crash, bad-read.c:5")
 check(f"{start}bad-read (3) crashed: read from 0x8, in position {sys.argv[3]} (thread decode)",
       f"{start}bad-read (3) crashed: read from 0x8, in crash, bad-read.c:5 (thread decode)")
-for same in (f"{start}no-such (3) crashed: read from 0x8, in position {sys.argv[3]}",
+for after in ("", " (thread decode)"):
+    check(f"{start}bad-read (3) crashed: read from 0x8, in position {sys.argv[4]} of numbers.1{after}",
+          f"{start}bad-read (3) crashed: read from 0x8, in {sys.argv[5]}{after}")
+for same in (f"{start}bad-read (3) crashed: read from 0x8, in position {sys.argv[3]} of no-such.1",
+             f"{start}no-such (3) crashed: read from 0x8, in position {sys.argv[3]}",
              f"{start}bad-read (3) crashed: read from 0x8, in position 0xffffff0",
              f"{start}bad-read (3) crashed: read from 0x0, in code outside the program",
              f"3.120 test: bad-read (3) crashed: read from 0x8, in position {sys.argv[3]}"):
@@ -300,6 +308,9 @@ for name in ("bad-read", "run-12-bad-read"):
     text = answer.format(name, sys.argv[3], sys.argv[3])
     if (found := nano.name_positions(text)) != answer.format(name, named, named):
         sys.exit(f"{text}\ngave {found}")
+text = answer.format("no-such", f"{sys.argv[4]} of numbers.1", f"{sys.argv[4]} of no-such.1")
+if (found := nano.name_positions(text)) != text.replace(f"{sys.argv[4]} of numbers.1", sys.argv[5]):
+    sys.exit(f"{text}\ngave {found}")
 for same in (answer.format("bad-read", "0xffffff0", "0xffffff0"),
              answer.format("no-such", sys.argv[3], sys.argv[3]),
              f"            at {sys.argv[3]}\n"):
@@ -314,6 +325,24 @@ options=()
 wait_text waiting.log 'sleep-forever: sleeping$'
 try 0 ' *at [A-Za-z_0-9]*, [^ ]*\.c:[0-9]*' --dir "$tmp/waiting" kshell 'ps 2'
 grep -q 'at 0x' <<<"$output" && fail "a position without a name: $output"
+kill -INT $pid
+wait $pid
+
+# In a library, which comes from a /rom of its own.
+mkdir -p "$tmp/rom/lib"
+cp "$BUILD/test/programs/stay.1" "$tmp/rom/lib"
+"$(dirname "$tool")/make-rom.py" --version test "$tmp/rom" "$tmp/rom.img" >/dev/null || fail "no image of /rom"
+options=(--program "$BUILD/test/programs/stay-in-library.prog")
+rom=$tmp/rom.img
+start library
+options=()
+rom=
+for _ in $(seq 100); do # until it is asleep
+    timeout 60 "$tool" --dir "$tmp/library" kshell 'ps 2' >"$tmp/shown-library" 2>&1
+    grep -q 'sleeping' "$tmp/shown-library" && break
+    sleep 0.1
+done
+try 0 ' *at call, stay\.c:[0-9]* of stay\.1' --dir "$tmp/library" kshell 'ps 2'
 kill -INT $pid
 wait $pid
 

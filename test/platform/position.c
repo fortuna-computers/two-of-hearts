@@ -1,4 +1,4 @@
-/* Where a program's thread is in its code. After a crash: test/pc/crash.c. */
+/* Where a program's thread is in its code, or in that of a library. After a crash: test/pc/crash.c. */
 #include "../programs/position.h"
 #include "running.h"
 
@@ -17,6 +17,7 @@
 typedef struct {
     Running main;
     Code *code;
+    const char *library;      /* where main is, and the places. NULL: in the program itself */
     PositionPlaces places;
     FillFunction *function; /* what main gets as the answer */
     atomic_bool ready, close; /* main waits in its call between the two */
@@ -36,9 +37,10 @@ static long answer(void *context, long number, const long args[6])
     return (long)program->function;
 }
 
-static void open_program(Program *program, FillFunction *function)
+static void open_program(Program *program, const char *library, FillFunction *function)
 {
-    *program = (Program){ .code = load("position"), .function = function };
+    *program = (Program){ .code = load_with(library ? "stay-in-library" : "position", library),
+                          .library = library, .function = function };
     start_running(&program->main, program->code, answer, program);
     WAIT_SOON(atomic_load(&program->ready));
     CHECK(atomic_load(&program->ready));
@@ -52,17 +54,23 @@ static void stop_program(Program *program)
     code_unload(program->code);
 }
 
-static bool between(const Program *program, uintptr_t position, uintptr_t start, uintptr_t end)
+static bool between(const Program *program, CodePosition position, uintptr_t start, uintptr_t end)
 {
-    return position >= start - program->places.base && position < end - program->places.base;
+    return strcmp(position.library, program->library ? program->library : "") == 0 &&
+           position.position >= start - program->places.base && position.position < end - program->places.base;
 }
 
-static bool in_call(const Program *program, uintptr_t position)
+static bool same(CodePosition one, CodePosition other)
+{
+    return one.position == other.position && strcmp(one.library, other.library) == 0;
+}
+
+static bool in_call(const Program *program, CodePosition position)
 {
     return between(program, position, program->places.call, program->places.call + CALL_SIZE);
 }
 
-static bool in_spin(const Program *program, uintptr_t position)
+static bool in_spin(const Program *program, CodePosition position)
 {
     return between(program, position, program->places.spin, program->places.spin_end) ||
            (SPIN_CALLS && in_call(program, position));
@@ -70,7 +78,7 @@ static bool in_spin(const Program *program, uintptr_t position)
 
 static void check_spins_paused(const Program *program, Thread *t)
 {
-    uintptr_t position = 0;
+    CodePosition position = { 0 };
 
     code_pause(t);
     CHECK(thread_position(t, &position));
@@ -81,27 +89,27 @@ static void check_spins_paused(const Program *program, Thread *t)
 
 static void test_none(void)
 {
-    uintptr_t position = 77;
+    CodePosition position = { .position = 77 };
 
     CHECK(!thread_position(thread_self(), &position)); /* one of the kernel */
-    CHECK(position == 77);
+    CHECK(position.position == 77);
 }
 
-static void test_call(void)
+static void test_call(const char *library)
 {
     Program program;
-    uintptr_t position = 0, again = 0;
+    CodePosition position = { 0 }, again = { 0 };
 
-    open_program(&program, NULL);
+    open_program(&program, library, NULL);
     CHECK(thread_position(program.main.thread, &position));
     CHECK(in_call(&program, position));
     code_pause(program.main.thread);
-    CHECK(thread_position(program.main.thread, &again) && again == position);
+    CHECK(thread_position(program.main.thread, &again) && same(again, position));
 
     /* The call ends, and the program doesn't go on: it is still there. */
     atomic_store(&program.close, true);
     thread_sleep(50);
-    CHECK(thread_position(program.main.thread, &again) && again == position);
+    CHECK(thread_position(program.main.thread, &again) && same(again, position));
     stop_program(&program);
 }
 
@@ -136,23 +144,23 @@ static void start_further(Further *further, Program *program)
         test_end();
 }
 
-static void test_spin(void)
+static void test_spin(const char *library)
 {
     Program program;
     Further further;
-    uintptr_t position = 77;
+    CodePosition position = { .position = 77 };
 
-    open_program(&program, NULL);
+    open_program(&program, library, NULL);
     start_further(&further, &program);
     Thread *t = further.running.thread;
 
-    CHECK(!thread_position(t, &position) && position == 77); /* before code_run */
+    CHECK(!thread_position(t, &position) && position.position == 77); /* before code_run */
     code_pause(t);
     atomic_store(&further.go, true);
     WAIT_SOON(thread_position(t, &position));
     thread_sleep(20);
     CHECK(thread_position(t, &position));
-    CHECK(position == program.places.spin - program.places.base); /* nothing has run yet */
+    CHECK(between(&program, position, program.places.spin, program.places.spin + 1)); /* nothing has run yet */
 
     for (int i = 0; i < TIMES; i++) {
         code_resume(t);
@@ -162,14 +170,14 @@ static void test_spin(void)
         CHECK(!thread_position(t, &position) || in_spin(&program, position));
         check_spins_paused(&program, t);
     }
-    uintptr_t again = 0;
+    CodePosition again = { 0 };
     code_pause(t); /* twice is as once */
-    CHECK(thread_position(t, &position) && thread_position(t, &again) && again == position);
+    CHECK(thread_position(t, &position) && thread_position(t, &again) && same(again, position));
 
     code_stop(t);
     WAIT_SOON(atomic_load(&further.running.over));
-    position = 77;
-    CHECK(!thread_position(t, &position) && position == 77); /* after code_run */
+    position.position = 77;
+    CHECK(!thread_position(t, &position) && position.position == 77); /* after code_run */
     CHECK(finish(&further.running).reason == CODE_STOPPED);
     stop_program(&program);
 }
@@ -181,10 +189,10 @@ static void test_spin(void)
 static void test_outside(void)
 {
     Program program;
-    uintptr_t position = 0;
+    CodePosition position = { 0 };
     int found = 0;
 
-    open_program(&program, memset);
+    open_program(&program, NULL, memset);
     atomic_store(&program.close, true);
     for (int i = 0; i < TIMES; i++) {
         thread_sleep(1);
@@ -204,8 +212,10 @@ static void test_outside(void)
 void kernel_main(void)
 {
     test_none();
-    test_call();
-    test_spin();
+    test_call(NULL);
+    test_call("stay.1");
+    test_spin(NULL);
+    test_spin("stay.1");
 #ifndef ESP_PLATFORM
     test_outside();
 #endif

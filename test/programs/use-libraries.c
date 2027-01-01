@@ -89,6 +89,8 @@ int main(void)
         return 0;
     case USE_OVERFLOW:
         return overflow(0);
+    case USE_READ_BAD:
+        return numbers_read((const int *)8);
     }
     return -1;
 }

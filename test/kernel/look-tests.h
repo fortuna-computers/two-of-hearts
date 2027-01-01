@@ -91,4 +91,21 @@ static inline size_t start_two_pieces(Started *s)
     return details.pieces_memory;
 }
 
+/* stay-in-library, asleep in its library, which is in IN_LIBRARY. */
+#define IN_LIBRARY "/tmp/s" /* as long as stay.1, whose place it takes in the program */
+
+static inline void start_in_library(Started *s)
+{
+    size_t size;
+    void *library = library_file("stay.1", &size);
+
+    put(IN_LIBRARY, library, size);
+    mem_free(library);
+    use_program("stay-in-library");
+    rename_need(program, program_size, "stay.1", IN_LIBRARY);
+    start_program(s, "", "", "");
+    WAIT_SOON(waits_for(s->number, 1, THREAD_WAITS_TIME, ""));
+    CHECK(waits_for(s->number, 1, THREAD_WAITS_TIME, ""));
+}
+
 #endif

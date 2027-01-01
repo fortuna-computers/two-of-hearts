@@ -4,6 +4,7 @@
 
 #include "process-tests.h"
 
+#include "block.h"
 #include "log.h"
 #include "module.h"
 #include "platform_limits.h"
@@ -121,6 +122,32 @@ static inline void put_text(const char *path, const char *text)
 
     CHECK(stream_open(path, OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &stream, 0) == OK);
     CHECK(stream_write(stream, text, strlen(text), NULL, 0) == OK && stream_close(stream) == OK);
+}
+
+static inline void put(const char *path, const void *content, size_t size)
+{
+    Block *block;
+
+    CHECK(block_open(path, OPEN_WRITE | OPEN_CREATE | OPEN_EMPTY, &block) == OK && block);
+    if (!block)
+        test_end();
+    CHECK(block_write(block, 0, content, size, NULL) == OK && block_close(block) == OK);
+}
+
+/* In a program or library that needs the library `from`: another name, not longer, in its place. */
+static inline void rename_need(char *file, size_t size, const char *from, const char *to)
+{
+    const size_t length = strlen(from) + 1;
+    int found = 0;
+
+    CHECK(strlen(to) < length);
+    for (size_t at = 0; at + length <= size; at++)
+        if (memcmp(file + at, from, length) == 0) {
+            memset(file + at, 0, length);
+            memcpy(file + at, to, strlen(to));
+            found++;
+        }
+    CHECK(found > 0);
 }
 
 /* name: in /shared. what: the key that says more, with its value. */
