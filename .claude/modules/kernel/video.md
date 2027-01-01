@@ -423,6 +423,13 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
 
 - **2026-12-31, `/dev/screen/screenshot` (14.9).** (Andre asked for a way to hold a picture; the block is Claude's proposal, Andre agreed.) Opening it holds the swaps, copies the picture that shows and its palette, about 0.1 s, and lets them go on. Why: over the cable a picture takes about 2 s, in which a game swaps 100 times. Rejected: holding the picture while it is read, which would stop the game.
 
+- **2026-12-31, How the two pictures, `frames` and `screenshot` were built (14.9.3).** (Claude.)
+  - A screenshot is copied at its first read or `block_map`, not in the open. Why: the resolver holds a lock for each device during `open` and `close`, so all others in `/dev/screen` would wait for 0.1 s. The plan left this way open.
+  - The number of pictures is remembered with the size that was chosen, in `first-mode.c`. Why: it stays through a restart of the driver, also when kshell sets the mode.
+  - A reader of `frames` that never read begins at the last open of anybody. Why: the resolver gives the module no place for what is of one open; the cost is at most one frame.
+  - After a fault of the driver in a swap, the old picture is the one asked for again. Why: otherwise `frames` would be silent for ever.
+  - When something else set a mode with one picture, the next swap gives `ERROR_GONE`, as after a change of size. Why: one path for the program.
+
 ## Open design questions
 
 - **Video on a separate or weaker card**: `.claude/video-card.md`.
