@@ -131,6 +131,10 @@
           model: opus
           needs: ["5.8.5", "7.16.4"]
           needs_user: "Andre must be there: to press BOOT, to put the RK302 in pairing mode, to hold it close and then 1 m away (it settles how strong \"close\" is), and to switch it off and on, let it sleep and wake it with a key"
+    - id: "7.35"
+      title: "The links `/bin`, `/lib` and `/home` in `/`, registered by the kernel at the start"
+      designed: true
+      design: .claude/modules/kernel/posix.md
 - id: "8"
   title: POSIX layer
   subtasks:
@@ -173,13 +177,25 @@
           model: opus
           needs: ["8.2.4"]
     - id: "8.3"
-      title: "The POSIX library for ported software: files, processes, signals, threads, sockets, terminals: our own functions on the kernel's calls, behind musl's headers"
-      model: opus
-      needs: ["7.32", "8.1", "8.2", "9.1"]
+      title: "The POSIX library for ported software, `posix.1`: our own functions on `base2h`, `res2h` and the kernel's calls, behind musl's headers"
+      design: .claude/modules/kernel/posix.md
+      subtasks:
+        - id: "8.3.1"
+          title: "`posix.1` begins, with what `sh` needs: files and folders, processes, signals, the terminal"
+          model: opus
+          needs: ["8.2.4", "9.1.15"]
+        - id: "8.3.2"
+          title: "`posix.1`: what the coreutils and vi need: the rest of files and folders, the users, `poll`, `exec`"
+          model: opus
+          needs: ["8.2.7", "8.3.1"]
+        - id: "8.3.3"
+          title: "`posix.1`: threads and sockets, and what is left but the rare functions"
+          model: opus
+          needs: ["7.32", "8.3.2", "9.1"]
     - id: "8.4"
       title: "The shell tools of POSIX (`ls`, `grep`, `sed`, ...): which ones, and from where"
       model: opus
-      needs: ["8.3"]
+      needs: ["8.3.2"]
     - id: "8.6"
       title: "Shared libraries: running programs share one copy of the code in memory"
       model: opus
@@ -257,7 +273,7 @@
       needs: ["8.3"]
     - id: "11.7"
       title: "`sh`, the shell of Ace of Clubs, ported, for the programs that call one: the first program on the POSIX library"
-      needs: ["7.30", "8.3"]
+      needs: ["7.30", "7.35", "8.3.1"]
     - id: "11.8"
       title: "Coreutils"
       designed: true
@@ -271,6 +287,9 @@
           planned: true
           model: opus
           needs: ["11.10.2", "7.30.2", "9.1.5", "9.1.8"]
+        - id: "11.9.3"
+          title: "Init creates `/sd/home` if there is a card and it is missing, and sets `HOME=/home`"
+          needs: ["11.9.2", "7.35"]
     - id: "11.10"
       title: "Our own shell, first version: much like DOS, it only runs commands"
       designed: true

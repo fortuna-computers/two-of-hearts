@@ -607,4 +607,4 @@ Those about what programs see are in DECISIONS, marked (7.5).
 
 ## Open design questions
 
-- Links that the kernel registers, such as `/bin`: a known path that isn't a module's. For the POSIX layer.
+- How the kernel registers the links `/bin`, `/lib` and `/home`, known paths that aren't a module's (7.35). Which ones is settled: `posix.md` "The links in `/` for ported software".

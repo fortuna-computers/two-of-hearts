@@ -83,7 +83,7 @@ Functions (37): `accept` `accept4` `aio_suspend` `clock_nanosleep` `cnd_timedwai
 
 What a program creates is in `/proc/12/shared` and disappears with it. POSIX queues, named semaphores, shared memory and named pipes stay, and any program finds them by name.
 
-Decided: `/shared` holds them (`ipc.md`; DECISIONS "`/tmp` has only files, in a module `ramdisk`; the rest goes to `/share`"). To define: ported software names a pipe or a local socket with any path, often in `/tmp`; Claude's proposal, which Andre liked (2026-12-26): the library creates it in `/shared` and a link to it at the path asked for. The library builds everything here on it, including locks on part of a file (a shared table) and local sockets (pairs of streams).
+Decided: `/shared` holds them (`ipc.md`; DECISIONS "`/tmp` has only files, in a module `ramdisk`; the rest goes to `/share`"). Ported software names a pipe or a local socket with any path, often in `/tmp`: the library creates it in `/shared`, and a link to it at the path asked for ("The small choices of the POSIX library"). The library builds everything here on it, including locks on part of a file (a shared table) and local sockets (pairs of streams).
 
 Functions (29): `lockf` `mkfifo` `mkfifoat` `mknod` `mknodat` `mq_close` `mq_getattr` `mq_notify` `mq_open` `mq_receive` `mq_send` `mq_setattr` `mq_timedreceive` `mq_timedsend` `mq_unlink` `msgctl` `msgget` `msgrcv` `msgsnd` `sem_close` `sem_open` `sem_unlink` `semctl` `semget` `semop` `shmat` `shmctl` `shmdt` `shmget`
 
@@ -140,7 +140,7 @@ Functions (17): `bind` `getaddrinfo` `getnameinfo` `getpeername` `getsockname` `
 
 Editors such as vi turn off echo and line editing, ask for the size of the window, and talk to the terminal even when `output` is a file. A program only gets plain streams.
 
-Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). It is a folder `ptyN` in the terminal's own `shared`, and a program finds its own by the variable `TERMINAL` in `env` (`design.md` "Terminal", 2026-12-31). Ctrl-C reaches those that the shell lists in the pty's `settings` (the same place). The kernel does the line discipline in it (`ipc.md`, 7.33); what `termios` has beyond its `settings` is for 8.3.
+Decided: a terminal is a standard folder with `input`, `output` and `settings` (size, echo, line editing). It is a folder `ptyN` in the terminal's own `shared`, and a program finds its own by the variable `TERMINAL` in `env` (`design.md` "Terminal", 2026-12-31). Ctrl-C reaches those that the shell lists in the pty's `settings` (the same place). The kernel does the line discipline in it (`ipc.md`, 7.33); what `termios` has beyond its `settings` is remembered and changes nothing ("The small choices of the POSIX library").
 
 Functions (20): `ctermid` `grantpt` `isatty` `posix_openpt` `ptsname` `ptsname_r` `tcdrain` `tcflow` `tcflush` `tcgetattr` `tcgetpgrp` `tcgetsid` `tcgetwinsize` `tcsendbreak` `tcsetattr` `tcsetpgrp` `tcsetwinsize` `ttyname` `ttyname_r` `unlockpt`
 
@@ -224,7 +224,9 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - **Claude's proposal, not agreed yet (left for 8.6)**: one copy of the code in memory, for our own library, after a small trial on the Nano (one library with a variable, two programs using it at once). The kernel loads the library once, in memory that programs can't change; each program has a block with the library's variables, found through the register `tp`.
   - Counted in musl 1.2.5 built for the P4: 87 of 1,346 files have variables, 192 in all, about 7 KB. A running program would cost those 7 KB, in place of the 30 to 45 KB of code inside it, or of 550 KB with a whole copy for each.
   - The costs: those files change; about 15 variables that programs use directly (`optarg`, `environ`, ...) become macros in the headers; a program can't replace a function inside the library; other ported libraries need the same work, or have a copy for each program; the emulator, where `tp` is Linux's, would load a copy for each program.
-- Not discussed yet: named pipes and local sockets at any path (addition 6); the shell tools (8.4).
+- The shell tools aren't discussed yet: which, and from where (8.4).
+- **Process groups without the kernel**, for planning: `setpgid`, `tcsetpgrp` and `kill` of a group can only know the programs that the library itself started, in this program. Enough for `sh`, as far as Claude sees; not checked for others.
+- Smaller points for planning, in OPEN_QUESTIONS, each naming 8.3: how locks inside the C library wait, a `FILE` in use at the end, `errno` with many threads, `..` after a link, and how much `base2h` keeps of `signals`.
 
 ## Decisions
 
@@ -353,3 +355,14 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
 - **2027-01-01, `base2h` is told of the children that the POSIX library starts (8.3, 9.1.15).** (Andre, Claude's pick.) `posix_spawn` and `exec` after `vfork` start programs with the kernel's call, which can hand over anything open and any `env`; then one small function of `base2h` says "this program is my child too", and `waitpid` waits with `b2h_process_wait`. Why: only `base2h` reads `signals`, which is the one exception to "what only POSIX needs isn't in `base2h`" (`design.md`). A child that ended before `base2h` was told isn't lost: it keeps such ends already, 16 of them. The cost: a public function that our own programs never need. Rejected: `b2h_process_start` handing over anything.
 - **2027-01-01, The library is tested by comparing it with Linux (8.3).** (Andre, Claude's pick.) Each test program is compiled for our system and for the PC's own Linux, and both must print the same; where we differ on purpose (`link`, permissions, ...), the test has a list of exceptions. Why: Linux follows POSIX closely and is already there, and if we wrote the answers ourselves, a misunderstanding would be in the code and in the test alike. The real programs, `sh`, the coreutils and vi, test what no list covers. Rejected: a suite made by others, such as musl's `libc-test`, which is one more thing to bring, with many tests that need `fork` or Linux; only tests with answers written by hand.
 - **2027-01-01, Ctrl-C reaches the children of a ported program through `foreground` (8.3).** (Andre, Claude's pick.) When a program that is in `foreground` of its terminal starts another, the POSIX library adds the child there, and takes it out when it has ended. Why: the terminal sends "stop" only to those in the list, which the shell writes without knowing what its programs start (`find -exec grep`, `sh -c`), and the kernel has no process groups, which do this in Unix. It works under our own shell too, and nothing changes in the kernel. The costs: the list has at most 16 programs, and for a moment after its start a child isn't there yet. Rejected: groups in the kernel, one more concept, with changes to the pty and the shell; `ends_with_parent`, with which a background program would end with the script that started it.
+- **2027-01-01, The small choices of the POSIX library (8.3).** (Claude's picks, Andre agreed.)
+  - Its file is `posix.1`.
+  - `kill` with another signal sends its name as a text, such as `SIGHUP`. If the signal would normally end the program, a "stop" follows, which the library on the other side takes as one with the name. Why: a program that handles no signals ends too, and one that does knows which it was. `SIGKILL` ends by force; `SIGSTOP` and `SIGCONT` pause and continue.
+  - A function for `SIGSEGV` and the like is accepted, and never runs. The program ends as a crash, and the log has the functions.
+  - Giving back a mutex makes it free, and wakes the first in the queue, which tries again. Why: 0.03 s against 18 in the trial (8.7), where it was handed to the first. The cost: when many want it, a thread may wait long.
+  - Named pipes and local sockets are created in `/shared`, with a link at the path asked for.
+  - There is one user, `user`, number 1000, with the home `/home`. Init creates `/sd/home` if there is a card and it is missing, and sets `HOME=/home` (11.9.3).
+  - What `termios` has and our terminal doesn't, such as the speed, is remembered and given back, and changes nothing.
+  - `/dev/tty` opens the terminal of the variable `TERMINAL`; without it, an error.
+  - The library reads a script's `#!` line and starts the program named there. `#!/usr/bin/env lua` looks for `lua` in `PATH`, though there is no `/usr`.
+  - Three tasks, one after the other: 8.3.1 for `sh`, 8.3.2 for the coreutils and vi, 8.3.3 for threads and sockets. The links in `/` are 7.35.
