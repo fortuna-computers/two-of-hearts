@@ -69,6 +69,18 @@ static void forget_all(void)
     CHECK(radio_has(0) && !is_pairing() && !is_searching());
 }
 
+/* The module's thread looks for a keyboard before it takes the lock, so a step that still saw one may come later, and
+ * would end a search that has just begun. A search for who opens nearby comes only after that step: then none is left. */
+static void unplug(void)
+{
+    plug_keyboard(false);
+    Database *nearby = open_db(NEARBY, OPEN_READ);
+    WAIT_SOON(is_searching());
+    CHECK(is_searching() && db_close(nearby) == OK);
+    WAIT_SOON(!is_searching());
+    CHECK(!is_searching());
+}
+
 /* As if the computer had just started, with nothing paired or found, and no keyboard. */
 static void begin(void)
 {
@@ -78,7 +90,7 @@ static void begin(void)
     CHECK(first_is("done"));
     forget_all();
     clear_found();
-    plug_keyboard(false);
+    unplug();
     ahead_us = 0;
     lock(&bluetooth_lock);
     first_keyboard_begin(time_now_us());
@@ -113,7 +125,7 @@ static void begin_with(unsigned count, BluetoothKind kind)
     for (unsigned i = 0; i < count; i++)
         pair_away(1 + i, names[i], kind);
     clear_found();
-    plug_keyboard(false);
+    unplug();
     ahead_us = 0;
     lock(&bluetooth_lock);
     first_keyboard_begin(time_now_us());
@@ -374,7 +386,7 @@ static void test_eight(void)
     for (unsigned i = 1; i <= PAIRED_MAX; i++)
         pair_away(i, "mouse", BLUETOOTH_MOUSE);
     connect(1, true);
-    plug_keyboard(false);
+    unplug();
     CHECK(search_again() == OK);
     ahead_us = 0;
     found(20, "new", BLUETOOTH_KEYBOARD, -40);
@@ -398,7 +410,7 @@ static void test_eight(void)
     pair_away(2, "mouse", BLUETOOTH_MOUSE);
     for (unsigned i = 1; i <= PAIRED_MAX; i++)
         connect(i, true);
-    plug_keyboard(false);
+    unplug();
     clear_found();
     watch("bluetooth: ERROR: no keyboard can be paired: 8 others are paired and connected");
     CHECK(search_again() == OK);
@@ -450,7 +462,7 @@ static void test_again(void)
     plug_keyboard(true);
     pass(0.5);
     CHECK(first_is("done") && search_again() == ERROR_BAD_REQUEST); /* there is one */
-    plug_keyboard(false);
+    unplug();
     Stream *changes;
     CHECK(db_subscribe(first, "state", &changes) == OK && search_again() == OK && heard_of(changes));
     CHECK(first_is("search") && stream_close(changes) == OK);

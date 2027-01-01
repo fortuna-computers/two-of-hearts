@@ -67,7 +67,8 @@ static int interrupt(const char *path, bool answers)
     NEED(stream_open(path, OPEN_WRITE, &input, 0) == OK);
     LOG("waiting");
     NEED(stream_read(input, line, sizeof line, NULL, FOREVER) == OK);
-    Error e = stream_write(input, "a\003b\n", 4, NULL, 0);
+    /* With a time limit: the line can be read while the test's write of it still has the turn. */
+    Error e = stream_write(input, "a\003b\n", 4, NULL, FOREVER);
     NEED(answers && e == OK); /* without, it ended in the call */
     NEED(stream_read(own, text, sizeof text, &got, FOREVER) == OK && got == 4);
     NEED(stream_read(input, line, sizeof line, &got, 0) == OK && got == 2 && line[0] == 'b');
