@@ -16,5 +16,5 @@ def check_try_out(computer, name, *arguments):
 
 def test_res2h(computer):
     text = check_try_out(computer, "try-res2h")
-    for line in ("cards = 2", "Two of Hearts", "The file has 33 bytes; it should be 33.", "3"):
+    for line in ("cards = 2", "Two of Hearts", "The file has 33 bytes; it should be 33.", "3", "yes", "52", "gone"):
         check(line in text.splitlines(), f"{line!r} in what it wrote: {text}")

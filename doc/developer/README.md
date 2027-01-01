@@ -11,7 +11,7 @@ There is no SDK yet: programs are compiled in this repository, as its test progr
 A program doesn't call the kernel by itself. Two libraries of our own do it:
 
 - **`res2h`**, the resource library, knows only resources. A resource has a full path, such as `/sd/song.mp3` or
-  `/dev/clock`, and is a stream, a block or a database. Its functions begin with `res2h_`, and each is nearly a call of
+  `/dev/clock`, and is a stream, a block or a database. Its functions begin with `res2h_`, and most are nearly a call of
   the kernel.
 - **`base2h`**, our C library, knows what each thing is, such as a folder, a program or a sound. Its functions begin with
   `b2h_`. It isn't built yet.
@@ -96,4 +96,5 @@ scripts/pc-link.py run build/pc/test/programs/try-times.prog
 With `--nano` it runs on the board; more in [PC tool](../user/pc-link.md). How the compiler and the linker are called is in
 [C library](../internals/c-library.md#a-program-that-uses-it).
 
-`test/programs/try-res2h.c` is a larger example: it uses one file as a stream, as a block and as a database.
+`test/programs/try-res2h.c` is a larger example: it uses one file as a stream, as a block and as a database,
+copies and renames it, and creates a database in `/shared`.

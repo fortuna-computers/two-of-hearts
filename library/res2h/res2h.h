@@ -99,6 +99,16 @@ void res2h_db_keys_end(Keys *keys);
 /* A stream with one empty message when the key, or anything inside it, was changed since the last read. */
 Error res2h_db_subscribe(Database *db, const char *key, Stream **changes);
 
+/* ---- By path, with nothing open ---- */
+
+/* Of files, links and folders, with all that is in them; moving also renames. `to` is the whole new path. They return
+ * when done. replace: a file or link may take the place of a file or link, and a folder that of an empty one. */
+Error res2h_move(const char *from, const char *to, bool replace);
+Error res2h_copy(const char *from, const char *to, bool replace);
+
+/* Of whatever its folder lets go. A link goes, not what it leads to; a folder must be empty. */
+Error res2h_remove(const char *path);
+
 /* ---- Any open resource ---- */
 
 /* The handle of a stream, block or database, for the functions below. */
@@ -115,6 +125,13 @@ typedef struct {
 
 Error res2h_info(Handle *handle, Res2hInfo *info);
 
+/* The same, of what is at a path, without opening it. Links are followed. info->path gets the path as it was given.
+ * So only what a folder lists has it. */
+Error res2h_info_at(const char *path, Res2hInfo *info);
+
+/* Whether res2h_info_at is OK. */
+bool res2h_exists(const char *path);
+
 /* Until one of these streams is ready, and marks all that are. At most 64; with none it is a sleep, which ends with
  * ERROR_TIME_LIMIT. */
 Error res2h_wait(Wait *waits, int count, uint32_t limit_ms);
@@ -128,6 +145,23 @@ Error res2h_unlock(Handle *handle);
 
 /* Such as "not answering"; never NULL. */
 const char *res2h_error_text(Error error);
+
+/* ---- Creating ---- */
+
+/* Of a stream. All zeros is each message or byte to one reader, with a queue of 4096 bytes. */
+typedef struct {
+    bool to_everyone; /* each message goes to all readers, not to one */
+    bool pipe;        /* ends with its last writer; not with to_everyone */
+    bool keep;        /* a new reader starts with what is still kept; only with to_everyone */
+    size_t message;   /* the largest; 0: plain bytes */
+    size_t queue;     /* bytes that it holds; 0: 4096 */
+} StreamOptions;
+
+/* Only in /shared, or in a program's own `shared`. Files are created by opening them. ERROR_FILE_EXISTS: something has
+ * the name. ERROR_NOT_SUPPORTED: a folder of files. options can be NULL: all zeros. */
+Error res2h_create_stream(const char *path, const StreamOptions *options);
+Error res2h_create_block(const char *path, uint64_t size); /* 0: only a lock */
+Error res2h_create_database(const char *path);
 
 #pragma GCC visibility pop
 

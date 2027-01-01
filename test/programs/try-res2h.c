@@ -6,6 +6,7 @@
 #include "say.h"
 
 #define PATH "/tmp/try-res2h.toml"
+#define SHARED "/shared/try-res2h"
 #define TEXT "name = \"Two of Hearts\"\ncards = 2\n"
 
 /* Ends the step if the call gave an error. */
@@ -75,20 +76,49 @@ static bool change_values(void)
     return true;
 }
 
-static bool remove_file(void)
+static bool copy_move(void)
 {
-    Database *folder;
+    Res2hInfo info = { 0 };
 
-    say("5. Removes the file.\n");
-    TRY(res2h_db_open("/tmp", OPEN_WRITE, &folder, NULL, 0));
-    TRY(res2h_db_remove(folder, "try-res2h.toml"));
-    TRY(res2h_db_close(folder));
+    say("5. Copies the file, and renames the copy. Both should be there, with 33 bytes: yes\n");
+    TRY(res2h_copy(PATH, PATH ".copy", true));
+    TRY(res2h_move(PATH ".copy", PATH ".old", true));
+    TRY(res2h_info_at(PATH ".old", &info));
+    say("%s\n", res2h_exists(PATH) && info.size == strlen(TEXT) ? "yes" : "no");
+    TRY(res2h_remove(PATH ".old"));
+    return true;
+}
+
+static bool create(void)
+{
+    Database *db;
+    int64_t cards;
+
+    say("6. Creates a database in /shared, and writes 52 cards in it. You should see 52:\n");
+    TRY(res2h_create_database(SHARED));
+    TRY(res2h_db_open(SHARED, OPEN_WRITE, &db, NULL, 0));
+    TRY(res2h_db_set_int(db, "cards", 52));
+    TRY(res2h_db_close(db));
+    TRY(res2h_db_open(SHARED, OPEN_READ, &db, NULL, 0));
+    TRY(res2h_db_get_int(db, "cards", &cards));
+    TRY(res2h_db_close(db));
+    say("%d\n", (int)cards);
+    return true;
+}
+
+static bool remove_all(void)
+{
+    say("7. Removes the file and the database. Neither should be there: gone\n");
+    TRY(res2h_remove(PATH));
+    TRY(res2h_remove(SHARED));
+    say("%s\n", res2h_exists(PATH) || res2h_exists(SHARED) ? "still there" : "gone");
     return true;
 }
 
 int main(void)
 {
-    if (!write_file() || !read_stream() || !read_block() || !change_values() || !remove_file())
+    if (!write_file() || !read_stream() || !read_block() || !change_values() || !copy_move() || !create() ||
+        !remove_all())
         return 1;
     say("all done\n");
     return 0;

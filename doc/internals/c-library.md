@@ -150,7 +150,7 @@ library, and a program has its own, in `start.c`.
 | `library/c/adapted/` | musl's files that are changed here. The first line of each says what |
 | `library/c/` | Ours |
 | `library/res2h/` | Our [resource library](../developer/res2h.md) |
-| `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, its calls as functions (`calls.h`), and the mark |
+| `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, its calls as functions (`calls.h`), a path as its folder and key there (`folder-key.h`), and the mark |
 | `third_party/compiler-rt/` | What GCC calls for `double` and 64 bits, unchanged, with a `README.md` |
 | `library/files.mk` | The libraries of `/rom/lib`, and the files that each is made of: for both platforms, and for one processor only |
 
@@ -166,7 +166,7 @@ program: ERROR: c-ends (3) crashed: read from 0x0, in strlen, strlen.c:17 of res
 
 - musl's files and `library/c/` are compiled with musl's own flags and `-Os`, on both platforms. Never with the checks of `make test-threads` and
   `make test-memory`: `strlen` and others read a whole word at the end of a text, beyond it.
-- `library/res2h/`, and `kernel/error.c` with it, are compiled as programs are, but with `-Os`, with musl's public headers, and
+- `library/res2h/`, and `kernel/error.c` and `library/shared/folder-key.c` with it, are compiled as programs are, but with `-Os`, with musl's public headers, and
   with the checks of `make test-memory`. Only what `res2h.h` declares can be seen from outside: the rest is hidden.
 - `hidden`, which in musl keeps a function inside the library, does nothing here (`library/c/adapted/features.h`):
   another of our libraries may need it. That costs 0.6 KB. What `strtol` shares with `scanf` does stay inside
@@ -203,6 +203,8 @@ objects: build once with `CCACHE_RECACHE=1 make`.
   `malloc` gives.
 - `test/user/c-library.py`, on both: with the system's own `/rom`, and the name of the function that crashed.
 - `test/kernel/library-res2h.c`, on both: each function of `res2h`, with `test/programs/library-res2h.c`.
+- `test/kernel/library-paths.c`, on both: what `res2h` does by path and what it creates, with
+  `test/programs/library-paths.c`.
 - `test/user/library.py`, on both: the try-out programs, such as `test/programs/try-res2h.c`.
 - `test/pc/library-names.sh`: what our libraries export is what their headers declare. A new library is one more line there.
 - `test/pc/c-library.sh`: no call to Linux, the libraries in the image, and a program without its library.

@@ -1,15 +1,15 @@
 # res2h.h
 
 The resource library: opens, reads, changes and closes what is at a path, as a stream, a block or a database
-(`library/res2h/`). What these three are is in [Developer documentation](README.md#streams-blocks-and-databases).
+(`library/res2h/`). It also moves, copies, removes, looks at and creates things by their paths. What these three are is in [Developer documentation](README.md#streams-blocks-and-databases).
 
 ```c fragment
 #include "res2h/res2h.h"
 ```
 
-It is in `res2h.1`, in `/rom/lib`. Each function is one [call of the kernel](../internals/calls.md), so the pages of
-the kernel, linked here, have all the rules. Not built yet: moving, copying and removing by path, and creating streams,
-blocks and databases.
+It is in `res2h.1`, in `/rom/lib`. Most functions are one [call of the kernel](../internals/calls.md), so the pages of
+the kernel, linked here, have all the rules. Removing, looking at and creating open the folder of the path as a database,
+and close it.
 
 - [What holds for all](#what-holds-for-all)
 - [Functions](#functions)
@@ -66,6 +66,15 @@ after an error. [`res2h_error_text`](#res2h_error_text) gives it in words. In al
 - [res2h_db_get_...](#res2h_db_get_), [res2h_db_set_...](#res2h_db_set_)
 - [res2h_db_remove](#res2h_db_remove), [res2h_db_move](#res2h_db_move)
 - [res2h_db_keys_...](#res2h_db_keys_), [res2h_db_subscribe](#res2h_db_subscribe)
+
+**By path**
+
+- [res2h_move, res2h_copy](#res2h_move-res2h_copy), [res2h_remove](#res2h_remove)
+- [res2h_info_at, res2h_exists](#res2h_info_at-res2h_exists)
+
+**Creating**
+
+- [res2h_create_stream](#res2h_create_stream), [res2h_create_block, res2h_create_database](#res2h_create_block-res2h_create_database)
 
 **Any open resource**
 
@@ -544,6 +553,131 @@ everything. Subscribe first and read the values after, so that nothing is missed
 ### Return value
 
 `ERROR_BAD_REQUEST`: the key is written wrong. More: [Hearing of changes](../internals/database.md#hearing-of-changes).
+
+## res2h_move, res2h_copy
+
+### Synopsis
+
+```c fragment
+Error res2h_move(const char *from, const char *to, bool replace);
+Error res2h_copy(const char *from, const char *to, bool replace);
+```
+
+### Description
+
+Moves or copies a file, a link, or a folder with all that is in it, between any two places, and returns when it is done.
+Moving also renames. `to` is the whole new path, never the folder to put it in. With `replace`, a file or link may take
+the place of a file or link, and a folder that of an empty one.
+
+`res2h_move` moves a link itself. `res2h_copy` goes through it.
+
+While it runs, the program's folder [lists it in `jobs`](../internals/process.md#jobs), and removing the job cancels it.
+
+### Return value
+
+`OK`, or an error. After one, what was copied is removed, and the original is whole.
+
+- `ERROR_FILE_NOT_FOUND`, `ERROR_FILE_EXISTS`, `ERROR_FILE_NO_SPACE` and the other errors of files.
+- `ERROR_CANCELLED`: the job was removed.
+
+More: [file_copy](../internals/calls.md#call-46-file_copy), [copy.h](../internals/copy.md).
+
+## res2h_remove
+
+### Synopsis
+
+```c fragment
+Error res2h_remove(const char *path);
+```
+
+### Description
+
+Removes what is at the path: a file, a link (not what it leads to), an empty folder, or anything else that its folder lets
+go, such as a program's folder in `/proc`, which ends the program.
+
+### Return value
+
+- `ERROR_FILE_NOT_FOUND`: nothing there, or a folder of the path is missing.
+- `ERROR_FILE_NOT_FOLDER`: something in the middle of the path isn't a folder.
+- `ERROR_FILE_NOT_EMPTY`: the folder has something in it.
+- `ERROR_FILE_BAD_NAME`: also `/`, and a path that doesn't begin with `/`.
+- Also what the folder refuses, such as `ERROR_FILE_READ_ONLY` or `ERROR_NOT_SUPPORTED`.
+
+## res2h_info_at, res2h_exists
+
+### Synopsis
+
+```c fragment
+Error res2h_info_at(const char *path, Res2hInfo *info);
+bool  res2h_exists(const char *path);
+```
+
+### Description
+
+The same as [`res2h_info`](#res2h_info), of what is at a path, and without opening it, since opening may do something, such
+as connect. Links are followed. Set `info->path` and `info->path_size` before; the path given back is the one asked for.
+
+They ask the folder of the path. So what no folder lists doesn't exist for them, though it can be opened, such as
+`/net/tcp/example.com:80`. `/` is a database.
+
+`res2h_exists` is whether `res2h_info_at` is `OK`.
+
+### Return value
+
+- `ERROR_FILE_NOT_FOUND`: nothing there, also at the end of a link.
+- `ERROR_FILE_NOT_FOLDER`: something in the middle of the path isn't a folder.
+- `ERROR_FILE_TOO_MANY_LINKS`: more than 8 links, one after the other, maybe in a circle.
+- `ERROR_FILE_BAD_NAME`: the path doesn't begin with `/`, or is too long.
+- `ERROR_BAD_REQUEST`: the path doesn't fit in `info->path`. The rest is filled in.
+
+## res2h_create_stream
+
+### Synopsis
+
+```c fragment
+typedef struct {
+    bool to_everyone; /* each message goes to all readers, not to one */
+    bool pipe;        /* ends with its last writer */
+    bool keep;        /* a new reader starts with what is still kept */
+    size_t message;   /* the largest; 0: plain bytes */
+    size_t queue;     /* bytes that it holds; 0: 4096 */
+} StreamOptions;
+
+Error res2h_create_stream(const char *path, const StreamOptions *options);
+```
+
+### Description
+
+Creates a stream in [`/shared`](../internals/ipc.md#creating), or in a program's [own
+`shared`](../internals/process.md#shared). It doesn't open it. `options` can be NULL, which is all zeros. `pipe` can't go
+with `to_everyone`, and `keep` only goes with it. `queue` is at most 1 MB, and holds at least one `message`.
+
+### Return value
+
+- `ERROR_FILE_EXISTS`: something has the name.
+- `ERROR_NOT_SUPPORTED`: a folder of files, such as `/tmp`.
+- `ERROR_BAD_REQUEST`: options that don't go together.
+
+After an error nothing is created.
+
+## res2h_create_block, res2h_create_database
+
+### Synopsis
+
+```c fragment
+Error res2h_create_block(const char *path, uint64_t size);
+Error res2h_create_database(const char *path);
+```
+
+### Description
+
+Create, where [`res2h_create_stream`](#res2h_create_stream) does, a block of `size` bytes, all zeros, or an empty
+database. A block of size 0 is only a lock between programs. Files aren't created with these: open them with
+`OPEN_CREATE`.
+
+### Return value
+
+As in [`res2h_create_stream`](#res2h_create_stream).
 
 ## HANDLE
 

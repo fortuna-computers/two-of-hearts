@@ -101,7 +101,7 @@ library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wal
 # headers say, and get only musl's public headers.
 OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                       -iquote library/shared -iquote kernel
-library-is-ours = $(filter library/res2h/% kernel/%,$<)
+library-is-ours = $(filter library/res2h/% library/shared/folder-key.c kernel/%,$<)
 # The files of library $(1) for processor $(2), and the object of each in folder $(3).
 library-files   = $($(1)_FILES) $($(1)_FILES_$(2))
 library-objects = $(addprefix $(3)/lib/objects/$(1)/,$(addsuffix .o,$(basename $(call library-files,$(1),$(2)))))
@@ -140,6 +140,7 @@ LIBRARIES_c-calculations := res2h.1
 LIBRARIES_c-arithmetic   := res2h.1
 LIBRARIES_c-memory       := res2h.1
 LIBRARIES_library-res2h  := res2h.1
+LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
 C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_try-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.

@@ -183,11 +183,6 @@
       designed: true
       design: .claude/design.md
       subtasks:
-        - id: "9.1.2"
-          title: "`res2h`: by path, and creating"
-          planned: true
-          model: sonnet
-          needs: ["9.1.1"]
         - id: "9.1.3"
           title: "`base2h` begins: the program itself, folders and links"
           planned: true
