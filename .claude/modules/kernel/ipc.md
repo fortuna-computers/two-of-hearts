@@ -79,3 +79,5 @@ The module `ipc` (tasks 7.6.1, 7.6.2 and 7.33): the names and owners of the stre
   - With `replace`, a pty and an ordinary folder never take each other's place. Why: both tell the type `folder`, so a wrong name would throw a pty away, which isn't even empty.
   - Ctrl-W takes a tab as a space. Without `lines` the echo of Enter is `^M`, since the byte is `\r` and isn't changed.
   - The three things in a pty are freed together, by their last user, and not one by one as streams are. Why: one lock and one piece of memory for the two rings, which each byte typed may touch.
+
+- **2027-01-01, Giving something open to a running program is for our own programs too (7.32).** (Andre.) It is a normal feature, in our own C library and as simple to use as what a program inherits; the POSIX library builds `SCM_RIGHTS` on it. Why: our own servers need it as soon as they have workers that already run, for example to hand over a visitor's connection, and the kernel's part is about the same work. The cost: an interface that is hard to change later. Rejected: one bare call only for the POSIX library. How it is done is still being designed (`tasks/7.32.md`).
