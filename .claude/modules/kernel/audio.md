@@ -230,6 +230,8 @@ How it works: `doc/internals/audio.md`.
   - `settings.c` is declared in `audio.h`. Why: a `settings.h` in that folder would hide the kernel's.
   - Its test runs on the board only by hand (mark `skip`). Why: it checks only software, and takes 15 s of a list near its limit.
 
+- **2027-01-01, Any format through `audiofile` (10.7).** (Claude's.) A RIFF file that isn't a WAV is refused by `audiofile` itself: Ace passed it to the WAV reader for the same error. `file_channels` is 0 for MOD and XM. Behavior: `doc/developer/soundfiles.md` "audiofile.h". Measured on the Nano: `soundfiles.1` has 80 KB stripped, and adds about 9 ms to a program's start.
+
 ## Open design questions
 
 None.
