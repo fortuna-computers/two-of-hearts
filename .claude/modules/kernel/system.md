@@ -62,4 +62,7 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
   - No key starts it again. Why: the keyboard is frozen too.
   - The emulator ends, as with Ctrl-C, without a message. Why: it has no power to cut.
   - Kshell's `off` doesn't ask, as `restart`. The PC tool has no command for it.
+  - Of a stop, a restart and an off at once, only the first counts; a stop after an off waits for it and then only stops the drivers (Claude). Why: nothing may be stopped twice.
+  - In the emulator the first Ctrl-C after an off does nothing, and the second one ends it at once (Claude). Why: one that came just after the off counted as the second, and killed it with status 130.
+  - `message_shown_for_test` (before, `crash_shown_for_test`) is called after this message too (Claude). Why: nothing else can look at the screen then.
   - A new function of the platform, `platform_power_off`. Why: what comes after the saving is all that differs.

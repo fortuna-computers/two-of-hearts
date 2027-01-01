@@ -57,7 +57,7 @@ Of `base2h`, the program itself, starting programs, folders, links, the keyboard
 - **2026-12-31, `b2h_signal_handle` lets a program wait for signals together with other things (9.1).** (Andre, Claude's proposal.) Why: the terminal waits for keys, the shell's output and the shell's end at once; the other ways are a second thread, or the function of `b2h_signal_on`, which misses a signal that comes just before the wait. The costs: from then on "stop" no longer ends the program by itself, and no other thread may wait for a child meanwhile, since it could take the message first.
 - **2026-12-31, How 9.1 is divided, and its small choices.** (Claude's picks, Andre agreed.)
   - Thirteen tasks, 9.1.1 to 9.1.13. Init, the shell and the terminal wait only for those that they use, up to 9.1.8.
-  - `b2h_power_off` is made in 7.31, with the kernel's side.
+  - `b2h_power_off` was made in 7.31, with the kernel's side.
   - Code in `library/res2h/` and `library/base2h/`, one header for each group (`base2h/sound.h`) and `base2h.h` for all. `beep()` becomes `b2h_sound_beep()`.
   - Documentation in a new folder, `doc/developer/`, a page for each header.
   - A try-out program for each group, started with `scripts/pc-link.py run`, which says what should be seen or heard.

@@ -539,7 +539,7 @@ What was decided (2026-12-31):
 - **Sound, the volume** (2026-12-31, Claude's proposal, Andre agreed): one call each, with nothing open: read the volume, change it, turn mute on or off. It is the whole computer's; a program that wants only its own sound lower makes its samples lower.
 - **Sound, a recording** (Andre, 2026-12-31): not a call that plays a whole WAV file, which is too high a level for this library. It must be low enough for a programmer to do low-level things. Another library, later, gives the higher level. Replaces, the same day, one call that plays a file and returns at once.
 - **Keyboard and mouse** (2026-12-31, Claude's proposal, Andre agreed): the program opens it, and each read gives one event as a struct. Of the keyboard: the key, whether it was pressed, repeated or released, what is held (such as Shift or Ctrl), and the character, if there is one. Of the mouse: movement, buttons and wheel. The keyboard's layout is read and changed with one call each, as the volume (Claude's proposal, Andre agreed).
-- **The small ones** (2026-12-31, Claude's proposal, Andre agreed): one call each, with nothing open: read and set the clock, restart the computer or turn it off (Andre; the kernel can only restart until 7.31), get random numbers, write a line in the log. And the time since the start, `uptime` in `/dev/clock`, which never jumps, for a game to measure its frames (Claude's pick, Andre agreed).
+- **The small ones** (2026-12-31, Claude's proposal, Andre agreed): one call each, with nothing open: read and set the clock, restart the computer or turn it off (Andre), get random numbers, write a line in the log. And the time since the start, `uptime` in `/dev/clock`, which never jumps, for a game to measure its frames (Claude's pick, Andre agreed).
 - **Threads and locks**, one group (2026-12-31, Claude's proposal, Andre agreed): start a thread, giving a function and a value for it; wait for one to end; create a lock, take it, give it back. A lock is a resource, so the same one serves two programs that use its path. Whatever we do here, POSIX's threads must be possible on top of it (Andre): 8.7 tried it: they are, and this group needs nothing more for them. Beside it they use streams, to wait and wake, and `thread_start` with the size of the stack.
 - **What `res2h` has isn't repeated in `base2h`** (2026-12-31, Claude's reading of the two libraries, Andre agreed), **except to complete a pair** (Claude's proposal, Andre agreed): sending a message is only a write, but who finds receiving looks for it beside. So creating, opening and closing a stream of messages, creating shared memory, and taking a lock and giving it back are of `res2h`. `base2h` keeps a lock without a path, for the threads of one program; sending a message, and receiving one with its sender as a number; opening shared memory and getting its pointer in one call; and the program's name. Ending a program by force stays too, since it takes the program's number.
 - **Communication** (2026-12-31, Claude's proposal, Andre agreed; where each part is: the point above): the options of what is created are parameters, in place of keys of text, so a mistake shows when compiling.
@@ -741,6 +741,7 @@ The commands (DECISIONS "Kshell's list of commands and small choices", "Kshell u
 | `pair`, `pair list`, `pair forget NAME` | pairs a Bluetooth keyboard or mouse, lists and forgets them | no |
 | `date` | shows or sets the date and time | no |
 | `restart` | restarts the computer | yes |
+| `off` | closes everything, so that the power can be turned off | no |
 | `help` | lists the commands, or explains one | yes |
 | `exit` | leaves kshell, and the programs go on | no |
 
@@ -967,7 +968,7 @@ What a test does, and how:
 | Run one of the kernel's own tests | a call that only the PC has: it sends the test and runs it ("Tests outside the kernel", below) |
 | Read the log | text on the cable as it happens; `/dev/log` for earlier lines |
 | Set the clock | `/dev/clock` |
-| Restart | "restart" to `/dev/power` |
+| Restart, turn off | "restart" or "off" to `/dev/power` |
 | Restart when it is stuck | from outside: the PC pulls the board's reset line, or kills the emulator and starts it again |
 | Take the card out, put it back | only in the emulator, with an image as the card: the PC moves the file away and back |
 | Cut the power | only in the emulator: the PC kills it and starts it again |

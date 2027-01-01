@@ -10,7 +10,7 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - **Drivers on the Nano (5):** all work, also USB and Bluetooth keyboards, the monitor and Wi-Fi. Left: the Bluetooth mouse (5.8.6, waits for Andre's check) and Ethernet (5.10.6, with Andre).
 - **Kernel modules (7):** files, resources, processes, settings, input, audio, network, Bluetooth, pty and the screen (`/dev/screen`, two pictures, screenshots) are built. `net` is done, over real Wi-Fi too (7.15). Left on the Nano: pairing by the OS (7.16.5, with Andre).
 - **Programs:** they load with shared libraries (8.5), and `/rom/lib` has the first one, `res2h.1`, with the part of the C library that needs no files: strings, `strtol`, `qsort`, UTF-8, `setjmp`, `double` on the Nano, `exit`, and with `malloc` and an `errno` for each thread (8.2.1, 8.2.2; `doc/internals/c-library.md`). It also has our own `res2h`, whole (9.1.1, 9.1.2), and beside it `base2h.1`, with the program itself, folders and links (9.1.3), starting programs and reading signals (9.1.4), also by a function that runs at each (9.1.14), threads and locks (9.1.6), the keyboard and mouse (9.1.8), settings (9.1.5), sound (9.1.10), the network (9.1.11), Wi-Fi (9.1.12), Bluetooth (9.1.13), messages, shared memory, names and ptys (9.1.7), and the clock, restarting, random bytes and the log (9.1.9; `doc/developer/`). The kernel starts `/rom/bin/init` (11.9.1), which no image has yet.
-- **Tests:** the full battery was all green at 7bcfed0, the board's too. 2.14, 3.11, 5.10.5, 7.33, 14.9.3, 11.9.1, 8.2.1.1, 8.2.1.2, 8.2.2, 7.15.10, 9.1.1, 9.1.2, 9.1.3, 10.2, 10.6, 10.3, 9.1.8, 9.1.5, 9.1.4, 10.4, 9.1.10, 9.1.11, 9.1.9, 9.1.7, 9.1.12, 9.1.14, 10.5, 7.32.1, 9.1.6, 7.32.2, 9.1.13 and 10.7 came after it, and ran only part of the board's tests. The board's list took 488 s, over the goal of 300, and 7.15.10 added 33.
+- **Tests:** the full battery was all green at 7bcfed0, the board's too. 2.14, 3.11, 5.10.5, 7.33, 14.9.3, 11.9.1, 8.2.1.1, 8.2.1.2, 8.2.2, 7.15.10, 9.1.1, 9.1.2, 9.1.3, 10.2, 10.6, 10.3, 9.1.8, 9.1.5, 9.1.4, 10.4, 9.1.10, 9.1.11, 9.1.9, 9.1.7, 9.1.12, 9.1.14, 10.5, 7.32.1, 9.1.6, 7.32.2, 9.1.13, 10.7 and 7.31 came after it, and ran only part of the board's tests. The board's list took 488 s, over the goal of 300, and 7.15.10 added 33.
 
 ## Next
 - **The way to the shell** (order of Andre, 2026-12-31; all planned): 9.1 (`res2h` and `base2h`), done up to what these need; then the rest of 8.2; the terminal (7.30); the shell (11.10); init (11.9.2). The terminal, the shell and init need 9.1 only up to 9.1.8.
@@ -29,7 +29,6 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - `test/run.sh` starts all with SIGINT ignored: a test that needs Ctrl-C sets its handler.
 - A Bluetooth or Wi-Fi of the Nano that falls silent may be out of internal memory (5.12). Connections that nobody reads no longer cause it, over Wi-Fi.
 - The board may hold an older kernel: `make nano-flash` brings it up to date. Its C6 has the firmware of 2.12 (`tasks/2.12.md`).
-- For the next `/dev` that touches `kernel/platform.h`: the comment of `code_set_interrupt` still says "not supported: on the Nano"; it is only so without memory protection.
 - **Still missing: `make test` on the Raspberry Pi (AArch64)** since the trials 8.1 (`vfork`) and 8.7 (`posix-threads`), the new loader (8.5.1 to 8.5.3) and the C library, whose `setjmp` is other code there (8.2.1).
 
 - In `library/base2h`, never ask for memory (`malloc`, `create_unnamed`) with `library_lock`, only with `memory_lock`: `waiting.h` says why (9.1.14).
@@ -39,6 +38,7 @@ Short on purpose: it is read at the start of every session. It says where the pr
 On the board, with the OS:
 - **A setting on the real card** (7.10.3), in kshell: `set /settings/system system/time_zone "-03:00"`, `date`, `restart`, `date`.
 - **A secret** with the real NVRAM and card (7.10.2), in kshell: `set /settings/secrets password "x"`, `restart`, `cat /settings/secrets`, then `rm /settings/secrets`.
+- **Turning off** (7.31): `make nano-flash`, then with the monitor on, `off` in kshell: it must show "You can turn off the power now." The reset button starts the board again.
 - **The card** (5.6): take it out and put it in, watching `show sd`, `show fs`, the log, and the monitor for a blink of blue.
 - **Sound from a program** (9.1.10): `make nano-flash`, then `scripts/pc-link.py --nano run build/nano/programs/try-sound.prog`: each part must sound as it says (an argument, 1 to 7, plays one).
 - **Sound** (5.9): `scripts/pc-link.py --nano do sound tone` at volumes 30 and 100 (`set sound.volume 30`): no click or hiss before and after; then `do sound restart` while it sounds.
