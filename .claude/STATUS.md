@@ -17,7 +17,7 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - **Screen:** 14.9.4, a bar that moves, for Andre to look at, is ready for `/dev`; 14.11 (screenshots in the PC tool) is planned. The game mode is 14.3, 14.6 and 14.7.
 - **Sound files:** `soundfiles.1` is in `/rom/lib`, with WAV (10.2), MP3 (10.3), MOD (10.4), XM (10.5) and MIDI (10.6); next 10.7 (`audiofile`, planned), and then `play` (11.3).
 - **Giving something open to a running program** (7.32): the kernel's part, `res_give`, is built (7.32.1; `doc/internals/ipc.md`). Next 7.32.2, in our libraries, planned. The sockets of the POSIX library (8.3.3) need it.
-- **The POSIX library** (8.3, `modules/kernel/posix.md`): designed. In order: what `sh` of Ace needs (8.3.1, planned, with 7.35 and 9.1.15, both ready for `/dev`; then the port, 11.7), the coreutils and vi (8.3.2), threads and sockets (8.3.3).
+- **The POSIX library** (8.3, `modules/kernel/posix.md`): designed. In order: what `sh` of Ace needs (8.3.1, planned, with 7.35 and 9.1.15, both ready for `/dev`; then the port, 11.7, planned), the coreutils and vi (8.3.2), threads and sockets (8.3.3).
 - **To design:** the compiler on the board: vcc works on the Nano (9.2), and `/design 9` starts from "For the design" in `reports/9.2.md`.
 
 ## Watch out
