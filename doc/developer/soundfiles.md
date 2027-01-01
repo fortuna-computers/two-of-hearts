@@ -6,6 +6,7 @@ It is in `/rom/lib`, and its code is in `library/soundfiles/`. For now it reads:
 - WAV, through [`wavfile.h`](#wavfileh): samples, for [`/dev/audio/data`](../internals/audio.md#devaudiodata).
 - MP3, through [`mp3.h`](#mp3h): samples too.
 - MOD (ProTracker modules), through [`mod.h`](#modh): samples too.
+- XM (FastTracker 2 modules), through [`xmfile.h`](#xmfileh): samples too.
 - MIDI (`.mid`), through [`midifile.h`](#midifileh): notes, for
   [`/dev/audio/midi`](../internals/audio.md#devaudiomidi).
 
@@ -16,6 +17,7 @@ It is in `/rom/lib`, and its code is in `library/soundfiles/`. For now it reads:
 - [midifile.h](#midifileh)
 - [mp3.h](#mp3h)
 - [mod.h](#modh)
+- [xmfile.h](#xmfileh)
 
 ## Using it
 
@@ -30,7 +32,7 @@ More on [building a program](README.md#building-it).
 ## What holds for all formats
 
 - **A file or a block of memory.** Both give the same. A block of memory isn't copied: it must stay until the
-  close.
+  close, but for an [XM](#xmfileh), which is no longer needed once it is open.
 - **Full paths only**, as in `res2h`, such as `/sd/song.wav`.
 - **Samples are of 16 bits, with a sign**, in all but MIDI, which has none. A *frame* has one sample for each channel,
   the left one first, so a read of `frames` frames needs room for `frames * channels` samples.
@@ -41,7 +43,7 @@ More on [building a program](README.md#building-it).
   `ERROR_FILE_NOT_FOUND`, and `ERROR_NO_MEMORY`.
 - **A read of samples that fails halfway** gives what came before, with `OK`, and the error comes with the next read.
   After that, the reader goes on from where it was.
-- **Several files can be open at once**, but only one [module](#modh). One of them is used by one thread at a
+- **Several files can be open at once**, but only one [MOD](#modh). One of them is used by one thread at a
   time.
 
 ## A whole program
@@ -379,3 +381,62 @@ again; it doesn't loop, so to play it again, `mod_seek(file, 0)`.
 
 A song is made of ticks, usually of 20 ms. `mod_seek` goes through the song again up to the tick, so the place is
 right to one tick, and notes that began before it sound as they should. It takes longer the farther the place is.
+
+## xmfile.h
+
+An XM is a module too, as a MOD, by FastTracker 2 and the programs that came after it: with more channels, longer and
+better sounds, and instruments whose volume and place change while a note sounds.
+
+```c fragment
+typedef struct XmFile XmFile;
+
+typedef struct {
+    uint32_t rate;   /* always 44100 */
+    int channels;    /* always 2: what xmf_read gives */
+    uint32_t frames; /* within about 1 ms; once through, without the loop */
+    int xm_channels; /* the module's own: 1 to 32, and up to 255 from newer programs */
+    char title[21];  /* the song's name, trailing spaces cut */
+} XmInfo;
+```
+
+- `Error xmf_open(const char *path, XmFile **file, XmInfo *info)`: loads a module and closes its file. `info` can be
+  NULL. After an error, `*file` is NULL.
+- `Error xmf_open_memory(const void *from, size_t size, XmFile **file, XmInfo *info)`: the same for an XM in memory,
+  which isn't needed after the return. NULL for `from` is `ERROR_BAD_REQUEST`.
+- `Error xmf_read(XmFile *file, int16_t *to, size_t frames, size_t *got)`: as `wavfile_read`: up to `frames` frames
+  into `to`, and `ERROR_STREAM_END` at the end of the song.
+- `Error xmf_seek(XmFile *file, uint32_t frame)`: the next read begins at `frame` (see
+  [Length and seek](#length-and-seek-of-an-xm)); past `frames` is `frames`. It always returns `OK`.
+- `uint32_t xmf_tell(const XmFile *file)`: the frame that the next read begins at.
+- `void xmf_close(XmFile *file)`: frees the reader. NULL does nothing.
+
+The player is [libxm](https://github.com/Artefact2/libxm) (Romain "Artefact2" Dalmaso, WTFPL), unchanged, in
+`third_party/libxm/`, with its license. It calculates with `float`, and goes smoothly from one sample to the next and
+from one note to the next. What is louder than the largest sample is cut there.
+
+### What an XM costs
+
+- **Memory:** about the size of its sounds as 16 bits, and the patterns. While it opens, also the file and 64 KB. Over
+  8 MB a file is refused, but on the Nano one of about 4 MB is already `ERROR_NO_MEMORY`, since
+  [`malloc`](../internals/c-library.md#memory) has no piece that large.
+- **Time**, on the Nano (2027-01-01, a module of 8 channels, read from `/tmp`): 13% of one core; and 3.4 ms for the
+  slowest read of 1,024 frames, which play for 23 ms. It grows with the channels that sound at once.
+- **Opening** takes longer than for the other formats, since it goes through the whole song: 0.4 s for that one, which
+  plays for 213 s.
+
+### Which XMs it reads
+
+Version 1.04, which is what nearly all programs write. The output is always 44,100 Hz stereo.
+
+A file that is cut short after its header opens, and what is missing is silent. So does one with small mistakes, such as
+a loop outside of its sound. `ERROR_SOUND_FORMAT`: not an XM, or of another version; cut inside its header (the first 336
+bytes); no channels, no places in the song, or 0 beats per minute; lengths that can't be; or a song over an hour.
+
+### Length and seek of an XM
+
+The opening goes through the whole song, without sound, until it comes back to a row that it has played, and that is
+`frames`. The song doesn't loop: to play it again, `xmf_seek(file, 0)`.
+
+`xmf_seek` plays the song again up to `frame`, in silence and with few samples. So it takes longer the farther the place
+is. The notes after it come within about 1 ms of where they should; one that began before sounds on, but not with the same
+samples as without the jump. A seek to 0 is exact.

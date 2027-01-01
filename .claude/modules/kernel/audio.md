@@ -60,9 +60,13 @@ How it works: `doc/internals/audio.md`.
 | `library/soundfiles/midifile.h`, `midifile.c` | The reader of `.mid` files: tracks, time, the jump |
 | `library/soundfiles/mp3.h`, `mp3.c`, `third_party/minimp3/` | The MP3 reader, and its decoder |
 | `library/soundfiles/mod.h`, `mod.c`, `mod-sniff.h`, `third_party/micromod/` | The MOD reader, and its player |
+| `library/soundfiles/xmfile.h`, `xmfile.c`, `xm-sniff.h` | The XM reader |
+| `library/soundfiles/xm-repair.h`, `xm-repair.c` | Repairs or refuses a damaged XM, before libxm sees it |
+| `library/soundfiles/libxm-xm.c`, `libxm-load.c`, `libxm-play.c`, `libxm-more.h`, `xm-config.h`, `xm-compat/`, `third_party/libxm/` | Its player, with our options, the functions and headers that it lacks, and what we add |
 | `test/kernel/soundfiles.c`, `test/programs/soundfiles-wav.c`, `soundfiles-midi.c`, `soundfiles-source.c`, `soundfiles.h` | Its tests, by programs. Only in the emulator |
 | `test/programs/soundfiles-mp3.c`, `soundfiles-mp3-source.c`, `soundfiles-need.h` | The MP3 reader's tests |
 | `test/programs/soundfiles-mod.c` | The MOD reader's tests |
+| `test/programs/soundfiles-xm.c`, `soundfiles-xm-math.c`, `soundfiles-xm-math.py` | The XM reader's tests, and those of its three functions |
 | `test/sound-files/` | Real files for them, in `/rom/sounds` of the tests' image, with where each comes from |
 | `test/nano/soundfiles-speed.c`, `test/programs/soundfiles-speed.c` | The time of the decoders on the board |
 

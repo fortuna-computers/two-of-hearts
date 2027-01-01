@@ -1,6 +1,5 @@
 /* What reading 10 s of each format of soundfiles.1 takes: test/nano/soundfiles-speed.c starts it, on the board.
  * Returns 0, or the line of the first thing that wasn't as it should, which it also logs: over half of a core is one.
- * MP3 and MOD for now.
  *
  * The board's /rom is the system's, without the files of the tests: the music is inside this program, which writes it
  * in /tmp. */
@@ -11,23 +10,29 @@
 #include "soundfiles-need.h"
 #include "soundfiles/mod.h"
 #include "soundfiles/mp3.h"
+#include "soundfiles/xmfile.h"
 
 #define SECONDS 10
 #define PIECE   1024
 #define LIMIT   50 /* percent of real time */
 #define MP3_IN_TMP "/tmp/soundfiles-speed.mp3"
 #define MOD_IN_TMP "/tmp/soundfiles-speed.mod"
+#define XM_IN_TMP  "/tmp/soundfiles-speed.xm"
 
 __asm__(".pushsection .rodata\n"
         "music_start: .incbin \"test/sound-files/happy-adventure.mp3\"\n"
         "music_end:\n"
         "module_start: .incbin \"test/sound-files/heatwave-cruise.mod\"\n"
         "module_end:\n"
+        "xm_start: .incbin \"test/sound-files/my-street.xm\"\n"
+        "xm_end:\n"
         ".popsection\n");
 extern const uint8_t music_start[] __attribute__((visibility("hidden")));
 extern const uint8_t music_end[] __attribute__((visibility("hidden")));
 extern const uint8_t module_start[] __attribute__((visibility("hidden")));
 extern const uint8_t module_end[] __attribute__((visibility("hidden")));
+extern const uint8_t xm_start[] __attribute__((visibility("hidden")));
+extern const uint8_t xm_end[] __attribute__((visibility("hidden")));
 
 static bool put_file(const char *path, const uint8_t *from, const uint8_t *end)
 {
@@ -172,6 +177,29 @@ static int mod(Database *clock)
     return report("mod", &taken, info.rate);
 }
 
+/* Its opening goes through the whole song. */
+static int xm(Database *clock)
+{
+    XmFile *m;
+    XmInfo info;
+    Taken taken = { 0 };
+    size_t got;
+
+    NEED(put_file(XM_IN_TMP, xm_start, xm_end));
+
+    uint64_t start = uptime_us(clock);
+
+    NEED(xmf_open(XM_IN_TMP, &m, &info) == OK);
+    taken.opening = uptime_us(clock) - start;
+    while (taken.frames < (uint64_t)info.rate * SECONDS) {
+        start = uptime_us(clock);
+        NEED(xmf_read(m, piece, PIECE, &got) == OK);
+        count_piece(&taken, uptime_us(clock) - start, got);
+    }
+    xmf_close(m);
+    return report("xm", &taken, info.rate);
+}
+
 int main(void)
 {
     Database *clock;
@@ -183,6 +211,8 @@ int main(void)
 
     if (!line)
         line = mod(clock);
+    if (!line)
+        line = xm(clock);
     res2h_db_close(clock);
     return line;
 }

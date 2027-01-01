@@ -102,7 +102,8 @@ library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wal
 OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                       -iquote library -iquote library/shared -iquote kernel
 library-is-ours = $(filter library/res2h/% library/base2h/% library/soundfiles/% library/shared/folder-key.c kernel/%,$<)
-library-decoder-flags = $(if $(filter $(LIBRARY_DECODERS),$<),-O2 $(LIBRARY_DECODER_INCLUDES))
+library-decoder-flags = $(if $(filter $(LIBRARY_DECODERS),$<),-O2 $(LIBRARY_DECODER_INCLUDES)) \
+                        $(if $(filter $(LIBXM_FILES),$<),$(LIBXM_CFLAGS))
 # The files of library $(1) for processor $(2), and the object of each in folder $(3).
 library-files   = $($(1)_FILES) $($(1)_FILES_$(2))
 library-objects = $(addprefix $(3)/lib/objects/$(1)/,$(addsuffix .o,$(basename $(call library-files,$(1),$(2)))))
@@ -161,6 +162,8 @@ LIBRARIES_soundfiles-mp3    := soundfiles.1 res2h.1
 LIBRARIES_soundfiles-speed  := soundfiles.1 res2h.1
 LIBRARIES_soundfiles-mp3-source := res2h.1
 LIBRARIES_soundfiles-mod    := soundfiles.1 res2h.1
+LIBRARIES_soundfiles-xm     := soundfiles.1 res2h.1
+LIBRARIES_soundfiles-xm-math := res2h.1
 LIBRARIES_library-input   := base2h.1 res2h.1
 LIBRARIES_try-input       := base2h.1 res2h.1
 LIBRARIES_library-settings := base2h.1 res2h.1
@@ -190,7 +193,15 @@ $(BUILD)/test/programs/soundfiles-mp3-source.o $(NANO)/programs/soundfiles-mp3-s
     C_PROGRAM_CFLAGS += $(LIBRARY_DECODER_INCLUDES)
 
 $(BUILD)/test/programs/soundfiles-speed.o $(NANO)/programs/soundfiles-speed.o: test/sound-files/happy-adventure.mp3 \
-    test/sound-files/heatwave-cruise.mod
+    test/sound-files/heatwave-cruise.mod test/sound-files/my-street.xm
+
+# The numbers that soundfiles-xm-math compares with, and the square root without a call.
+XM_MATH := $(BUILD)/test/soundfiles-xm-math.h
+$(XM_MATH): test/programs/soundfiles-xm-math.py
+	@mkdir -p $(@D)
+	python3 $< > $@
+$(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.o: $(XM_MATH)
+$(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.o: C_PROGRAM_CFLAGS += -fno-math-errno
 
 # The numbers that c-arithmetic compares with.
 C_ARITHMETIC := $(BUILD)/test/c-arithmetic.h
@@ -565,13 +576,13 @@ nano-programs: $(NANO_PROGRAMS)
 nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
 
 # In lib/small, those for the image of /rom. addr2line needs the others.
-$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/soundfiles library/shared third_party/minimp3 third_party/micromod $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
+$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/soundfiles library/shared third_party/minimp3 third_party/micromod third_party/libxm $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
 	@mkdir -p $(NANO)/lib/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-libraries && \
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done
 	@touch $@
 
-$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/sound-files/*.mod test/libraries/*.[ch] kernel/*.h) $(NANO)/lib.made
+$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/sound-files/*.mod test/sound-files/*.xm test/libraries/*.[ch] kernel/*.h) $(NANO)/lib.made
 	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs && mkdir $(NANO)/programs/small && \
 	    for file in $(NANO)/programs/*.prog $(NANO)/programs/*.1; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done

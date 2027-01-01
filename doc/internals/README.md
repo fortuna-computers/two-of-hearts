@@ -153,6 +153,7 @@ Code that runs in the program, in `library/`.
 - [midifile.h](../developer/soundfiles.md#midifileh): reads a MIDI file, message by message, in the same library
 - [mp3.h](../developer/soundfiles.md#mp3h): reads an MP3 file, in the same library
 - [mod.h](../developer/soundfiles.md#modh): plays a ProTracker module (MOD), in the same library
+- [xmfile.h](../developer/soundfiles.md#xmfileh): plays a FastTracker 2 module (XM), in the same library
 - [b2h-sound.h](../developer/b2h-sound.md): samples, notes, the volume and a beep, in the shared library `base2h.1`
 
 ### Other headers

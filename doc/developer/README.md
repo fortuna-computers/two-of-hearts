@@ -21,7 +21,7 @@ There is no SDK yet: programs are compiled in this repository, as its test progr
 - [b2h-power.h](b2h-power.md): restarts the computer
 - [b2h-random.h](b2h-random.md): random bytes
 - [b2h-log.h](b2h-log.md): writes in the log
-- [soundfiles](soundfiles.md): reads sound files: WAV, MP3, MOD and MIDI
+- [soundfiles](soundfiles.md): reads sound files: WAV, MP3, MOD, XM and MIDI
 
 ## The libraries
 

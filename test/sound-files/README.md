@@ -57,3 +57,24 @@ bytes and a few notes. `trunc.mod` is `tone.mod` without its last 8 bytes.
 | From | https://github.com/plugin-circuit-external/protracker, `wclap/mods/jam_-_heatwave_cruise.mod` at commit `a98fdd672452f19456a8297fab3785890dace32f` |
 | License | CC0, as that repository's README says of the modules in `wclap/mods/`. Those in `assets/mods/` have none: take none of them |
 | SHA-256 | `a4b79993c8b141aa18de375829312164ec83da2f86f471c620f0762668dbf9d9` |
+
+## XMs, made for the tests of Ace of Clubs
+
+From `../ace-of-clubs/sdk/xm/test/`, unchanged, by Andre's project, written by its `make_xm.py`: a sine wave of 64 bytes
+and a note, in 2 channels. `trunc.xm` is `tone.xm` without its last 40 bytes.
+
+| File | What it is | SHA-256 |
+|---|---|---|
+| `tone.xm` | 16 rows | `1c5643c1f5f53fa01c2eddcd8584e0a2a1dabfa0ebb4dbc5d1a4deb1b2ab7de8` |
+| `jump.xm` | 8 rows, and 4 up to a jump back | `574ef206518bfd35891c893a542a006917d3da71ce12cb0652473213cf9dd965` |
+| `trunc.xm` | its sample cut short | `83ed36ffe37a0818640cf25eaac21510482e03e9ca41f254452b9e9bef94de1b` |
+
+## XM, from the Internet
+
+| File | `my-street.xm` |
+|---|---|
+| What | "My Street", a module of 8 channels, 213 s, whole, as it came |
+| From | https://opengameart.org/content/my-street, the file `my_street.xm_.zip`, SHA-256 `91af8433b5f48b4b013e9b6fae7ee5d3e3af4abbe6bc5902e55cd93bd8909973`, with `my street.xm` inside |
+| Author | congusbongus |
+| License | CC0 |
+| SHA-256 | `197939b5bba8297f1b352259d18e4b1575daa699c7b6fa49ff747bed63587b9e` |

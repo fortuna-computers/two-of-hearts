@@ -1230,3 +1230,7 @@
   title: "`base2h`: a function that runs at each signal (`b2h_signal_on`)"
   parent: "9.1"
   done: 2027-01-01
+- id: "10.5"
+  title: "XM files: libxm and our reader, brought from Ace of Clubs (`sdk/xm`)"
+  parent: "10"
+  done: 2027-01-01

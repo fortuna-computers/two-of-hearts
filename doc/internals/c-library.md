@@ -161,6 +161,7 @@ library, and a program has its own, in `start.c`.
 | `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, its calls as functions (`calls.h`), a path as its folder and key there (`folder-key.h`), and the mark |
 | `third_party/minimp3/` | The MP3 decoder, unchanged, with a `README.md`; `library/soundfiles/mp3.c` includes it |
 | `third_party/micromod/` | The MOD player, unchanged, with a `README.md`; `library/soundfiles/mod.c` includes it |
+| `third_party/libxm/` | The XM player, unchanged, with a `README.md`; `library/soundfiles/libxm-*.c` include its files |
 | `third_party/compiler-rt/` | What GCC calls for `double` and 64 bits, unchanged, with a `README.md` |
 | `library/files.mk` | The libraries of `/rom/lib`, the files that each is made of (for both platforms, and for one processor only), and the other libraries that it needs |
 
@@ -185,6 +186,11 @@ program: ERROR: c-ends (3) crashed: read from 0x0, in strlen, strlen.c:17 of res
 
 - The files with a decoder of others inside (`LIBRARY_DECODERS` in `library/files.mk`) are compiled with `-O2`, since
   they take time while a program plays.
+- libxm is C23, so its files are compiled with `-std=gnu23`. What it needs and musl doesn't have is in
+  `library/soundfiles/`: two headers of C23 (`xm-compat/`), and `exp2f`, `log2f` and `sqrtf` (`xm-config.h`), so that
+  the library doesn't need one for mathematics.
+- libxm trusts the lengths inside a file, and a damaged one would make it write outside of its memory.
+  `library/soundfiles/xm-repair.c` goes through the file before it, and repairs or refuses it.
 
 ## Adding a function
 
@@ -229,10 +235,11 @@ objects: build once with `CCACHE_RECACHE=1 make`.
   the network of `network-driver.h`, for what a real one doesn't do on demand.
 - `test/user/library.py`, on both: the try-out programs, such as `test/programs/try-res2h.c`.
 - `test/kernel/soundfiles.c`, only in the emulator: `soundfiles.1`, with `test/programs/soundfiles-wav.c` and
-  `soundfiles-midi.c`, `soundfiles-mp3.c` and `soundfiles-mod.c`, which read the files of `test/sound-files/`, in `/rom/sounds` of the
-  tests' image; and what it hides, with `soundfiles-source.c` and `soundfiles-mp3-source.c`, which have its files
-  compiled in, and a read and a `realloc` that fail when told.
-- `test/nano/soundfiles-speed.c`, on the board: what reading 10 s of MP3 and of MOD takes, in the log, with
+  `soundfiles-midi.c`, `soundfiles-mp3.c`, `soundfiles-mod.c` and `soundfiles-xm.c`, which read the files of
+  `test/sound-files/`, in `/rom/sounds` of the tests' image; and what it hides, with `soundfiles-source.c` and `soundfiles-mp3-source.c`, which have its files
+  compiled in, and a read and a `realloc` that fail when told; and `soundfiles-xm-math.c`, which compares the three functions
+  for libxm with what Python calculates.
+- `test/nano/soundfiles-speed.c`, on the board: what reading 10 s of MP3, of MOD and of XM takes, in the log, with
   `test/programs/soundfiles-speed.c`, which fails over half of a core. The files are inside that program, which writes them
   to `/tmp`, since the board's `/rom` has no files of the tests.
 - `test/pc/library-names.sh`: what our libraries export is what their headers declare. A new library is one more line there.
