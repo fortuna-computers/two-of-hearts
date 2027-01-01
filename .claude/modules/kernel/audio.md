@@ -156,6 +156,31 @@ How it works: `doc/internals/audio.md`.
   - After a jump in a `.mid`, the library first gives the instruments, volumes and the like of the new place, due at once. The program only silences the old notes.
   - Ace's tests of each reader come along, in the emulator. The board only measures the time that MP3, MOD and XM take: not known on the P4. On Ace's board, 8 busy channels of XM took 29% of the time.
 
+- **2026-12-31, One library, `soundfiles.1`, for all the sound files (10.2 to 10.7).** (Andre, Claude's pick.) WAV, MP3, MOD, XM, `.mid` and `audiofile`, each with its own header. Why: since 8.5 a library is loaded whole, and `audiofile`, which most programs use, needs the four formats anyway; one file to load and one version number. Compiled from Ace's code for the P4: WAV 2 KB, MP3 22, MOD 8, XM 30, `audiofile` 2. The cost: a game that only plays MOD loads about 68 KB in place of 8. Rejected: a library for each format, and `audiofile.1` that names them.
+
+- **2026-12-31, The interface of the libraries for sound files (10.2 to 10.7).** (Claude's proposal, Andre agreed.) The same six for `af_`, `wavfile_`, `mp3_`, `mod_` and `xmf_`:
+
+  ```c
+  Error    af_open(const char *path, AudioFile **file, AudioInfo *info);
+  Error    af_open_memory(const void *from, size_t size, AudioFile **file, AudioInfo *info);
+  Error    af_read(AudioFile *file, int16_t *to, size_t frames, size_t *got);
+  Error    af_seek(AudioFile *file, uint32_t frame);
+  uint32_t af_tell(const AudioFile *file);
+  void     af_close(AudioFile *file);
+  ```
+
+  `midifile.h` has `midifile_open`, `_open_memory`, `_next`, `_seek` (in ms) and `_close`. At the end, `af_read` and `midifile_next` give `ERROR_STREAM_END`. Why: as the streams of `res2h`, and a player is a loop `while (... == OK)`. Ace gave 0 frames.
+
+- **2026-12-31, The small choices of planning the sound files (10.2 to 10.7).** (Claude's picks, Andre agreed.)
+  - They need only `res2h.1`, so they come right after 9.1.1. XM has its own `exp2f`, `log2f` and `sqrtf`. Why: `math.1` is 95 KB, and its `exp2f` calculates in `double`, slow on the P4.
+  - The decoders are compiled with `-O2`, about 7 KB more; the rest with `-Os`.
+  - Only full paths, as `res2h`. Over the limit (MOD and `.mid` 4 MB, XM 8): `ERROR_FILE_TOO_BIG`.
+  - A read that fails halfway gives what it has, and the error comes with the next one.
+  - A MOD file whose last samples are cut off opens, with silence there. Why: common online.
+  - `midifile_next` gives only what the synthesizer can use, whole and with the first byte; messages from `F0` over 256 bytes are skipped. After a jump it also gives the file's own instruments from before that place.
+  - Ace's tests and small files come along, in the emulator. The board measures 10 s of MP3, MOD and XM: over half a core the test fails, and Andre decides.
+  - **New sound files for tests come from the Internet, not made by us** (Andre), with a license that lets us keep them: CC0 or public domain. Only what needs an exact answer, such as a broken `.mid`, is a few bytes in the test.
+
 - **2026-12-30, The settings (7.14.5).** (Claude's.) Behavior: `doc/internals/audio.md`.
   - `rate` and `channels` aren't listed without a speaker. Why: a value that is listed and gives `ERROR_GONE` would make `cat /dev/audio/settings` fail.
   - The volume goes to the driver when it begins to play, and before the next piece after a change. Why: the thread exists only from the first sound on, and it alone changes the driver.
