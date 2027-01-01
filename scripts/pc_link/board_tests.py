@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 
-from . import kernel_tests, nano_link, user_test
+from . import board_lock, kernel_tests, nano_link, user_test
 from .computer import Nano
 from .functions import OS_ELF, elf_hash
 from .library import ROOT
@@ -82,7 +82,8 @@ def flash(port):
                "--baud", str(FLASH_BAUD), "--before", "default-reset", "--after", "hard-reset",
                "write-flash", "@flash_args"]
     start = time.monotonic()
-    done = subprocess.run(command, cwd=BUILD, capture_output=True, text=True)
+    with board_lock.flashing:
+        done = subprocess.run(command, cwd=BUILD, capture_output=True, text=True)
     if done.returncode != 0:
         raise LinkError(f"flashing failed (it needs ESP-IDF's Python, as in make nano-test):\n"
                         f"{done.stdout}{done.stderr}")

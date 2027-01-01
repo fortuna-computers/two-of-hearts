@@ -8,6 +8,7 @@ import contextlib
 import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -15,7 +16,7 @@ import time
 
 try:
     from pc_link import Crashed, Emulator, InUse, LinkEnded, LinkError, Nano, Refused, TimeLimit
-    from pc_link import board_tests, file_commands, kernel_tests, run_command, user_test
+    from pc_link import board_lock, board_tests, file_commands, kernel_tests, run_command, user_test
     from pc_link.computer import DEFAULT_FOLDER, DEFAULT_PORT
     from pc_link.functions import EmulatorFunctions, NanoFunctions
     from pc_link.library import NUMBERS, ROOT
@@ -42,13 +43,6 @@ class Failure(Exception):
 
 
 # ---- Joining ----
-
-def check_board_lock():
-    """Another session may hold the board, for longer than one command."""
-    done = subprocess.run([ROOT / "scripts/board-lock.sh", "check"], stderr=subprocess.PIPE, text=True)
-    if done.returncode != 0:
-        raise Failure(done.stderr.strip())
-
 
 def explain_crash(computer, report):
     lines = []
@@ -301,9 +295,12 @@ def join_again(options):
 
 
 def follow_log(options, connect_first):
-    """Until Ctrl-C, also after a restart. connect_first makes the first connection."""
+    """Until Ctrl-C or the end of --seconds, also after a restart. connect_first makes the first connection."""
     name = "board" if options.nano else "emulator"
     try:
+        if options.seconds:  # as Ctrl-C, which ends it wherever it waits
+            signal.signal(signal.SIGALRM, signal.default_int_handler)
+            signal.setitimer(signal.ITIMER_REAL, options.seconds)
         computer = connect_first()
         while True:
             with computer:
@@ -313,6 +310,15 @@ def follow_log(options, connect_first):
             print("-- connected again --", flush=True)
     except KeyboardInterrupt:
         pass
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+
+
+def check_log_ends(options):
+    """In the queue nobody presses Ctrl-C, and a log without an end would keep the board from all the others."""
+    follows = options.run is run_log or options.run is run_reset and options.log
+    if follows and not options.seconds and board_lock.is_queue(os.environ.get("BOARD_OWNER", "")):
+        raise Failure('in the queue, log needs --seconds; "kshell log" shows what there is and ends')
 
 
 def run_log(options):
@@ -567,6 +573,13 @@ def run_mouse(options):
 
 # ---- The command line ----
 
+def read_seconds(text):
+    with contextlib.suppress(ValueError):
+        if 0 < float(text) < 1e6:  # the timer has a limit, and nan isn't in between
+            return float(text)
+    raise argparse.ArgumentTypeError("it must be a number of seconds")
+
+
 def read_options():
     parser = argparse.ArgumentParser(description="Looks into a running emulator, or the Nano, "
                                      "copies files, runs programs there, and types.")
@@ -578,6 +591,7 @@ def read_options():
     commands = parser.add_subparsers(metavar="COMMAND", required=True)
 
     command = commands.add_parser("log", help="show the log from now on, until Ctrl-C")
+    command.add_argument("--seconds", metavar="N", type=read_seconds, help="end by itself after so long")
     command.set_defaults(run=run_log)
 
     command = commands.add_parser("show", help="show the drivers and modules, or one")
@@ -645,9 +659,10 @@ def read_options():
     command = commands.add_parser("restart", help="restart the computer, and wait for it")
     command.set_defaults(run=run_restart)
 
-    command = commands.add_parser("reset", help="pull the Nano's reset line, and wait for it")
+    reset = command = commands.add_parser("reset", help="pull the Nano's reset line, and wait for it")
     command.add_argument("--log", action="store_true",
                          help="show the log from its first line, until Ctrl-C")
+    command.add_argument("--seconds", metavar="N", type=read_seconds, help="with --log: end by itself after so long")
     command.set_defaults(run=run_reset)
 
     command = commands.add_parser("test", help="run some of the kernel's own tests, listed in "
@@ -666,6 +681,8 @@ def read_options():
     options = parser.parse_args()
     if options.run is run_cp and not any(map(file_commands.is_of_computer, [*options.sources, options.target])):
         copy.error("no path is of the computer: those begin with a colon, such as :/sd/song.mp3")
+    if options.run is run_reset and options.seconds and not options.log:
+        reset.error("--seconds goes with --log")
     if options.run is run_mouse:
         try:
             options.steps = read_mouse_words(options.words)
@@ -678,7 +695,8 @@ def main():
     options = read_options()
     try:
         if options.nano:
-            check_board_lock()
+            check_log_ends(options)
+            board_lock.use_board()
         status = options.run(options) or 0
         sys.stdout.flush()
         return status

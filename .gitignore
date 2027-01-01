@@ -64,6 +64,10 @@ sdkconfig.old
 .claude/settings.local.json
 .claude/DEV.lock
 .claude/TEST.lock
+.claude/TEST.lock.new
+.claude/TEST.first
+.claude/TEST.using
+.claude/TEST.guard
 .claude/QUEUE_REPORT.md
 .claude/NEXT.txt
 .claude/queue-logs/

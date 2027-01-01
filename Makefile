@@ -345,7 +345,7 @@ PROTECT_PROGRAMS := $(if $(filter 0,$(PROTECTION)),0,1)
 
 # $(call idf,PROJECT,FOLDER,ACTIONS): IDF's build tool. IDF keeps the options it has already
 # written, so they are deleted when ours are newer.
-idf = @$(IDF_ENV) && { \
+idf = $(IDF_ENV) && { \
         for file in $(NANO_OPTIONS); do \
             [ $$file -ot $(NANO)/$(2)/sdkconfig ] || rm -f $(NANO)/$(2)/sdkconfig; \
         done; \
@@ -354,13 +354,16 @@ idf = @$(IDF_ENV) && { \
             -DSDKCONFIG_DEFAULTS="$(subst $(space),;,$(addprefix $(CURDIR)/,$(NANO_OPTIONS)))" $(3); }
 
 nano: $(NANO)/version.h
-	$(call idf,platform/nano,os,build)
+	@$(call idf,platform/nano,os,build)
 	@$(IDF_ENV) && scripts/check-modules.sh $(NANO)/os/two-of-hearts.elf
+
+# Before what uses the board, in the same shell. It marks the board as in use, until the last program that the
+# shell starts ends, and only then looks at the lock: scripts/board-lock.sh take --now counts on that order.
+USE_BOARD = exec 9>>"$$(scripts/board-lock.sh folder)/TEST.using" && flock -s 9 && scripts/board-lock.sh check
 
 # The lock of the board is looked at after the build, which may take minutes.
 nano-flash: nano
-	@scripts/board-lock.sh check
-	$(call idf,platform/nano,os,-p $(PORT) flash)
+	@$(USE_BOARD) && $(call idf,platform/nano,os,-p $(PORT) flash)
 
 # Resets the board and shows its log until Ctrl-C.
 nano-log: $(BUILD)/libpc-link.so

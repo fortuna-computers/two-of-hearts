@@ -58,14 +58,38 @@ scripts/board-lock.sh take "dev 5.3" 30       # waits up to 30 minutes for it
 BOARD_OWNER="dev 5.3" make nano-test          # uses the board as its holder
 scripts/board-lock.sh release "dev 5.3"
 scripts/board-lock.sh show                    # who holds it, or "free"
+scripts/board-lock.sh take --now "dev 5.3"    # also takes it from a session of the queue
 ```
+
+**Who goes first.** A name that begins with `queue ` is a session of the queue, which works alone. Any other name is a
+session with Andre.
+
+- While a `take` of a session with Andre waits, no session of the queue gets the board. One that holds it finishes first.
+- `take --now` is for when Andre will use the board by hand. It takes the lock from a session of the queue at once, and
+  then waits for the command that still uses the board. Another session with Andre is waited for, as without `--now`.
+- If that command doesn't end in 5 minutes, `take --now` says whose it is and ends with status 1. The lock is then
+  already of the new name.
+- When a session of the queue loses the lock, its `scripts/pc-link.py --nano` ends within about a second, with status 1 and
+  `the board was taken by 'dev 5.3': take it again and repeat the whole test`. While it flashes, it finishes that
+  first. `make nano-flash` and the programs of `bringup/` always run to their end.
 
 - While it is held, `scripts/pc-link.py --nano` and the targets of both `Makefile`s that use the
   board fail and say who holds it, unless `BOARD_OWNER` has the same words as `take`.
 - While it is free, they work without `BOARD_OWNER`. They look only when they begin: a lock taken
-  later doesn't stop them.
+  later doesn't stop them, except `pc-link.py` of the queue, as above.
+- In the queue, `log` and `reset --log` of `pc-link.py --nano` need [`--seconds`](../user/pc-link.md#log).
 - The lock stays until it is released, also if the session that took it has ended.
-- A script that uses `Nano` of [`pc_link`](pc-tool.md) by itself, or `esptool`, isn't stopped.
+- A script that uses `Nano` of [`pc_link`](pc-tool.md) by itself, or `esptool`, isn't stopped, and `take --now`
+  doesn't see it.
+
+The files are in `.claude/` of the main folder, which `scripts/board-lock.sh folder` prints. `TEST.lock` says who holds
+the board. The others are always empty, and only locked with `flock`, which ends with the process that has it:
+
+| File | Who locks it |
+|---|---|
+| `TEST.first` | each `take` of a session with Andre, while it waits |
+| `TEST.using` | each command that uses the board, from before it looks at the lock until it ends |
+| `TEST.guard` | whoever changes `TEST.lock`, for that moment |
 
 ## The flash
 

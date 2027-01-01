@@ -485,6 +485,7 @@ connected, requests end with `LinkEnded`, after 5 s without an answer.
 | `functions.py` | `EmulatorFunctions` and `NanoFunctions`: names for the addresses in a crash report and in `ps 12` |
 | `terminal.py` | The tool's command `kshell`: the bytes of the line, without a `Link` |
 | `board_tests.py` | The tool's `--nano test`: flashing, resets, and the marks of `test/tests.txt` |
+| `board_lock.py` | The tool's part of the [lock of the board](nano.md#the-lock-of-the-board) |
 | `kernel_tests.py` | Finds the files of the kernel's own tests, and [sends and runs them](emulator.md#how-a-test-runs) |
 | `user_test.py` | What the [user tests](#user-tests) use, and what runs a file of them |
 | `nano_link.py` | Links one of those tests for the address where the [board](nano.md#tests) puts it |

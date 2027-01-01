@@ -28,6 +28,7 @@ The session has two phases, run in order. Each follows its track's skill, read i
 
 ## Phase 2: develop
 Starts only on my OK to the plan.
+- Before `DEV.lock`, look at `git worktree list`: if a folder's last part is the task's number, the queue is developing it. Stop, change nothing and tell me. It shows only the queue of this computer.
 - Take `.claude/DEV.lock` (its form: "Locks" in the DEVELOP rules) before the first code change. If it exists, stop, show it, and wait: never delete it without my OK.
 - The plan in the conversation stands in for the plan file. Departing from it follows DEVELOP's rule: a design change is a question to me.
 - The ~45-minute limit counts from my OK, not from the session start.

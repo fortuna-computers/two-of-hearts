@@ -12,7 +12,7 @@ Project-specific notes on the agreement:
 - Plans and tasks: a task's files are found by its number: the plan in `.claude/plans/7.9.2.md`, and what the user wants, when the title isn't enough, in `.claude/tasks/7.9.2.md`. The session that writes the plan sets `planned: true`. A DEVELOP session deletes both files when the task is developed (git history keeps them) and moves the task to `.claude/tasks_done.yaml` in the same commit.
 - Branching: commit and push straight to `master` for now.
 - Sessions follow the tracks; start one with `/design`, `/planning`, `/dev`, `/devplan`, `/test` or `/doc` (each skill holds its track's rules).
-- The board: while `.claude/TEST.lock` is held, whatever uses the board refuses everyone but the holder. After `scripts/board-lock.sh take "dev 5.3"`, start each such command with the same words: `BOARD_OWNER="dev 5.3" make nano-test` (also `make test-all`, `make nano-flash`, `scripts/pc-link.py --nano`). Never use the words of another session.
+- The board: while `.claude/TEST.lock` is held, whatever uses the board refuses everyone but the holder. After `scripts/board-lock.sh take "dev 5.3"`, start each such command with the same words: `BOARD_OWNER="dev 5.3" make nano-test` (also `make test-all`, `make nano-flash`, `scripts/pc-link.py --nano`). Never use the words of another session. Only when Andre will use the board by hand, `take --now "dev 5.3"` takes it from a session of the queue at once.
 - To look into a running emulator, use `scripts/pc-link.py` (`log`, `show`, `set`, `do`, `kshell`, `restart`; `--nano` for the board, `--dir` for its folder; `doc/user/pc-link.md`): the programs go on, and a crash comes with the functions' names.
 
 ## Ace of Clubs as a reference

@@ -241,18 +241,32 @@ end INT 0
 
 # The log, while emulators end and start in the same folder. A shell's background programs ignore
 # SIGINT, unless env says otherwise.
-start one
+# start_log FOLDER FILE ARGUMENT...: until it is connected. What it shows goes to FILE. Sets log.
 start_log() {
-    env --default-signal=INT "$tool" "${one[@]}" log >"$tmp/shown" 2>&1 &
-    log=$!
+    local where=(--dir "$tmp/$1") file=$2
+    shift 2
+    log=
+    for _ in $(seq 1200); do
+        if [ -z "$log" ] || ! kill -0 $log 2>/dev/null; then # or it found the emulator in use by the show below
+            env --default-signal=INT "$tool" "${where[@]}" log "$@" >"$tmp/$file" 2>&1 &
+            log=$!
+        fi
+        timeout 60 "$tool" "${where[@]}" show >/dev/null 2>"$tmp/errors" || break
+        sleep 0.05
+    done
+    grep -q "in use by process $log: " "$tmp/errors" || fail "a second one: $(cat "$tmp/errors")"
 }
-start_log
-for _ in $(seq 1200); do
-    timeout 60 "$tool" "${one[@]}" show >/dev/null 2>"$tmp/errors" || break
-    kill -0 $log 2>/dev/null || start_log # it found the emulator in use by that show
-    sleep 0.05
-done
-grep -q "in use by process $log: " "$tmp/errors" || fail "a second one: $(cat "$tmp/errors")"
+
+# One that ends by itself, also while it waits for the next emulator. It is looked at in the end.
+start timed
+timeout 60 "$tool" --dir "$tmp/timed" log --seconds 0.2 >"$tmp/shown" 2>&1 || fail "a short log: $(cat "$tmp/shown")"
+start_log timed timed.shown --seconds 20
+timed=$log
+end INT 0
+try 2 'argument --seconds: it must be a number of seconds' "${one[@]}" log --seconds 0
+
+start one
+start_log one shown
 end INT 0
 wait_text shown '^-- the emulator ended or restarted; waiting for it --$'
 start one
@@ -385,6 +399,10 @@ kill -INT $log
 wait $log
 status=$?
 [ $status -eq 0 ] || fail "the log ended with $status on Ctrl-C"
+
+wait $timed || fail "the log with an end: $(cat "$tmp/timed.shown")"
+[ "$(tail -n 1 "$tmp/timed.shown")" = '-- the emulator ended or restarted; waiting for it --' ] ||
+    fail "the log with an end didn't wait: $(cat "$tmp/timed.shown")"
 
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi
 exit $failed

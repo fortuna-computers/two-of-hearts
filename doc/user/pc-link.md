@@ -14,6 +14,7 @@ scripts/pc-link.py set sound.volume 40   # changes a value
 scripts/pc-link.py do sound              # the actions of one
 scripts/pc-link.py do sound restart      # runs an action
 scripts/pc-link.py log                   # the log, until Ctrl-C
+scripts/pc-link.py log --seconds 10      # the log of the next 10 seconds
 scripts/pc-link.py ls /sd                # what is in a folder
 scripts/pc-link.py cp song.mp3 :/sd/     # copies files, also back
 scripts/pc-link.py rm /tmp/a.txt         # removes files
@@ -220,6 +221,9 @@ says so, and waits for another one in the same folder:
 -- connected again --
 ```
 
+With `--seconds N` it ends by itself after N seconds, with status 0, also while it waits. The same for
+`--nano reset --log --seconds N`. To see what came before, there is `kshell log`, which ends at once.
+
 It looks twice a second, so the first lines after a restart may be missing. They are in the
 emulator's own terminal.
 
@@ -346,7 +350,7 @@ With `--nano` they run on the board, one after the other, and it flashes them fi
 
 | Status | When |
 |---|---|
-| 0 | it was done; also `log` after Ctrl-C |
+| 0 | it was done; also `log` after Ctrl-C or its `--seconds` |
 | 1 | it was refused, nobody reads the keyboard or mouse, a test failed, the kernel crashed, or nobody answers |
 | 2 | wrong arguments |
 
