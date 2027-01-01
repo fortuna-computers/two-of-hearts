@@ -1,0 +1,451 @@
+--- a/library/base2h/process.h
++++ b/library/base2h/process.h
+@@ -1,5 +1,6 @@
+ /* base2h: starting other programs, and waiting for them. Full description: doc/developer/b2h-process.md
+- * Any thread may use these. */
++ *
++ * Any thread may use these. In the function of b2h_signal_on, the two that wait only look, whatever their limit. */
+ #ifndef BASE2H_PROCESS_H
+ #define BASE2H_PROCESS_H
+ 
+@@ -36,7 +37,8 @@
+                         int *number);
+ 
+ /* Until this child ends, or any with 0. Each end is given once; end can be NULL. ERROR_NOT_FOUND: no such child.
+- * A "stop" meanwhile ends this program, unless it reads its signals (b2h_signal_read). */
++ * ERROR_INTERRUPTED: the function of b2h_signal_on ran, in the main thread. A "stop" meanwhile ends this program,
++ * unless it reads its signals. */
+ Error b2h_process_wait(int number, B2hEnd *end, uint32_t limit_ms);
+ 
+ /* The same, and also until it is paused or continued. */
+--- a/library/base2h/signal.h
++++ b/library/base2h/signal.h
+@@ -27,7 +27,12 @@
+     char text[65]; /* as it came */
+ } B2hSignal;
+ 
+-/* The next one. From the first call on, "stop" no longer ends the program. */
++/* Each signal runs the function in the main thread, wherever it is. It must not use malloc. If it leaves by longjmp,
++ * call this again. NULL: no more, and they wait to be read. ERROR_BAD_REQUEST: not the main thread.
++ * ERROR_NOT_SUPPORTED: a board without memory protection. */
++Error b2h_signal_on(void (*function)(const B2hSignal *signal));
++
++/* The next one. From the first call on, "stop" no longer ends the program. ERROR_BAD_REQUEST: they go to a function. */
+ Error b2h_signal_read(B2hSignal *signal, uint32_t limit_ms);
+ 
+ /* For res2h_wait. Before each wait, read with limit 0 until ERROR_TIME_LIMIT. Not to be closed. */
+--- a/library/base2h/signals.c
++++ b/library/base2h/signals.c
+@@ -1,5 +1,7 @@
+ /* base2h: the one reader of this program's `signals`, which keeps what each message says for whoever waits for it.
+- * One of the threads that wait reads, and wakes the others. */
++ *
++ * Without a function of b2h_signal_on, one of the threads that wait reads, and wakes the others. With one, only the
++ * interruption of the main thread reads, and all wait to be woken. */
+ #include "signals.h"
+ 
+ #define _DEFAULT_SOURCE /* strnlen */
+@@ -20,8 +22,14 @@
+ static Stream *signals; /* NULL: not opened yet, and "stop" ends the program without any code */
+ static bool reading;    /* a thread waits on it */
+ static bool kept;       /* the program wants its signals, so they go in the queue */
++static unsigned taken;  /* how many messages were read */
++static void (*on_signal)(const B2hSignal *signal);
+ 
+-/* ---- The queue for b2h_signal_read ---- */
++/* Only of the main thread and what interrupts it. */
++static volatile bool in_function; /* stays true if it left by longjmp, until the next b2h_signal_on */
++static volatile bool late;        /* something came while the function couldn't run */
++
++/* ---- The queue for b2h_signal_read and the function ---- */
+ 
+ static B2hSignal *queue;
+ static int queue_first, queue_count;
+@@ -68,12 +76,14 @@
+ static Child *spare;
+ static int spare_count;
+ 
+-/* Kept ready, so that an end that comes without memory for it isn't lost. */
++/* For the ends that come while no memory can be asked for. */
+ static void fill_spare(void)
+ {
+     static Child first[SPARE_CHILDREN];
+     static bool begun;
+ 
++    if (in_function) /* it may have interrupted malloc */
++        return;
+     for (int i = 0; !begun && i < SPARE_CHILDREN; i++)
+         child_not_started(&first[i]);
+     begun = true;
+@@ -253,6 +263,7 @@
+ 
+     if (e != OK)
+         return e;
++    taken++;
+     take_number(&number, &signal.sender);
+     understand(&signal);
+     if (kept)
+@@ -264,12 +275,13 @@
+ 
+ static Error read_all(void)
+ {
+-    bool any = false;
++    unsigned before = taken;
+     Error e;
+ 
+-    while ((e = read_message()) == OK)
+-        any = true;
+-    if (any)
++    do
++        e = read_message();
++    while (e == OK);
++    if (taken != before)
+         waiters_wake(&signals);
+     return e == ERROR_TIME_LIMIT ? OK : e;
+ }
+@@ -295,29 +307,35 @@
+ }
+ 
+ /* Waits for more messages, as the reader or to be woken by it. Gives the lock back meanwhile. */
+-static Error wait_more(uint32_t limit_ms)
++static Error wait_more(bool in_main, uint32_t limit_ms)
+ {
+-    Waiter *waiter;
++    bool reads = !on_signal && !reading;
++    Waiter *waiter = NULL;
+     Error e;
+ 
+-    if (reading) {
++    /* The main thread alone never needs a stream to be woken. Another one that reads does: b2h_signal_on may take the
++     * reading away from it. */
++    if (!reads || !in_main) {
+         e = waiter_begin(&signals, &waiter);
+         if (e != OK)
+             return e;
+-        library_unlock();
+-        e = waiter_sleep(waiter, limit_ms);
+-        library_lock();
+-        waiter_end(waiter);
+-    } else { /* a program with one thread never needs a stream to be woken */
++    }
++    if (reads)
++        reading = true;
++    library_unlock();
++    if (waiter) {
++        e = waiter_sleep(waiter, reads ? signals : NULL, limit_ms);
++    } else {
+         Wait wait = { HANDLE(signals), WAIT_READ, false };
+ 
+-        reading = true;
+-        library_unlock();
+         e = res2h_wait(&wait, 1, limit_ms);
+-        library_lock();
+-        reading = false;
+     }
+-    return e == ERROR_TIME_LIMIT ? OK : e; /* who called looks at its own limit */
++    library_lock();
++    if (waiter)
++        waiter_end(waiter);
++    if (reads)
++        reading = false;
++    return e == ERROR_TIME_LIMIT || e == ERROR_INTERRUPTED ? OK : e;
+ }
+ 
+ /* Called with the lock. ERROR_TIME_LIMIT: what it looks for isn't there yet. */
+@@ -325,32 +343,41 @@
+ 
+ static Error wait_for(Look *look, void *wanted, uint32_t limit_ms)
+ {
++    const bool in_main = thread_number() == MAIN_THREAD;
+     Limit limit;
+-    Error e = limit_start(&limit, limit_ms);
++    /* Nothing can come while the function runs. */
++    Error e = limit_start(&limit, in_main && in_function ? 0 : limit_ms);
+ 
+     if (e != OK)
+         return e;
+     library_lock();
+     fill_spare();
+     e = open_signals();
++
++    const unsigned before = taken;
++
+     while (e == OK) {
+-        while (is_being_read()) {
++        while (!on_signal && is_being_read()) {
+             library_unlock();
+             sleep_ms(1);
+             library_lock();
+         }
+-        if (!reading)
++        if (!on_signal && !reading)
+             e = read_all();
+         if (e == OK)
+             e = look(wanted);
+         if (e != ERROR_TIME_LIMIT)
+             break;
++        if (in_main && on_signal && taken != before) {
++            e = ERROR_INTERRUPTED;
++            break;
++        }
+ 
+         uint32_t left = limit_left(&limit);
+ 
+         if (left == 0)
+             break;
+-        e = wait_more(left);
++        e = wait_more(in_main, left);
+     }
+     if (!reading) /* another one must read from now on */
+         waiters_wake(&signals);
+@@ -411,7 +438,7 @@
+ {
+     library_lock();
+ 
+-    Error e = open_signals();
++    Error e = on_signal ? ERROR_BAD_REQUEST : open_signals();
+ 
+     if (e == OK)
+         e = keep_signals();
+@@ -421,6 +448,8 @@
+ 
+ static Error look_signal(void *signal)
+ {
++    if (on_signal) /* given meanwhile */
++        return ERROR_BAD_REQUEST;
+     return queue_take(signal) ? OK : ERROR_TIME_LIMIT;
+ }
+ 
+@@ -439,6 +468,84 @@
+     return e;
+ }
+ 
++/* ---- The function ---- */
++
++/* The next signal and who gets it, or NULL. */
++static void (*next_for_function(B2hSignal *signal))(const B2hSignal *)
++{
++    void (*function)(const B2hSignal *) = NULL;
++    unsigned before = taken;
++
++    library_lock();
++    if (on_signal) {
++        while (queue_count == 0 && read_message() == OK)
++            ;
++        if (queue_take(signal))
++            function = on_signal;
++        if (taken != before)
++            waiters_wake(&signals);
++    }
++    library_unlock();
++    return function;
++}
++
++static void deliver(void)
++{
++    do {
++        void (*function)(const B2hSignal *);
++        B2hSignal signal;
++
++        in_function = true;
++        late = false;
++        while ((function = next_for_function(&signal)))
++            function(&signal);
++        in_function = false;
++    } while (late); /* it came right before in_function was false */
++}
++
++/* The kernel runs it in the main thread, wherever that is, and never inside itself. */
++static void interrupted(void)
++{
++    if (in_function || main_has_lock())
++        late = true;
++    else
++        deliver();
++}
++
++void signals_deliver_late(void)
++{
++    if (late && !in_function)
++        deliver();
++}
++
++Error b2h_signal_on(void (*function)(const B2hSignal *signal))
++{
++    if (thread_number() != MAIN_THREAD)
++        return ERROR_BAD_REQUEST;
++    library_lock();
++
++    Error e = OK;
++
++    if (function) {
++        e = open_signals();
++        if (e == OK)
++            e = keep_signals();
++        if (e == OK)
++            e = process_on_signal(interrupted);
++        if (e == OK) {
++            on_signal = function;
++            in_function = false;
++            late = true; /* what waits in the queue */
++        }
++    } else if (on_signal) {
++        e = process_on_signal(NULL);
++        on_signal = NULL;
++    }
++    waiters_wake(&signals); /* who reads has changed */
++    library_unlock();
++    return e;
++}
++
+ /* ---- Sending ---- */
+ 
+ Error b2h_signal_send(int number, const char *text)
+--- a/library/base2h/signals.h
++++ b/library/base2h/signals.h
+@@ -4,6 +4,9 @@
+ 
+ #include "process.h"
+ 
++/* In the main thread, right after it gave the lock back: runs the program's function for what came meanwhile. */
++void signals_deliver_late(void);
++
+ /* A program that this one starts. With the lock, from before the start until child_started or child_not_started, so
+  * that an end that comes at once finds it. NULL: no memory. */
+ typedef struct Child Child;
+--- a/library/base2h/waiting.c
++++ b/library/base2h/waiting.c
+@@ -5,20 +5,34 @@
+ 
+ #include "calls.h"
+ #include "own.h"
++#include "signals.h"
+ 
+ /* ---- The lock ---- */
+ 
+-static bool taken;
++static int holder; /* the number of its thread; 0: free */
+ 
+ void library_lock(void)
+ {
+-    while (__atomic_exchange_n(&taken, true, __ATOMIC_ACQUIRE))
++    int self = thread_number(), nobody = 0;
++
++    while (!__atomic_compare_exchange_n(&holder, &nobody, self, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
++        nobody = 0;
+         sleep_ms(1);
++    }
+ }
+ 
+ void library_unlock(void)
+ {
+-    __atomic_store_n(&taken, false, __ATOMIC_RELEASE);
++    bool in_main = main_has_lock();
++
++    __atomic_store_n(&holder, 0, __ATOMIC_SEQ_CST);
++    if (in_main)
++        signals_deliver_late();
++}
++
++bool main_has_lock(void)
++{
++    return __atomic_load_n(&holder, __ATOMIC_RELAXED) == MAIN_THREAD;
+ }
+ 
+ /* ---- Limits ---- */
+@@ -71,14 +85,15 @@
+     Waiter *next;
+     Stream *stream;
+     const void *what; /* NULL: it doesn't wait */
++    int thread;       /* the last that used it */
+ };
+ 
+ static Waiter *waiters; /* never freed */
+ 
+-static Waiter *find_free(void)
++static Waiter *find_waiter(int thread)
+ {
+     for (Waiter *w = waiters; w; w = w->next)
+-        if (!w->what)
++        if (w->thread == thread || (!w->what && w->thread != MAIN_THREAD))
+             return w;
+     return NULL;
+ }
+@@ -86,7 +101,8 @@
+ Error waiter_begin(const void *what, Waiter **waiter)
+ {
+     const StreamOptions small = { .queue = 16 };
+-    Waiter *w = find_free();
++    int thread = thread_number();
++    Waiter *w = find_waiter(thread);
+ 
+     if (!w) {
+         w = malloc(sizeof *w);
+@@ -103,6 +119,7 @@
+         waiters = w;
+     }
+     w->what = what;
++    w->thread = thread;
+     *waiter = w;
+     return OK;
+ }
+@@ -112,11 +129,19 @@
+     waiter->what = NULL;
+ }
+ 
+-Error waiter_sleep(Waiter *waiter, uint32_t limit_ms)
++Error waiter_sleep(Waiter *waiter, Stream *also, uint32_t limit_ms)
+ {
+     char bytes[16];
+ 
+-    return res2h_stream_read(waiter->stream, bytes, sizeof bytes, NULL, limit_ms);
++    if (!also)
++        return res2h_stream_read(waiter->stream, bytes, sizeof bytes, NULL, limit_ms);
++
++    Wait waits[] = { { HANDLE(also), WAIT_READ, false }, { HANDLE(waiter->stream), WAIT_READ, false } };
++    Error e = res2h_wait(waits, 2, limit_ms);
++
++    if (e == OK && waits[1].ready)
++        res2h_stream_read(waiter->stream, bytes, sizeof bytes, NULL, 0);
++    return e;
+ }
+ 
+ void waiters_wake(const void *what)
+--- a/library/base2h/waiting.h
++++ b/library/base2h/waiting.h
+@@ -6,10 +6,15 @@
+ 
+ #include "../res2h/res2h.h"
+ 
++#define MAIN_THREAD 1
++
+ /* ---- The lock ---- */
+ 
++/* The function of b2h_signal_on never runs while the main thread has the lock, but when it gives it back. So whoever
++ * has it may use malloc, and a function that leaves by longjmp leaves nothing locked. */
+ void library_lock(void);
+ void library_unlock(void);
++bool main_has_lock(void);
+ 
+ /* ---- Limits ---- */
+ 
+@@ -24,15 +29,16 @@
+ /* ---- Who waits ---- */
+ 
+ /* A thread that waits for something that another one knows, with a stream to wake it. Its memory and stream are kept for
+- * the next. */
++ * the next: the main thread may leave its wait by longjmp, and then finds its own again. */
+ typedef struct Waiter Waiter;
+ 
+ /* With the lock. what: any address, the one given to waiters_wake. After OK, waiter_end must follow. */
+ Error waiter_begin(const void *what, Waiter **waiter);
+ void waiter_end(Waiter *waiter);
+ 
+-/* Without the lock, until waiters_wake. It may return for nothing, so look again. */
+-Error waiter_sleep(Waiter *waiter, uint32_t limit_ms);
++/* Without the lock. Until waiters_wake, or until `also`, which can be NULL, has something to read. It may return for
++ * nothing, so look again. */
++Error waiter_sleep(Waiter *waiter, Stream *also, uint32_t limit_ms);
+ 
+ /* With the lock. All that wait for it. Never waits, and asks for no memory. */
+ void waiters_wake(const void *what);

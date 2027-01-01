@@ -219,6 +219,8 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/kernel/library-paths.c`, on both: what `res2h` does by path and what it creates, with
   `test/programs/library-paths.c`.
 - `test/kernel/library-base2h.c`, on both: `base2h`, with `test/programs/library-program.c` and `library-folders.c`.
+- `test/kernel/library-process.c`, on both: starting programs and signals in `base2h`, with
+  `test/programs/library-process.c` and its children, `library-child.c`.
 - `test/user/library.py`, on both: the try-out programs, such as `test/programs/try-res2h.c`.
 - `test/kernel/soundfiles.c`, only in the emulator: `soundfiles.1`, with `test/programs/soundfiles-wav.c` and
   `soundfiles-midi.c` and `soundfiles-mp3.c`, which read the files of `test/sound-files/`, in `/rom/sounds` of the

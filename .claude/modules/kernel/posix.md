@@ -224,6 +224,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - **Claude's proposal, not agreed yet (left for 8.6)**: one copy of the code in memory, for our own library, after a small trial on the Nano (one library with a variable, two programs using it at once). The kernel loads the library once, in memory that programs can't change; each program has a block with the library's variables, found through the register `tp`.
   - Counted in musl 1.2.5 built for the P4: 87 of 1,346 files have variables, 192 in all, about 7 KB. A running program would cost those 7 KB, in place of the 30 to 45 KB of code inside it, or of 550 KB with a whole copy for each.
   - The costs: those files change; about 15 variables that programs use directly (`optarg`, `environ`, ...) become macros in the headers; a program can't replace a function inside the library; other ported libraries need the same work, or have a copy for each program; the emulator, where `tp` is Linux's, would load a copy for each program.
+- **`waitpid` waits with `b2h_process_wait`** (9.1.4), since `signals` has one reader. A program that 8.3 starts with the kernel's own call is unknown to `base2h` until it ends: waiting for it before is `ERROR_NOT_FOUND`, and only its end is kept, in one of 16 entries. So 8.3 either starts programs through `base2h`, or `base2h` gets a way to be told of a child.
 - Not discussed yet: which links, such as `/bin`, exist at the start (`design.md` "Names"); named pipes and local sockets at any path (addition 6); the shell tools (8.4).
 
 ## Decisions

@@ -1194,3 +1194,7 @@
   title: "`base2h`: settings"
   parent: "9.1"
   done: 2027-01-01
+- id: "9.1.4"
+  title: "`base2h`: starting programs, and signals"
+  parent: "9.1"
+  done: 2027-01-01

@@ -51,3 +51,20 @@ def test_settings(computer):
         text = check_try_out(computer, "try-settings")
         check(f"This is run {run}." in text.splitlines(), f"run {run}: {text}")
     check_try_out(computer, "try-settings", "reset")
+
+
+def test_process(computer):
+    text = check_try_out(computer, "try-process")
+    for line in ("is paused", "goes on", "ended because it was stopped, with 0", "through the pipe: two of hearts"):
+        check(line in text, f"{line!r} in what it wrote: {text}")
+
+
+def test_process_stopped_while_it_waits(computer):
+    """As with Ctrl-C."""
+    path = "/tmp/try-process.prog"
+    computer.write_file(path, program_file("try-process"))
+    program = computer.start_program(path, "wait", pipes=("output",))
+    text = program.wait_output("ends this one\n", soon())
+    program.ask_to_stop()
+    end = program.wait(soon())
+    check(end == Ended("stopped", None), f"it ends by the stop: {end}, after {text}")

@@ -102,6 +102,7 @@ library-paths       test/kernel/library-paths.c        fresh
 soundfiles          test/kernel/soundfiles.c           skip
 library-base2h      test/kernel/library-base2h.c       fresh
 library-settings    test/kernel/library-settings.c     fresh
+library-process     test/kernel/library-process.c      fresh
 process-copy        test/kernel/process-copy.c          skip
 vfork               test/kernel/vfork.c                 skip
 posix-threads       test/kernel/posix-threads.c         fresh

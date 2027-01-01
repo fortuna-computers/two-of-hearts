@@ -1,7 +1,7 @@
 # b2h-program.h
 
-The program itself: its input and output, its variables and its current folder (`library/base2h/program.h`). Signals
-aren't built yet.
+The program itself: its input and output, its variables and its current folder (`library/base2h/program.h`). What
+it is told while it runs is in [b2h-signal.h](b2h-signal.md).
 
 ```c fragment
 #include "base2h/base2h.h"
