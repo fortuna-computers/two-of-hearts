@@ -7,6 +7,7 @@
 #include "folder.h"
 #include "keyboard.h"
 #include "mouse.h"
+#include "network.h"
 #include "process.h"
 #include "program.h"
 #include "settings.h"

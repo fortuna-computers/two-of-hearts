@@ -222,6 +222,9 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/kernel/library-base2h.c`, on both: `base2h`, with `test/programs/library-program.c` and `library-folders.c`.
 - `test/kernel/library-process.c`, on both: starting programs and signals in `base2h`, with
   `test/programs/library-process.c` and its children, `library-child.c`.
+- `test/kernel/library-network.c`, on both: the network of `base2h` over 127.0.0.1, with
+  `test/programs/library-network.c`. `test/kernel/library-network-fake.c`, only in the emulator, runs the same program with
+  the network of `network-driver.h`, for what a real one doesn't do on demand.
 - `test/user/library.py`, on both: the try-out programs, such as `test/programs/try-res2h.c`.
 - `test/kernel/soundfiles.c`, only in the emulator: `soundfiles.1`, with `test/programs/soundfiles-wav.c` and
   `soundfiles-midi.c`, `soundfiles-mp3.c` and `soundfiles-mod.c`, which read the files of `test/sound-files/`, in `/rom/sounds` of the

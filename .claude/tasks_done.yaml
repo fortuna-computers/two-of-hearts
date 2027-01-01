@@ -1206,3 +1206,7 @@
   title: "`base2h`: sound, in place of `library/beep.c`"
   parent: "9.1"
   done: 2027-01-01
+- id: "9.1.11"
+  title: "`base2h`: network"
+  parent: "9.1"
+  done: 2027-01-01

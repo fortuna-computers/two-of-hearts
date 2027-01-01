@@ -27,7 +27,7 @@ others, the Nano has all. Of the userland, only small test programs exist; they 
 
 The libraries are in levels, each on the one below. Built so far: most of
 [`res2h`](../developer/res2h.md), the first functions of the standard [C library](c-library.md), inside it, the first
-groups of [`base2h`](../developer/b2h-program.md) (the program itself, other programs, signals, folders, links, keyboard, mouse, settings and sound), and the first part of
+groups of [`base2h`](../developer/b2h-program.md) (the program itself, other programs, signals, folders, links, keyboard, mouse, settings, sound and network), and the first part of
 [`soundfiles`](../developer/soundfiles.md):
 
 - **`res2h`**, the resource library, manages resources; its functions `res2h_` do only that. A resource has a full path, and is a stream, a block or a

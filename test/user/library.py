@@ -1,4 +1,6 @@
 """The try-out programs of our libraries: each says what it does, and ends with "all done"."""
+import socket
+
 from pc_link import Ended
 from pc_link.user_test import check, program_file, soon
 
@@ -74,3 +76,24 @@ def test_sound(computer):
     # Only its third part: all of it takes longer than the board's tests may wait.
     text = check_try_out(computer, "try-sound", "3")
     check(text.splitlines() == ["A scale on the piano.", "all done"], f"what it wrote: {text}")
+
+
+def free_port():
+    with socket.socket() as one:
+        one.bind(("", 0))
+        return one.getsockname()[1]
+
+
+def test_network(computer):
+    """The one that serves, and the one that gets a page, talk inside the computer: so it works on the board without a
+    network too."""
+    port = str(free_port())
+    computer.write_file("/tmp/try-network-serve.prog", program_file("try-network"))
+    server = computer.start_program("/tmp/try-network-serve.prog", "serve", port, "1", pipes=("output",))
+    server.wait_output(f"serving port {port}\n", soon())
+    text = check_try_out(computer, "try-network", "get", "127.0.0.1", port)
+    check("HTTP/1.0 200 OK" in text and "You are 127.0.0.1." in text, f"the page: {text}")
+    text = server.wait_output("all done\n", soon())
+    check("127.0.0.1 asks, from port " in text, f"who asked: {text}")
+    end = server.wait(soon())
+    check(end == Ended("finished", 0), f"the server ends well: {end}")

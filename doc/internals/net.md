@@ -1,6 +1,7 @@
 # Network connections
 
 `/net`, by the module `net` (`kernel/net/`): programs reach other computers by path, and see every connection there.
+Programs use it through [`b2h-network.h`](../developer/b2h-network.md), or directly.
 Today TCP and UDP, connections that a program starts and servers, names, ping, the computer's own addresses and its
 name, the clock from the internet, and the Wi-Fi networks that it joins.
 

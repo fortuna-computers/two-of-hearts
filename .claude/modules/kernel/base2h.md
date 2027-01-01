@@ -4,15 +4,16 @@ The two libraries for the programs written for this system (9.1). Not in the ker
 
 ## Code map
 
-Of `base2h`, the program itself (without `b2h_signal_on`, 9.1.14), starting programs, folders, links, the keyboard, the mouse, settings and sound are built. Each task adds its files.
+Of `base2h`, the program itself (without `b2h_signal_on`, 9.1.14), starting programs, folders, links, the keyboard, the mouse, settings, sound and the network are built. Each task adds its files.
 
 - `kernel/program-types.h`: the types and constants that programs share with the kernel.
 - `library/res2h/`, in `res2h.1` (`library/files.mk`): `res2h.h`, the interface; `stream.c`, `block.c`, `database.c`, one call in each function; `by-path.c`, moving, copying, removing and looking by path; `create.c`, creating; `resource.c`, what was inherited and what works on any of them; `folder.h`, opening the folder of a path; `position.h`, 64 bits in two halves. `kernel/error.c` is compiled into it too.
 - `library/base2h/`, in `base2h.1`: `base2h.h`, which includes the others; `program.h`, `program.c`, the streams, variables (with musl's `src/env`) and current folder; `folder.h`, `folder.c`, folders and details; `link.c`; `entry.h`, `entry.c`, a thing in its folder; `date.h`, `date.c`; `process.h`, `process.c`, starting, stopping, pausing and pipes; `signal.h`, `signals.h`, `signals.c`, the one reader of `signals`, the children and the queue; `waiting.h`, `waiting.c`, the library's lock, limits, and threads that wake each other; `own.h`, `own.c`, paths in `/proc` and streams without a name; `keyboard.h`, `keyboard.c`, `mouse.h`, `mouse.c`, with `events.h`, `events.c`, their two streams; `settings.h`, `settings.c`; `log.h`, `log.c`, a line in `/dev/log` for the code of the library. `kernel/utilities/utf8.c` is compiled into it too.
 - `library/base2h/sound.h`, `sound.c` (samples, volume, beep), `notes.c`, `instruments.h` (the enum), `sound-write.h` (writing all, also after an interruption).
+- `library/base2h/network.h`; `connection.c`, `server.c`, `udp.c`; `address.h`, `address.c`, addresses as text and the names; `network-entry.h`, `network-entry.c`, what it creates in `/net`; `error-words.h`, `error-words.c`, an error from the kernel's words.
 - `library/shared/folder-key.h`, `folder-key.c`: a path cleaned as the kernel reads it, and cut into folder and key.
 - `library/shared/calls.h`: the calls that aren't of resources, for the code of any library.
-- Tests: `test/programs/library-res2h.c` with `test/kernel/library-res2h.c`; `test/programs/library-paths.c` with `test/kernel/library-paths.c`; `test/pc/library-names.sh`, what is exported; `test/programs/try-res2h.c`, the try-out, with `say.c` and `test/user/library.py`; `test/programs/library-program.c` and `library-folders.c` with `test/kernel/library-base2h.c`; `test/programs/try-folders.c`; `test/programs/library-process.c` and `library-child.c` with `test/kernel/library-process.c`; `test/programs/try-process.c`; `test/programs/library-input.c` with `test/kernel/library-base2h.c`; `test/programs/try-input.c`; `test/programs/library-settings.c` with `test/kernel/library-settings.c`, and `test/programs/try-settings.c`; `test/programs/library-sound.c` with `test/kernel/library-sound.c`; `test/programs/try-sound.c`.
+- Tests: `test/programs/library-res2h.c` with `test/kernel/library-res2h.c`; `test/programs/library-paths.c` with `test/kernel/library-paths.c`; `test/pc/library-names.sh`, what is exported; `test/programs/try-res2h.c`, the try-out, with `say.c` and `test/user/library.py`; `test/programs/library-program.c` and `library-folders.c` with `test/kernel/library-base2h.c`; `test/programs/try-folders.c`; `test/programs/library-process.c` and `library-child.c` with `test/kernel/library-process.c`; `test/programs/try-process.c`; `test/programs/library-input.c` with `test/kernel/library-base2h.c`; `test/programs/try-input.c`; `test/programs/library-settings.c` with `test/kernel/library-settings.c`, and `test/programs/try-settings.c`; `test/programs/library-sound.c` with `test/kernel/library-sound.c`; `test/programs/try-sound.c`; `test/programs/library-network.c` with `test/kernel/library-network.c` and `library-network-fake.c`; `test/programs/try-network.c`.
 
 ## Decisions
 
@@ -67,3 +68,9 @@ Of `base2h`, the program itself (without `b2h_signal_on`, 9.1.14), starting prog
   - A limit is measured with `uptime` of `/dev/clock`, which stays open from the first wait with one.
   - A stream without a name is created as `.base2h` in the program's own `shared`, under the library's lock, and loses the name at once.
   - `b2h_signal_on` went to 9.1.14. Why: the plan's limit of 1,500 lines.
+- **2027-01-01, Building the network (9.1.11).** (Claude.)
+  - The handles are `b2h_network_handle`, `b2h_network_serve_handle` and `b2h_udp_handle`. Why: the signatures ask for one of each type, without naming them.
+  - An address that is written wrongly is `ERROR_BAD_REQUEST` in all functions, also where the kernel says `ERROR_FILE_BAD_NAME`. Why: the program never sees a path.
+  - `b2h_network_addresses` gives an address in numbers back as it is. Why: the kernel would look for its name instead, and who sends by UDP may have either.
+  - A visitor that another program took is left out, as one that is gone. Why: nobody else can have it.
+  - A connection that somebody removed says `B2H_ENDED`, also if its `settings` were never opened.
