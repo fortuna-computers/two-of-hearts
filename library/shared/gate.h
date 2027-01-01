@@ -2,7 +2,7 @@
 #ifndef GATE_H
 #define GATE_H
 
-#include "calls.h"
+#include "../../kernel/calls.h" /* not the one beside this */
 #include "process-start.h"
 
 /* What the kernel gives to a program, and the program to its libraries. */

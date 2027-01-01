@@ -15,7 +15,7 @@ static void test_ends(void)
     check_ends("r", 7); /* the result of main */
     check_ends("e", 6); /* exit, from inside */
     check_ends("o", 7); /* atexit, in the opposite order */
-    check_ends("m", 7); /* 32 of them, and not one more */
+    check_ends("m", 7); /* 40 of them, which need malloc */
     check_ends("a", 7); /* one that registers another */
     check_ends("_", 5);
     check_ends("q", 8); /* quick_exit */
@@ -82,12 +82,61 @@ static unsigned time_program(const char *name, const char *letter, int times)
     return each;
 }
 
-static void test_program(const char *name)
+static void use_program(const char *name)
 {
     mem_free(program);
     program_name = name;
     program = program_file(name, &program_size);
+}
+
+static void test_program(const char *name)
+{
+    use_program(name);
     check_works("", "", "");
+}
+
+/* ---- malloc, errno and what needs them ---- */
+
+/* free stops the program at a mistake. The log has only the innermost function, which is inside free. */
+static void check_stopped(const char *letter, const char *function)
+{
+    ProcessEnd end = run_program(letter, NULL, NULL);
+
+    check_crashed(&end, " of res2h.1");
+#ifndef ESP_PLATFORM
+    check_crashed(&end, function);
+#else
+    (void)function;
+#endif
+}
+
+static void test_memory(void)
+{
+    use_program("c-memory");
+    for (const char *letter = "r\0z\0a\0c\0l\0n\0t\0e\0o\0s\0h\0"; *letter; letter += 2)
+        check_works(letter, NULL, NULL);
+    check_stopped("2", " in get_meta, "); /* freed twice */
+    check_stopped("m", " in a_crash, "); /* freed in the middle */
+    check_stopped("p", " in a_crash, "); /* written past the end */
+}
+
+static void measure_memory(void)
+{
+    static const struct {
+        const char *letter, *what;
+    } each[] = {
+        { "A", "20,000 times malloc and free of 16 bytes" },
+        { "B", "20,000 times malloc and free of 1 KB" },
+        { "C", "200 times malloc and free of 100 KB" },
+        { "E", "20,000 times errno" },
+    };
+    unsigned nothing = time_program("c-memory", "N", 3);
+
+    for (size_t i = 0; i < sizeof each / sizeof each[0]; i++)
+        log_info("test", "%s: %d us", each[i].what, (int)(time_program("c-memory", each[i].letter, 3) - nothing));
+    ProcessEnd end = run_program("M", NULL, NULL);
+    CHECK(end.reason == PROCESS_FINISHED && end.result > 1024);
+    log_info("test", "the most that malloc gives, in blocks of 64 KB: %d KB", end.result);
 }
 
 static void measure(void)
@@ -118,5 +167,7 @@ void kernel_main(void)
     test_program("c-calculations");
     test_program("c-arithmetic");
     measure();
+    test_memory();
+    measure_memory();
     test_end();
 }

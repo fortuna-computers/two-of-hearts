@@ -6,7 +6,7 @@
 #include "program.h"
 
 #define WRONG 99 /* what it ends with when a function of atexit finds something wrong */
-#define FREE_PLACES 32 /* functions that atexit takes without malloc */
+#define MANY 40 /* functions for atexit: more than the 32 that it takes without malloc */
 
 static int calls; /* of the functions of atexit, in all */
 
@@ -24,7 +24,7 @@ static void needs_calls(int before)
 static void call_first(void) { needs_calls(0); }
 static void call_second(void) { needs_calls(1); }
 static void call_third(void) { needs_calls(2); }
-static void call_last(void) { needs_calls(FREE_PLACES - 1); }
+static void call_last(void) { needs_calls(MANY - 1); }
 static void call_any(void) { calls++; }
 
 /* What is registered while the program is ending is called too, and at once. */
@@ -41,14 +41,14 @@ static int end_in_order(void)
     return atexit(call_third) || atexit(call_second) || atexit(call_first) ? WRONG : 7;
 }
 
-static int end_with_most(void)
+static int end_with_many(void)
 {
     if (atexit(call_last) != 0)
         return WRONG;
-    for (int i = 1; i < FREE_PLACES; i++)
+    for (int i = 1; i < MANY; i++)
         if (atexit(call_any) != 0)
             return WRONG;
-    return atexit(end_wrong) != 0 ? 7 : WRONG; /* there is no place for it */
+    return 7;
 }
 
 static __attribute__((noinline)) void end_inside(void)
@@ -102,7 +102,7 @@ int main(int count, char **args, char **env)
     case 'o':
         return end_in_order();
     case 'm':
-        return end_with_most();
+        return end_with_many();
     case 'a':
         return atexit(register_more) != 0 ? WRONG : 7;
     case '_':

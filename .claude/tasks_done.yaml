@@ -1150,3 +1150,7 @@
   title: "The self-contained part of the C library, inside `res2h.1`"
   parent: "8.2"
   done: 2027-01-01
+- id: "8.2.2"
+  title: "`malloc`, `errno` for each thread, and the library's locks, inside `res2h.1`"
+  parent: "8.2"
+  done: 2027-01-01

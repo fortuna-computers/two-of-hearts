@@ -570,6 +570,8 @@ while (!must_stop)
 
 - **It reads until nothing is left**, with a limit of 0. The function gets nothing from the kernel, and several messages
   may have come for one run. It may also find nothing: a read that was just ending took the message.
+- **It must not call `malloc` or `free`**, nor what uses them: the thread that it interrupts may be
+  [inside them](c-library.md#threads), and it would wait forever.
 - **It never runs inside itself.** What comes while it runs makes it run once more, after it returns.
 - **It may leave by `longjmp`**. The kernel can't see that, so the program must then call `process_on_signal` again:
   until then nothing interrupts it. If something came meanwhile, the function runs at once. Called inside the function,

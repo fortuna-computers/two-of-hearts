@@ -1,6 +1,6 @@
 # musl
 
-The C library for programs, by Rich Felker and others: its headers, and the functions that need no operating system.
+The C library for programs, by Rich Felker and others: its headers, and the functions that need no operating system, with `malloc`.
 How it is built, and what each of our libraries has of it: [C library](../../doc/internals/c-library.md).
 
 - Version: 1.2.5, from https://musl.libc.org/releases/musl-1.2.5.tar.gz
@@ -18,7 +18,7 @@ Everything here is the authors', at its place in musl: don't edit it. The files 
 | `src/` | Only the files that `library/files.mk` builds, and what they include |
 | `tools/mkalltypes.sed` | Makes `bits/alltypes.h` |
 
-Left out: the assembly of `src/string` for x86-64 and AArch64, since the emulator then runs the same code as the Nano;
+Left out: `glue.h` and `malloc.c` of `src/malloc/mallocng`, which are changed, in `library/c/adapted/`; the assembly of `src/string` for x86-64 and AArch64, since the emulator then runs the same code as the Nano;
 the start of programs (`crt`), the loader of Linux (`ldso`), and musl's own `configure` and `Makefile`.
 
 ## Security fixes

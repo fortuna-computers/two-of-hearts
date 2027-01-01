@@ -91,11 +91,11 @@ LIBRARY_CFLAGS := -std=c99 -nostdinc -ffreestanding -fexcess-precision=standard 
                   -fno-strict-aliasing -D_XOPEN_SOURCE=700 -fPIC -fno-stack-protector -Os -g -Wa,--noexecstack
 # $(call musl-headers,FOLDER,PROCESSOR): those that programs get.
 musl-headers = -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic -I$(1)/lib/include -I$(MUSL)/include
-# What depends on the file, $<: others' code isn't written for our warnings, only ours sees the kernel's headers,
-# GCC would turn the loop inside memcpy into a call to memcpy, and what strtol shares with scanf stays inside, since
-# core.1 will have it too, for files.
+# What depends on the file, $<: others' code isn't written for our warnings, only ours sees the kernel's headers
+# (and mallocng, through our glue.h), GCC would turn the loop inside memcpy into a call to memcpy, and what strtol shares
+# with scanf stays inside, since core.1 will have it too, for files.
 library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wall -Wextra -Werror) \
-                     $(if $(filter library/%,$<),-iquote library/shared -iquote kernel) \
+                     $(if $(filter library/% $(MUSL)/src/malloc/mallocng/%,$<),-iquote library/shared -iquote kernel) \
                      $(if $(filter %/memcpy.c %/memmove.c %/memset.c %/memcmp.c,$<),-fno-tree-loop-distribute-patterns) \
                      $(if $(filter %/intscan.c %/shgetc.c %/no-files.c,$<),-fvisibility=hidden)
 # The files of library $(1) for processor $(2), and the object of each in folder $(3).
@@ -133,6 +133,7 @@ LIBRARIES_c-strings := res2h.1
 LIBRARIES_c-ends    := res2h.1
 LIBRARIES_c-calculations := res2h.1
 LIBRARIES_c-arithmetic   := res2h.1
+LIBRARIES_c-memory       := res2h.1
 C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
@@ -200,7 +201,7 @@ $(PROGRAM_LIBRARY): $(call object,$(wildcard library/*.c)) library
 KERNEL   := $(call object,$(filter-out $(NOT_BUILT),\
               $(wildcard kernel/*.c kernel/audio/*.c kernel/bluetooth/*.c kernel/copy/*.c kernel/fs/*.c kernel/input/*.c kernel/input/layouts/*.c kernel/net/*.c kernel/pc-link/*.c kernel/process/*.c kernel/resolver/*.c kernel/screen/*.c kernel/settings/*.c kernel/utilities/*.c kshell/*.c platform/pc/*.c \
                 third_party/fatfs/*.c third_party/monocypher/*.c) platform/shared/edid.c platform/shared/elf-check.c platform/shared/given-memory.c platform/shared/load.c platform/shared/text-grid.c platform/shared/tone.c))
-PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/graphics.c test/pc/text-grid.c test/pc/edid.c test/pc/input.c test/pc/input-stream.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
+PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/graphics.c test/pc/text-grid.c test/pc/edid.c test/pc/input.c test/pc/input-stream.c test/pc/c-pages.c test/pc/disk.c test/pc/card-folder.c test/pc/partition.c test/pc/fat.c \
               test/pc/fat-write.c test/pc/fs-saving.c test/pc/fs.c test/pc/rtc.c test/pc/nvram.c \
               test/pc/sound.c test/pc/audio.c test/pc/network.c test/pc/network-names.c test/pc/net-tcp.c test/pc/net-servers.c test/pc/net-names.c test/pc/net-udp.c test/pc/net-clock.c test/pc/net-wifi.c \
               test/pc/wifi.c test/pc/bt.c test/pc/bluetooth.c test/pc/bt-found.c test/pc/bt-radio.c test/pc/bt-keyboard.c test/pc/code.c test/pc/console.c \
@@ -211,6 +212,8 @@ PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/graphics.c test/pc/text-grid.c tes
               test/pc/kshell-programs.c test/pc/kshell-keys.c test/pc/kshell-edit.c \
               test/pc/kshell-copy.c test/pc/kshell-date.c test/pc/kshell-network.c \
               test/pc/kshell-pair.c)
+# It includes library/c/pages.c, which has musl's lock.h.
+$(BUILD)/test/pc/c-pages.o: CFLAGS += -iquote library/shared -iquote $(MUSL)/src/internal -Dhidden=
 # Not under ThreadSanitizer: they have one thread, and there would take the time of the others.
 FILES    := $(BUILD)/test/pc/files $(BUILD)/test/pc/format $(BUILD)/test/pc/fs-cuts $(BUILD)/test/pc/copy-cuts $(BUILD)/test/pc/pc-link-noise \
             $(BUILD)/test/pc/kshell-editor

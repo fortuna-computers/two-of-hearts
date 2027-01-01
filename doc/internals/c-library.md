@@ -6,6 +6,8 @@ being built in parts: this page says what is there now.
 
 - [The libraries](#the-libraries)
 - [What differs from standard C](#what-differs-from-standard-c)
+- [Memory](#memory)
+- [Threads](#threads)
 - [Where the arithmetic comes from](#where-the-arithmetic-comes-from)
 - [A program that uses it](#a-program-that-uses-it)
 - [How a program starts and ends](#how-a-program-starts-and-ends)
@@ -21,33 +23,71 @@ Only `res2h.1` exists. It names no other library, and has:
 
 | Header | |
 |---|---|
-| `string.h`, `strings.h` | All but `strdup`, `strndup`, `strcoll` and `strxfrm` |
+| `string.h`, `strings.h` | All but `strcoll` and `strxfrm` |
 | `ctype.h` | All but the functions that end in `_l` of other locales: there is only one |
 | `errno.h` | `errno`, and `strerror`, `strerror_r` and `strsignal` of `string.h` |
-| `stdlib.h` | Ending, whole numbers from text (`strtol`, `atoi`), `abs`, `div`, `qsort`, `bsearch`, `rand`, `random`, `drand48` and UTF-8 (`mbtowc`, `wcstombs`), each with its companions. Not yet `malloc`, `strtod`, `getenv` nor `abort` |
+| `stdlib.h` | Ending, whole numbers from text (`strtol`, `atoi`), `abs`, `div`, `qsort`, `bsearch`, `rand`, `random`, `drand48`, UTF-8 (`mbtowc`, `wcstombs`) and [`malloc`](#memory), each with its companions. Not yet `strtod`, `getenv` nor `abort` |
 | `inttypes.h` | All but `wcstoimax` and `wcstoumax` |
-| `search.h` | `lsearch`, `lfind`, `insque`, `remque` |
+| `malloc.h` | `memalign` and `malloc_usable_size`, besides what `stdlib.h` has |
+| `search.h` | All |
 | `wchar.h`, `uchar.h` | Only what turns UTF-8 into characters and back: `mbrtowc`, `wcrtomb`, `mbsrtowcs`, `btowc`, `mbrtoc16` and the like |
 | `setjmp.h` | `setjmp`, `_setjmp`, `longjmp` and `_longjmp`, not `sigsetjmp` |
 
 All of musl's headers are there, so a program that calls anything else compiles, and the linker then says which function
 is missing.
 
-It takes 36 KB of a program's memory on the Nano, where its file has 48 KB. Each running program has its own copy.
+It takes 47 KB of a program's memory on the Nano, where its file has 59 KB. Each running program has its own copy.
 
 ## What differs from standard C
 
 - **Text is always UTF-8.** `MB_CUR_MAX` is 4. The messages are in English. What isn't UTF-8, such as half a
   surrogate or a character written with more bytes than it needs, is an error, `EILSEQ`.
-- **`errno` is one for the whole program**, not for each thread.
-- **`rand`, `random` and `drand48` have no locks**: two threads must not call them at the same time.
+- **`rand` and `drand48` have no locks**: two threads must not call them at the same time.
 - **`strtol` and its companions set `errno` to `EINVAL`** when the text has no number, which C leaves open.
-- **`atexit` takes 32 functions**, and refuses the next ones. `at_quick_exit` too, as in musl. Two threads must not call
-  them at the same time.
+- **`at_quick_exit` takes 32 functions**, and refuses the next ones, as in musl. `atexit` takes as many
+  as there is memory for.
 - **What a file asks to be called at its start or end isn't called**: GCC's `constructor` and `destructor`.
 
-`errno`, the locks and the limit of `atexit` are so until there is `malloc`, which comes with an `errno` and locks for
-threads.
+## Memory
+
+`malloc` is musl's newer one, `mallocng`, on top of [`memory_more`](process.md#more-memory):
+
+| | |
+|---|---|
+| `malloc`, `free`, `realloc`, ... | musl's. Blocks up to 128 KB share pages with others of about the same size |
+| `library/c/pages.c` | Ours: whole pages of 4 KB, for groups of blocks, and for each block over 128 KB |
+| `memory_more` | The kernel's call: pieces of 64 KB, 128 KB and so on |
+
+- **What is freed stays with the program**, for its next `malloc`: the kernel never takes a piece back. So `memory` in
+  [`/proc/12/info`](process.md#in-proc) never goes down.
+- Pages are taken from the smallest free stretch where they fit, so that the large ones stay whole. Those that are side by
+  side are joined, also when two pieces of the kernel are.
+- Without memory it gives NULL, and `errno` is `ENOMEM`. On the Nano, with [memory
+  protection](nano.md#memory-protection), that may be because the program has its 8 areas, though there is memory: a
+  program that only asks for blocks of 64 KB got 10.5 MB.
+- A large block needs a piece that is larger than it, so for the first 3 MB the program gets all the pieces up to 4 MB.
+- **A mistake stops the program.** When a block is freed twice, or at an address in its middle, or something was written
+  just after its end, `free` and `realloc` notice, in most cases, and the program crashes there. The log has only the
+  innermost function, which is inside `free`:
+
+```
+program: ERROR: c-memory (3) crashed: write to 0x0, in a_crash, atomic.h:250 of res2h.1
+```
+
+On the Nano `malloc` with `free` takes about 6 us for 16 bytes, 2 us for 1 KB, and 170 us for 100 KB, most of it to fill
+it with zeros.
+
+## Threads
+
+- **`errno` is each thread's own**, however the thread was started. The library finds it by the thread's number, which it
+  asks of the kernel: about 1 us on the Nano, only when `errno` is used.
+- It has places for 64 threads besides the main one. After that, a new thread takes the place of the oldest one. If that one
+  is still running, it can lose its `errno` once.
+- `malloc`, `atexit`, `at_quick_exit` and `random`, with their companions, can be called by several threads at once.
+  A thread that has to wait for another sleeps 1 ms and tries again (`library/c/lock.c`).
+- **A function of [`process_on_signal`](process.md#being-interrupted) must not call those**, nor what uses them, such as
+  `strdup`. The thread that it interrupts may be inside `malloc`, with its lock, and the function would wait for it
+  forever.
 
 ## Where the arithmetic comes from
 
@@ -108,7 +148,7 @@ library, and a program has its own, in `start.c`.
 | `third_party/musl/` | musl's files, unchanged, and a `README.md` with the version and the security fixes |
 | `library/c/adapted/` | musl's files that are changed here. The first line of each says what |
 | `library/c/` | Ours |
-| `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, and the mark |
+| `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, its calls as functions (`calls.h`), and the mark |
 | `third_party/compiler-rt/` | What GCC calls for `double` and 64 bits, unchanged, with a `README.md` |
 | `library/files.mk` | The libraries of `/rom/lib`, and the files that each is made of: for both platforms, and for one processor only |
 
@@ -149,10 +189,13 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 
 - `test/kernel/c-library.c`, on both: the functions, with `test/programs/c-strings.c` and
   `c-calculations.c`; the arithmetic, with `c-arithmetic.c`; starting and ending, two programs
-  at once and a crash inside the library, with `c-ends.c`.
+  at once and a crash inside the library, with `c-ends.c`; `malloc`, `errno` and what needs them, also
+  with threads and with mistakes, with `c-memory.c`.
+- `test/pc/c-pages.c`: the pages under `malloc` alone, with a false `memory_more`: 100,000 times in random order.
 - `test/programs/c-arithmetic.py` writes what `c-arithmetic.c` compares with, when the tests are built: over 600 pairs
   of numbers, and what Python calculates with them. The program's result is then the line of what was wrong and, in the
   last three digits, the place in the table.
-- The log of `c-library` has the times: starting a program, dividing, sorting.
+- The log of `c-library` has the times: starting a program, dividing, sorting, `malloc`, `errno`; and the most memory that
+  `malloc` gives.
 - `test/user/c-library.py`, on both: with the system's own `/rom`, and the name of the function that crashed.
 - `test/pc/c-library.sh`: no call to Linux, the libraries in the image, and a program without its library.

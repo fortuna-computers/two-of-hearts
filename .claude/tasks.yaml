@@ -139,11 +139,6 @@
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
-        - id: "8.2.2"
-          title: "`malloc`, `errno` for each thread, and the library's locks, inside `res2h.1`"
-          planned: true
-          model: opus
-          needs: ["8.2.1"]
         - id: "8.2.3"
           title: "`core.1` begins: `printf` and files"
           subtasks:

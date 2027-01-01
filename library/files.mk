@@ -13,8 +13,8 @@ LIBRARY_SHARED := library/shared/gate.c library/shared/mark.c
 res2h.1_FILES := $(LIBRARY_SHARED) \
     $(addprefix $(MUSL)/src/string/,bcmp.c bcopy.c bzero.c explicit_bzero.c index.c memccpy.c memchr.c memcmp.c \
         memcpy.c memmem.c memmove.c mempcpy.c memrchr.c memset.c rindex.c stpcpy.c stpncpy.c strcasecmp.c \
-        strcasestr.c strcat.c strchr.c strchrnul.c strcmp.c strcpy.c strcspn.c strerror_r.c strlcat.c strlcpy.c \
-        strlen.c strncasecmp.c strncat.c strncmp.c strncpy.c strnlen.c strpbrk.c strrchr.c strsep.c strsignal.c \
+        strcasestr.c strcat.c strchr.c strchrnul.c strcmp.c strcpy.c strcspn.c strdup.c strerror_r.c strlcat.c strlcpy.c \
+        strlen.c strncasecmp.c strncat.c strncmp.c strncpy.c strndup.c strnlen.c strpbrk.c strrchr.c strsep.c strsignal.c \
         strspn.c strstr.c strtok.c strtok_r.c strverscmp.c swab.c) \
     $(addprefix $(MUSL)/src/ctype/,__ctype_b_loc.c __ctype_get_mb_cur_max.c __ctype_tolower_loc.c \
         __ctype_toupper_loc.c isalnum.c isalpha.c isascii.c isblank.c iscntrl.c isdigit.c isgraph.c islower.c \
@@ -22,11 +22,15 @@ res2h.1_FILES := $(LIBRARY_SHARED) \
     $(MUSL)/src/errno/strerror.c library/c/errno.c \
     $(MUSL)/src/locale/__lctrans.c $(MUSL)/src/locale/c_locale.c \
     $(addprefix $(MUSL)/src/exit/,atexit.c at_quick_exit.c quick_exit.c) \
-    library/c/adapted/exit.c library/c/adapted/_Exit.c library/c/lock.c library/c/no-malloc.c \
+    library/c/adapted/exit.c library/c/adapted/_Exit.c library/c/lock.c \
+    library/c/pages.c library/c/malloc.c library/c/adapted/malloc.c \
+    $(addprefix $(MUSL)/src/malloc/mallocng/,aligned_alloc.c free.c malloc_usable_size.c realloc.c) \
+    $(addprefix $(MUSL)/src/malloc/,calloc.c free.c libc_calloc.c memalign.c posix_memalign.c realloc.c reallocarray.c \
+        replaced.c) \
     $(addprefix $(MUSL)/src/stdlib/,abs.c atoi.c atol.c atoll.c bsearch.c div.c imaxabs.c imaxdiv.c labs.c ldiv.c \
         llabs.c lldiv.c qsort.c qsort_nr.c strtol.c) \
     $(MUSL)/src/internal/intscan.c $(MUSL)/src/internal/shgetc.c library/c/no-files.c \
-    $(addprefix $(MUSL)/src/search/,insque.c lsearch.c) \
+    $(addprefix $(MUSL)/src/search/,hsearch.c insque.c lsearch.c tdelete.c tdestroy.c tfind.c tsearch.c twalk.c) \
     $(addprefix $(MUSL)/src/prng/,__rand48_step.c __seed48.c drand48.c lcong48.c lrand48.c mrand48.c rand.c rand_r.c \
         random.c seed48.c srand48.c) \
     $(addprefix $(MUSL)/src/multibyte/,btowc.c c16rtomb.c c32rtomb.c internal.c mblen.c mbrlen.c mbrtoc16.c mbrtoc32.c \
