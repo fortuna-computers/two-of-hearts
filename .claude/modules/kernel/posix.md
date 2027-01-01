@@ -257,11 +257,10 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - When `exec` fails there was never a child, so the library invents its number, from 1,000,000,000 up, and gives its result to `waitpid`.
   - A `vfork` inside the child's lines is an error.
   - It passes only if it works on the Nano and in the emulator, also with `-O2`.
-- **2026-12-30, What the trial of `vfork` settled (8.1).** (Claude.) It works (`test/programs/vfork.h`; not run yet on AArch64).
+- **2026-12-30, What the trial of `vfork` settled (8.1).** (Claude.) It works (not run yet on AArch64). Since 8.3.1.3 its code is in `library/posix/`, and the trial is gone.
   - "stop" that arrives in `waitpid` ends the program. Why: `waitpid` opens `signals`, so a program that waits for a child couldn't be stopped otherwise.
   - `execv` outside of a child was left out: the library makes it with `process_replace`.
   - The library's functions stay out of their callers (no inlining). Why: with `-O2 -Wextra`, GCC warns there that `vfork` may change variables.
-  - Left for 8.3: `waitpid` of a number that isn't a child, or was already waited for, must be an error, and in the trial waits forever.
 - **2026-12-28, musl's headers and calculations, our code towards the kernel (8.2, 8.3).** (Andre.) The library has musl's headers, musl's functions for whatever doesn't need the OS, and our own functions for whatever does. Why: we write the kernel side with any library, and musl's headers are almost complete, so there are far fewer gaps. The cost: musl expects Linux underneath, so it has to be cut out of `malloc`, threads and `FILE`. Rejected: newlib, which has a ready place for our functions but no headers for sockets, `poll`, `mmap` and terminals; mlibc, NuttX's library and others, looked at only from what Claude knows of them.
 - **2026-12-31, It is musl, headers included (8.2, 8.3).** (Andre, Claude's pick.) Confirms the decision above, which was open again since 2026-12-30. Why: the same library must grow into POSIX (8.3), and musl already has those headers and the threads. The costs: decimals in `long double` ("Open design questions"), and small changes to four headers for vcc (`reports/9.2.md`). Rejected: picolibc, smaller and made for boards like ours, but without most headers for sockets, `poll` and terminals (from what Claude knows of it); mixing two libraries, since each has its own `FILE`, `errno` and basic types.
 - **2026-12-31, Our own programs use files only through our library (8.2, 9.1).** (Andre, Claude's pick.) `fopen` and its companions are for ported software, like POSIX; `printf`, `snprintf`, `malloc` and `strlen` are for everyone. It is a rule for our code: nothing blocks it. Why: one way to use a file, and errors are always the kernel's `Error`. The cost: code from a C book needs changing. Rejected: either one, as the programmer likes.
@@ -440,3 +439,9 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - In `/dev`, where the folder calls everything a folder, `stat` opens what is there to know its type, and `readdir` gives `DT_UNKNOWN`. Why: `/dev/null` isn't a folder, and a listing shouldn't open each thing.
   - `fchmod` is `ENOENT` when the file isn't at its path any more. Why: the marks are the folder's, and another file may have the name.
   - The target of a link with `..` starts from where its folder really is, as in the kernel. Why: `stat` and `open` must find the same file.
+- **2027-01-01, How `posix.1` starts programs (8.3.1.3).** (Claude.)
+  - The actions of `posix_spawn` and the lines of `vfork`'s child work on one copy of the table of descriptors, which belongs to their thread; another thread that wants one waits. Why: the program's own table never changes, so nothing has to be undone.
+  - The current folder is the whole program's: it is changed until the child starts, then put back. `ENOENT` if the program's own folder was removed. Why: it couldn't be put back.
+  - `setpgid` to another group takes a child out of `foreground`. Why: Ctrl-C is for the group in front.
+  - A missing library is `ENOENT` in `errno`, as in Linux.
+  - `posix-programs` is a test of its own. Why: with `posix` it passed the board's limit of 30 s.
