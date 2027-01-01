@@ -17,6 +17,7 @@ Of `base2h`, the program itself (without `b2h_signal_on`, 9.1.14), starting prog
 
 ## Decisions
 
+- **2027-01-01, A connection that was given is taken with `b2h_network_take` (7.32).** (Andre, Claude's proposal.) `b2h_network_take(path, &connection)` opens what another program gave with `res2h_give` and makes a `B2hConnection` of it, finding its settings by the path that the kernel remembers. Why: with only a `Stream`, a worker couldn't use `b2h_network_send`, `_info` or `_end_sending`, in the very example that giving was designed for. The cost: one more function; and what turns out not to be a connection was already taken, so it is closed, with "of another type" (Claude's pick, Andre agreed). Also `B2H_GIVEN` in `B2hFileType`.
 - **2027-01-01, Communication and the pty, what the plan didn't say (9.1.7).** (Claude.)
   - `b2h_memory_open` of a block of size 0 succeeds, with a pointer to nothing. Why: the library passes on what the kernel does; the plan expected an error that the kernel doesn't give (OPEN_QUESTIONS).
   - `b2h_process_register(NULL)` is `ERROR_BAD_REQUEST`.

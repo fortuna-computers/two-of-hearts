@@ -26,7 +26,7 @@ The module `ipc` (tasks 7.6.1, 7.6.2 and 7.33): the names and owners of the stre
 
 ## Giving something open to a running program (7.32)
 
-Designed, not built. A program gives a stream, block or database that it has open to another that already runs, by putting it in a `shared` folder. Here a server hands a visitor to a worker, program 20:
+Designed and planned (7.32.1, 7.32.2), not built. A program gives a stream, block or database that it has open to another that already runs, by putting it in a `shared` folder. Here a server hands a visitor to a worker, program 20:
 
 ```
 server 12                                                worker 20
@@ -40,12 +40,10 @@ server 12                                                worker 20
 - **Where**: in any `shared`, of the system, a program or a thread; elsewhere "not supported". A name that exists is an error, never replaced. In the receiver's own `shared` the giver may end at once, and what was not taken ends with the receiver. In the giver's, the giver must still run when it is opened.
 - **Never taken**: the name keeps it open. It is closed when the owner of the folder ends or somebody removes the name; in `/shared`, only then or at a restart.
 - **Opened in the wrong way** (a stream as a block, or to write what the giver could only read): an error, and the thing stays for the right program.
-- **Listing** shows the type `given`, and whether it is a stream, block or database, and doesn't take it. Kshell and the PC tool see it there and can't open it.
+- **Listing** shows the type `given`, and in `open_as` whether it is a `stream`, `block` or `database`, and doesn't take it. Who subscribed to the folder hears when something is put there or taken. Kshell and the PC tool see it there and can't open it.
 - **`res_info`** gives the path that the giver opened, not the one in `shared`.
-- **In `res2h`** it is `res2h_give`, part of the same task.
+- **In `res2h`** it is `res2h_give`; a given connection is taken with `b2h_network_take` (`base2h.md`).
 - **POSIX** (8.3): for `SCM_RIGHTS` the library puts it in `/shared`, since it doesn't know who will read the message, and sends the path. If that message is never read, the thing stays open until a restart.
-
-For the plan: closing what was never taken may save a file, so it can't happen under `ipc`'s lock; the name of the value that tells stream, block or database; the numbers of the errors; and what opening a pipe's writing end without `OPEN_WRITE` gives.
 
 ## Decisions
 
@@ -112,3 +110,10 @@ For the plan: closing what was never taken may save a file, so it can't happen u
 - **2027-01-01, `res_give(handle, path)` gives something open (7.32).** (Andre, Claude's pick.) A new call, in our C library too as `res2h_give`. It takes a stream, a block or a database; the giver keeps its own handle and closes it when it wants. The other program uses `stream_open` and its sisters. Why: the documents already say that a parent "gives" things to its child. Rejected: `res_share`, which suggests that many programs can open it.
 
 - **2027-01-01, The small choices of giving (7.32).** (Claude's picks, Andre agreed.) Where it can be put, a name that exists, what was never taken, opening it in the wrong way, the type `given`, and the path of `res_info`: in "Giving something open to a running program (7.32)". Kshell and the PC tool can't open what is given. Why: looking around would take it from the program that it is for.
+
+- **2027-01-01, What the plan of giving decided (7.32).** (Claude's picks, Andre agreed.)
+  - Errors of `res_give`: a wrong handle is "bad request", a listing of keys "of another type", a name taken "file exists", and outside a `shared` or inside a pty's folder "not supported".
+  - Errors of opening what was given: another type is "of another type"; to write, when the giver could only read, "read only"; to empty it or write at its end, "not supported", since the giver has already opened it. The thing stays.
+  - The writing end of a pipe opened without `OPEN_WRITE` is given anyway, and reading it fails. Why: it is the same open thing as the giver's, where a read fails too, and it needs no special case.
+  - When the owner of the folder ends, unsaved changes of what nobody took are saved, and an error goes to the log. Why: the giver may have closed its own handle, whose close said OK.
+  - Removed by hand, they are thrown away, if nobody else has it open. Why: the removal has the folder's turn to write, and saving a database of the same folder would wait for it for ever.

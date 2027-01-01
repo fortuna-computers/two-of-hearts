@@ -16,7 +16,7 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - **The way to the shell** (order of Andre, 2026-12-31; all planned): 9.1 (`res2h` and `base2h`), next 9.1.6; then the rest of 8.2; the terminal (7.30); the shell (11.10); init (11.9.2). The terminal, the shell and init need 9.1 only up to 9.1.8.
 - **Screen:** 14.9.4, a bar that moves, for Andre to look at, is ready for `/dev`; 14.11 (screenshots in the PC tool) for `/planning`. The game mode is 14.3, 14.6 and 14.7.
 - **Sound files:** `soundfiles.1` is in `/rom/lib`, with WAV (10.2), MP3 (10.3), MOD (10.4) and MIDI (10.6); 10.5 and 10.7, planned, add the others, and `play` (11.3) waits for them.
-- **Giving something open to a running program** (7.32, `res_give`): designed, ready for `/planning`. The POSIX library (8.3) needs it.
+- **Giving something open to a running program** (7.32, `res_give`): planned, ready for `/dev` (7.32.1, then 7.32.2). The POSIX library (8.3) needs it.
 - **To design:** the POSIX library (8.3), after 7.32 and 9.1; and the compiler on the board: vcc works on the Nano (9.2), and `/design 9` starts from "For the design" in `reports/9.2.md`.
 
 ## Watch out
