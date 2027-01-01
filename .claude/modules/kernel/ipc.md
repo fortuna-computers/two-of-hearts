@@ -1,6 +1,6 @@
 # ipc
 
-The module `ipc` (tasks 7.6.1 and 7.6.2): the names and owners of the streams, blocks and databases that programs create to communicate. Their contents are the resolver's (`resolver.md` "Streams", "Blocks", "Databases"). The design: DECISIONS "The module `ipc` owns what programs create to communicate".
+The module `ipc` (tasks 7.6.1, 7.6.2 and 7.33): the names and owners of the streams, blocks and databases that programs create to communicate. Their contents are the resolver's (`resolver.md` "Streams", "Blocks", "Databases"). The design: DECISIONS "The module `ipc` owns what programs create to communicate".
 
 ```
 /shared/                      stays until somebody removes it, or a restart
@@ -72,3 +72,10 @@ The module `ipc` (tasks 7.6.1 and 7.6.2): the names and owners of the streams, b
   - Backspace, Ctrl-U, Ctrl-W and Ctrl-D edit a line, of at most 4,096 bytes. What nobody reads is kept up to there, then dropped, so the terminal never waits for a program.
   - What else Linux's terminals have waits for the POSIX library (8.3).
   - From the plan, not discussed (Claude): a listing tells its type as `folder`; one read gives at most one line; a tab is echoed as one space.
+
+- **2026-12-31, What the plan of the pty left open (7.33).** (Claude's.)
+  - The last place of `input` is for Enter or Ctrl-D, with or without `lines`. Why: a line that is too long can always be finished, also if keys filled it before.
+  - When `lines` changes, either way, a read of lines stops at what was typed until then. Why: keys typed for an editor don't become the beginning of the shell's next line.
+  - With `replace`, a pty and an ordinary folder never take each other's place. Why: both tell the type `folder`, so a wrong name would throw a pty away, which isn't even empty.
+  - Ctrl-W takes a tab as a space. Without `lines` the echo of Enter is `^M`, since the byte is `\r` and isn't changed.
+  - The three things in a pty are freed together, by their last user, and not one by one as streams are. Why: one lock and one piece of memory for the two rings, which each byte typed may touch.

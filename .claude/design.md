@@ -614,7 +614,7 @@ What shows a text program's output and gives it the keys (7.30). In discussion s
 - **A pty is a folder in the terminal's own `shared`**, `/proc/7/shared/pty1` (2026-12-31, Claude's proposal, Andre agreed): the one of DECISIONS "A terminal is a standard folder". Andre saw that ptys have nothing to do with `/dev/screen`, where they were at first. Since later the same day it is a type of its own in the kernel, which does the line discipline (`modules/kernel/ipc.md` "The line discipline is in the pty, in the kernel (7.33)"). It has:
   - `input`: a stream with what is typed, which the shell reads.
   - `output`: a stream with what the shell writes, text with codes, which the terminal reads.
-  - `settings`: a database with `columns`, `rows`, `echo` and `lines` (whole lines or single keys), and those of `plans/7.33.md`.
+  - `settings`: a database with `columns`, `rows`, `echo` and `lines` (whole lines or single keys), and those of `doc/internals/pty.md` "settings".
   - Why two streams: they are the kernel's ordinary ones, and a test can type into one and read the other. Rejected: one stream, as in Linux, which needs a new kind with two ends, and a rule about who has which. The grid of characters isn't here: that is between the terminal and what shows it.
   - It ends with the terminal, even by a crash, and who reads or writes its streams gets `ERROR_GONE`. An editor subscribes to `settings` to hear of a new size.
   - Rejected: `/shared/pty1`, a shorter path and all in one place, but it would stay after a crash of the terminal, with a shell that waits for ever.
