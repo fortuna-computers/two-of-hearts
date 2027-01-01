@@ -9,11 +9,11 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - **PC link and test tools (3), kshell (4), emulator (6):** done. Pictures in the PC tool and in the user tests are 14.11 and 14.12.
 - **Drivers on the Nano (5):** all work, also USB and Bluetooth keyboards, the monitor and Wi-Fi. Left: the Bluetooth mouse (5.8.6, waits for Andre's check) and Ethernet (5.10.6, with Andre).
 - **Kernel modules (7):** files, resources, processes, settings, input, audio, network, Bluetooth, pty and the screen (`/dev/screen`, two pictures, screenshots) are built. Left on the Nano: `net` over real Wi-Fi (7.15.10) and pairing by the OS (7.16.5, with Andre).
-- **Programs:** they load with shared libraries (8.5), and `/rom/lib` has the first one, `res2h.1`, with the strings of the C library, `exit` and `atexit` (8.2.1.1; `doc/internals/c-library.md`). The kernel starts `/rom/bin/init` (11.9.1), which no image has yet.
-- **Tests:** the full battery was all green at 7bcfed0, the board's too. 2.14, 3.11, 5.10.5, 7.33, 14.9.3, 11.9.1 and 8.2.1.1 came after it, and ran only part of the board's tests. The board's list took 488 s, over the goal of 300.
+- **Programs:** they load with shared libraries (8.5), and `/rom/lib` has the first one, `res2h.1`, with the part of the C library that only calculates: strings, `strtol`, `qsort`, UTF-8, `setjmp`, `double` on the Nano, `exit` (8.2.1; `doc/internals/c-library.md`). The kernel starts `/rom/bin/init` (11.9.1), which no image has yet.
+- **Tests:** the full battery was all green at 7bcfed0, the board's too. 2.14, 3.11, 5.10.5, 7.33, 14.9.3, 11.9.1, 8.2.1.1 and 8.2.1.2 came after it, and ran only part of the board's tests. The board's list took 488 s, over the goal of 300.
 
 ## Next
-- **The way to the shell** (order of Andre, 2026-12-31; all planned): 8.2.1.2 (calculations) and 8.2.2 (`malloc`), in `res2h.1`; then 9.1 (`res2h` and `base2h`); then the rest of 8.2; the terminal (7.30); the shell (11.10); init (11.9.2). The terminal, the shell and init need 9.1 only up to 9.1.8.
+- **The way to the shell** (order of Andre, 2026-12-31; all planned): 8.2.2 (`malloc`), in `res2h.1`; then 9.1 (`res2h` and `base2h`); then the rest of 8.2; the terminal (7.30); the shell (11.10); init (11.9.2). The terminal, the shell and init need 9.1 only up to 9.1.8.
 - **Screen:** 14.9.4, a bar that moves, for Andre to look at, is ready for `/dev`; 14.11 (screenshots in the PC tool) for `/planning`. The game mode is 14.3, 14.6 and 14.7.
 - **Sound files** (10.2 to 10.7, planned) wait for 9.1.1, and `play` (11.3) for them.
 - **To design:** the POSIX library (8.3), after 9.1; and the compiler on the board: vcc works on the Nano (9.2), and `/design 9` starts from "For the design" in `reports/9.2.md`.
@@ -22,12 +22,13 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - **`make test-small` has nothing left**, 165 KB of 165: a task that adds memory to the kernel probably fails there, until Andre decides (OPEN_QUESTIONS).
 - On the Nano kshell sometimes opens by itself about 1 s after the start, and a user test that runs alone then hangs: `scripts/pc-link.py --nano kshell exit`, or a reset, frees it (OPEN_QUESTIONS).
 - `user/programs` hangs now and then on the board: run it again (OPEN_QUESTIONS).
+- `screen` fails in most runs of `make test-threads` (OPEN_QUESTIONS).
 - Two suites of tests at once on the Raspberry Pi make tests fail that pass alone, also for lack of room in `/tmp`.
 - `test/run.sh` starts all with SIGINT ignored: a test that needs Ctrl-C sets its handler.
 - A Bluetooth or Wi-Fi of the Nano that falls silent may be out of internal memory (5.12). Connections that nobody reads no longer cause it, over Wi-Fi.
 - The board may hold an older kernel: `make nano-flash` brings it up to date. Its C6 has the firmware of 2.12 (`tasks/2.12.md`).
 - For the next `/dev` that touches `kernel/platform.h`: the comment of `code_set_interrupt` still says "not supported: on the Nano"; it is only so without memory protection.
-- **Still missing: `make test` on the Raspberry Pi (AArch64)** since the trials 8.1 (`vfork`) and 8.7 (`posix-threads`) and the new loader (8.5.1 to 8.5.3).
+- **Still missing: `make test` on the Raspberry Pi (AArch64)** since the trials 8.1 (`vfork`) and 8.7 (`posix-threads`), the new loader (8.5.1 to 8.5.3) and the C library, whose `setjmp` is other code there (8.2.1).
 
 - A new header in `library/c/adapted/`: build once with `CCACHE_RECACHE=1 make`, or `ccache` gives back the old objects.
 

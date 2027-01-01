@@ -303,6 +303,11 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - The C code of `memcpy` and `memset` on the PC too, not musl's assembly. Why: the emulator tests what the Nano runs.
   - Never compiled with the memory checks or ThreadSanitizer. Why: `strlen` reads a whole word, beyond the end of the text.
   - The mark of a library is in `library/shared/`, one for the tests' libraries and the real ones.
+- **2027-01-01, The calculations in `res2h.1`, as built (8.2.1.2).** (Claude.)
+  - `compiler-rt`'s `fp_mode.c` is the one for all processors, so `double` always rounds to the nearest. Why: with RISC-V's only adding and subtracting would follow `fesetround`, and the rest not.
+  - All that GCC may call for 64 bits is there, also what nothing uses yet. Why: the other libraries and programs count on `res2h.1` for it. It is 7 KB in all.
+  - `library/files.mk` has lists for one processor only. Why: `setjmp` is assembly, and only the Nano needs `compiler-rt`.
+  - The test of CVE-2026-40200 compares the addresses of items that aren't there, and leaves with `longjmp`. Why: it takes 11 million items.
 - **2026-12-31, What of the C library is in `res2h.1`, from planning (8.2.1).** (Claude's picks, Andre agreed.) Where it differs from the entries on the slices and on the small choices, this one holds. Checked by compiling musl for the P4: this part needs nothing from the rest.
   - Every program loads `res2h.1`; `core.1` only if it uses something of it, which the linker sees. Why: our own programs that don't print need no `printf`. Before, `core` was always linked.
   - `exit` and `atexit` are in `res2h.1`, and `core.1` registers what writes its buffers with `atexit` when it starts. Why: `res2h.1` can't know `FILE`, and what is registered first runs last.
