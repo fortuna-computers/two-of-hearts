@@ -878,6 +878,7 @@ The tests `wifi`, `wifi:join`, `wifi:use` and `wifi:restart` need a real network
 `bringup/wifi/network.txt` and its password in the second. Git ignores that file. `make nano-tests` puts it in
 the test, never in the kernel. Without it the tests only say `SKIPPED` in the log, and pass. The internet is
 used if it is there. From a script as in [USB](#stopping), `wifi:dead` holds the C6 in reset while joined.
+[`make nano-speed`](#the-networks-speed) uses the same network, and fails without the file.
 
 ## Network
 
@@ -906,7 +907,11 @@ itself, and any other address is `ERROR_NETWORK_UNREACHABLE`. An IPv6 address, a
 | One UDP message | 65,507 bytes. From another computer only up to 1472: lwIP throws away those that come in pieces |
 
 - **Memory.** The data is in the PSRAM. The start takes 10 KB of internal memory, once.
-- **Speed.** On `127.0.0.1`, 1 MB each way at the same time takes 0.25 s.
+- **Data that isn't read** is the exception, over Wi-Fi: it waits in the internal memory, up to 69 KB for each
+  connection. With three such connections at once what the C6's link needs runs out: the C6 falls silent
+  ([When it fails](#when-it-fails)), and the network is gone.
+- **Speed.** On `127.0.0.1`, 1 MB each way at the same time takes 0.25 s. Over Wi-Fi, near the access point, about
+  4 MB/s from the Nano and 5 to it, or 2 and 3 at the same time. A ping to it takes 3.5 ms, and 7.5 while it sends.
 - **An old connection** stays in lwIP for 2 minutes after its end, 200 bytes, at most 64 with the open
   ones. A new one takes the place of the oldest if needed, or of one between the same two ports.
 
@@ -1092,6 +1097,8 @@ drivers  test/kernel/drivers.c   fresh
 - `reset`: the board is reset before it, which also erases what a restart keeps, such as the time.
 - `restarted`: the board is always restarted before it, so that the test sees what a restart keeps.
 - `restarts`: the test restarts the board by itself, and fails if it doesn't. It is `fresh` too.
+- `by-hand`: compiled for the board, but neither `make nano-test` nor `make test-all` runs it. It has a command of
+  its own, such as [`make nano-speed`](#the-networks-speed).
 - `skip`: not for the board, because it checks nothing that depends on the board. The emulator runs it.
 - `not-threads`, alone or before another mark: not for [`make test-threads`](emulator.md#tests). The board
   ignores it.
@@ -1114,6 +1121,33 @@ in the list. `test/nano/` is for what only the board has. A new test is a file w
 `python3 test/pc/pc-link.py --nano [PORT]` tests the PC link on the board. It isn't in the list,
 since it needs the OS there, and not the tests: run `make nano-flash` first. It starts programs of
 `build/nano/programs`, which `make nano-tests` compiles.
+
+### The network's speed
+
+```sh
+make nano-speed                   # about a minute
+make nano-speed ARGS=--damage     # tests the checker: one byte is changed
+make nano-speed ARGS=--stalled    # the internal memory that unread data takes
+```
+
+It measures [the driver `network`](#network) over Wi-Fi, against this PC, which must reach
+[the test's network](#the-tests-network). `test/nano/network-speed.py` runs the test `network-speed` over the PC
+link and exchanges data with it through `bringup/wifi/pc.py`, 10 s each way and then both, every byte checked. It
+also sends 50 pings while the board is idle and 50 while it sends, and shows the free internal memory.
+
+```
+send, 10 s
+  to PC     43.99 MB   4.40 MB/s  wrong bytes: 0
+ping while sending: 7.6 ms on average, 16.9 the worst, 50 of 50 answered
+internal RAM after send: 253007 bytes free, 214003 of them for DMA, 224360 at the lowest so far
+```
+
+It ends with `RESULT: ok` if no byte was wrong and no connection was lost, whatever the speed. One run says little:
+the same program varied from 3.0 to 5.5 MB/s within an hour.
+
+- `--damage` must count one wrong byte, and so end with `RESULT: failed`.
+- `--stalled` opens up to three connections that the test never reads, and fills each. Today it ends with
+  `RESULT: failed` at the third, because [the C6 falls silent](#network).
 
 A test leaves what it created in the kernel behind, such as threads and parts, so it can't count on finding the
 kernel as it started, unless it is `fresh`. Its own variables always start as they should.

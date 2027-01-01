@@ -14,15 +14,8 @@
 #include "nano.h"
 #include "network.h"
 #include "network-common.h"
+#include "real-network.h"
 #include "test.h"
-
-/* The build puts it only in this test, never in the kernel. */
-static const char network_file[] = {
-#if __has_include("../../bringup/wifi/network.txt")
-#embed "../../bringup/wifi/network.txt" suffix(,)
-#endif
-    '\0'
-};
 
 #define COMES_US (32 * 1000 * 1000) /* a join takes at most 30 s */
 #define MEMORY_SLACK 2048
@@ -30,7 +23,6 @@ static const char network_file[] = {
 #define SEARCH_S 4
 
 static Driver *const list[] = { &network_driver.common, &c6_driver, &wifi_driver.common, NULL };
-static char name[33], password[65];
 
 /* ---- The module ---- */
 
@@ -138,24 +130,6 @@ static Device *wait_device(void)
     if (!d)
         test_end();
     return d;
-}
-
-/* False without the file. */
-static bool read_network(void)
-{
-    const char *second = strchr(network_file, '\n');
-
-    if (!second)
-        return false;
-    second++;
-    size_t length = strcspn(network_file, "\r\n"), password_length = strcspn(second, "\r\n");
-    if (length == 0 || length >= sizeof name || password_length == 0 || password_length >= sizeof password) {
-        CHECK(!"network.txt has a name and a password that fit");
-        return false;
-    }
-    memcpy(name, network_file, length);
-    memcpy(password, second, password_length);
-    return true;
 }
 
 static bool has_address(void)

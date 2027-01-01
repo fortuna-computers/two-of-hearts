@@ -44,7 +44,7 @@ class Test:
             if found := re.fullmatch(r"silent for (\d+) s", self.expects[-1]):
                 self.silent = int(found[1])
                 self.expects.pop()
-        elif self.mark not in ("", "fresh", "reset", "restarted", "restarts", "skip"):
+        elif self.mark not in ("", "fresh", "reset", "restarted", "restarts", "by-hand", "skip"):
             raise LinkError(f"{LIST}: {self.name}: unknown mark: {self.mark}")
 
 
@@ -53,7 +53,7 @@ def choose_tests(names):
     also be only one of a file, such as user/programs:stuck."""
     lines = LIST.read_text().splitlines()
     tests = [Test(line) for line in lines if line.strip() and not line.startswith("#")]
-    tests = [test for test in tests if test.mark != "skip"]
+    tests = [test for test in tests if test.mark not in ("skip", "by-hand")]
     user_names = user_test.list_names()
     chosen = [name for name in user_names if not names or name.startswith(tuple(names))]
     for name in names:

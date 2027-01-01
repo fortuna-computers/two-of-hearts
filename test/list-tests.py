@@ -6,7 +6,7 @@ Usage: list-tests.py [--nano] --names  prints their names, one on each line, in 
        list-tests.py --names-threads   as --names, without those with the mark not-threads
 
 Without --nano they are the emulator's: all but those of test/nano. With it, the board's: all but
-those with the mark skip."""
+those with the mark skip. Those with the mark by-hand are in it: the board's build needs them."""
 import pathlib
 import sys
 

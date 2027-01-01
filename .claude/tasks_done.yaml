@@ -1137,3 +1137,7 @@
   title: "`res2h.1` begins: the first real library, in `/rom/lib`, with strings, and how a program starts and ends"
   parent: "8.2.1"
   done: 2026-12-31
+- id: "5.10.5"
+  title: The network's speed through the OS, over Wi-Fi
+  parent: "5.10"
+  done: 2026-12-31

@@ -229,7 +229,7 @@ VERSION := $(shell git describe --always --dirty 2>/dev/null || echo unknown)
 .PHONY: all run screenshot test test-threads run-thread-tests test-memory run-memory-tests \
         test-small run-small-tests small-tests test-small-build \
         test-all test-build thread-tests test-threads-build memory-tests test-memory-build \
-        clean FORCE nano nano-tests nano-flash nano-log nano-kshell nano-test
+        clean FORCE nano nano-tests nano-flash nano-log nano-kshell nano-test nano-speed
 .SECONDARY:
 
 all: $(BUILD)/emulator $(BUILD)/rom.img $(BUILD)/libpc-link.so
@@ -532,8 +532,8 @@ $(NANO)/test-objects/alone/%.o: %.c $(NANO)/test-objects/flags
 	@mkdir -p $(@D)
 	$(NANO_TEST_CC) -MMD -MP -c -o $@ $<
 
-# It has the name and the password of a real network inside, when there is one.
-$(NANO)/test-objects/alone/test/nano/wifi.o: $(wildcard bringup/wifi/network.txt)
+# They have the name and the password of a real network inside, when there is one.
+$(addprefix $(NANO)/test-objects/alone/test/nano/,wifi.o network-speed.o): $(wildcard bringup/wifi/network.txt)
 
 $(NANO)/test-objects/test/%.o: $(NANO)/test-objects/alone/test/%.o $(NANO_TEST_COMMON) $(NANO)/programs.made scripts/embed-programs.py
 	@mkdir -p $(@D)
@@ -553,6 +553,12 @@ NANO_TEST = @$(IDF_ENV) && python scripts/pc-link.py --nano --port $(PORT) test
 
 nano-test: nano-tests $(BUILD)/libpc-link.so
 	$(NANO_TEST) $(TESTS)
+
+# How fast the network is through the driver, over Wi-Fi, against this PC. ARGS=--damage tests its checker,
+# and ARGS=--stalled shows what data that nobody reads costs.
+nano-speed: nano-tests $(BUILD)/libpc-link.so
+	@scripts/board-lock.sh check
+	@$(IDF_ENV) && python test/nano/network-speed.py --port $(PORT) $(ARGS)
 
 # The two halves of it, so that test-all can time them apart.
 nano-test-flash: nano-tests $(BUILD)/libpc-link.so

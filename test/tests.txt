@@ -3,6 +3,7 @@
 #   reset  the board is reset before it, which also erases what a restart keeps
 #   restarted  the board is always restarted before it, so the test sees what a restart keeps
 #   restarts   it restarts the board itself, which is fresh before it
+#   by-hand  built for the board, but never run by these: its own command does it (nano.md "Tests")
 #   skip   not for the board: it checks nothing that depends on it, and the PC runs it
 #   not-threads  not for make test-threads. Another mark may follow it
 #   expects=TEXT | TEXT...  it must end in a kernel crash. The first text is in the CRASH line, the
@@ -209,6 +210,7 @@ wifi                test/nano/wifi.c                    fresh
 wifi:join           test/nano/wifi.c                    fresh
 wifi:use            test/nano/wifi.c                    fresh
 wifi:restart        test/nano/wifi.c                    fresh
+network-speed       test/nano/network-speed.c           by-hand
 sd                  test/nano/sd.c                      fresh
 drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
 drivers-empty       test/kernel/drivers-empty.c         fresh

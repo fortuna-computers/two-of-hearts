@@ -67,12 +67,6 @@
     - id: "5.10"
       title: Network and Wi-Fi on the Nano
       subtasks:
-        - id: "5.10.5"
-          title: The network's speed through the OS, over Wi-Fi
-          designed: true
-          planned: true
-          model: opus
-          needs: ["5.10.4"]
         - id: "5.10.6"
           title: "Nano: Ethernet, with BOOT working while no cable is in"
           designed: true
