@@ -25,7 +25,8 @@ still change. Of `screen`, all but the second picture and the windows is built. 
 The filled drivers are those of the [emulator](emulator.md), except `i2c_bus`, which only the [Nano](nano.md) has. Of the
 others, the Nano lacks only `wifi`. Of the userland, only small test programs exist; they can start each other by the path of their file, and use streams.
 
-The libraries are in levels, each on the one below. None is built yet, except `beep` (`library/`):
+The libraries are in levels, each on the one below. Of them there are `beep` (`library/`) and the first functions of the
+standard [C library](c-library.md), in `res2h.1`:
 
 - **`res2h`**, the resource library, manages resources; its functions `res2h_` do only that. A resource has a full path, and is a stream, a block or a
   database. The library opens, reads, writes, closes, moves and copies them. It is nearly the kernel's calls.
@@ -83,6 +84,7 @@ at the end of the page.
 - [System](system.md): `/dev/clock`, `/dev/power`, `/dev/random`, `/dev/null` and `/dev/log`, and where the time comes from
 - [Bluetooth](bluetooth.md): `/dev/bluetooth`: the start without a keyboard, searching, pairing, how the NVRAM keeps what is paired, and the settings
 - [I2C](i2c.md): `/dev/i2c`, the chips on the I2C bus: their registers, and plain bytes
+- [C library](c-library.md): musl in `/rom/lib`, what it has now, and how a program uses it, starts and ends
 - [Kernel calls](calls.md): what programs ask of the kernel, by number
 - [Init](init.md): how the kernel starts the first program, and what it does when that ends
 - [Kshell's code](kernel-kshell.md): how kshell opens, its parts, and how to add a command

@@ -239,7 +239,8 @@ and the log has `the time is lost, until it is set`. It can't be set to a time b
 it. A program can touch only [its own memory](#memory-protection).
 
 A program is an ELF file of 32 bits for RISC-V, linked as `make nano-tests` links those of
-`test/programs/` and `test/libraries/` into `build/nano/programs/`. Nothing in it is believed before it is checked.
+`test/programs/` and `test/libraries/` into `build/nano/programs/`. Those of the [C library](c-library.md) are in
+`build/nano/lib/`. Nothing in it is believed before it is checked.
 
 ### Loading
 

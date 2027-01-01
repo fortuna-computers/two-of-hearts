@@ -148,11 +148,6 @@
         - id: "8.2.1"
           title: "The self-contained part of the C library, inside `res2h.1`"
           subtasks:
-            - id: "8.2.1.1"
-              title: "`res2h.1` begins: the first real library, in `/rom/lib`, with strings, and how a program starts and ends"
-              planned: true
-              model: opus
-              needs: ["7.8", "8.5"]
             - id: "8.2.1.2"
               title: "`res2h.1`: calculations, UTF-8, `setjmp`, and the arithmetic of 64 bits and `double`"
               planned: true

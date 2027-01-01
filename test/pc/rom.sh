@@ -69,6 +69,23 @@ refuse "No such file" --version 1 "$tmp/none" "$tmp/refused.img"
 refuse "needs --version" "$tree" "$tmp/refused.img"
 refuse "needs --version" --version 1 --version-from "$tmp/version.h" "$tree" "$tmp/refused.img"
 
+# --add: in a folder that is there, in others that aren't, and the order is still that of the names.
+echo 'added' >"$tmp/added"
+touch -d '2026-01-02 03:04:05 UTC' "$tmp/added"
+pack "$tree" "$tmp/added.img" --add "folder/a=$tmp/added" --add "new/inside/b=$tmp/added" --add "new/c=$tmp/added"
+added=$("$make_rom" --list "$tmp/added.img") || fail "--list refused an image with added files"
+[ "$(awk 'NR > 1 { print $5 }' <<<"$added" | tr '\n' ' ')" = 'folder folder/a folder/file link new new/c new/inside new/inside/b ' ] ||
+    fail "--add: $added"
+grep -q '^folder  *2 2026-01-02 03:04:05 new$' <<<"$added" || fail "--add: a new folder: $added"
+refuse "folder/file is already in the image" --version 1 --add "folder/file=$tmp/added" "$tree" "$tmp/refused.img"
+refuse "folder is already in the image" --version 1 --add "folder=$tmp/added" "$tree" "$tmp/refused.img"
+refuse "link is already in the image" --version 1 --add "link/a=$tmp/added" "$tree" "$tmp/refused.img"
+refuse "a is already in the image" --version 1 --add "a=$tmp/added" --add "a=$tmp/added" "$tree" "$tmp/refused.img"
+refuse "$tmp/none isn't a file" --version 1 --add "a=$tmp/none" "$tree" "$tmp/refused.img"
+for wrong in "a" "=$tmp/added" "/a=$tmp/added" "a//b=$tmp/added" "../a=$tmp/added"; do
+    refuse "not like lib/name=FILE" --version 1 --add "$wrong" "$tree" "$tmp/refused.img"
+done
+
 # What the Nano's build uses.
 echo '#define VERSION "1.0"' >"$tmp/version.h"
 "$make_rom" --version-from "$tmp/version.h" --max-size "$(printf '0x%x' "$size")" \

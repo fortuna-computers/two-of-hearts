@@ -22,6 +22,7 @@ and start the emulator again. For the Nano, run `make nano-flash`.
 - `rom/settings` has the defaults of [the settings](settings.md#the-two-layers), a file for each database.
 - A link stays a link, with the same target.
 - What starts with a dot is left out.
+- `/rom/lib`, with the [libraries of programs](c-library.md), isn't in `rom/`: the build makes it, and adds it with `--add`.
 
 `make` writes the image to `build/pc/rom.img`, beside the emulator, which finds it there.
 `make run ROM=<file>` uses another one. A running emulator keeps the image it started with.
@@ -39,7 +40,10 @@ scripts/make-rom.py --list rom.img             # checks one and prints its files
   writes.
 - `--header FILE` also writes a C header with the image's `table_crc`, as `ROM_TABLE_CRC`. The
   tests use it to check that they have the image they were built with.
-- If nothing changed, the image isn't written.
+- `--add PATH=FILE`, as often as needed, also puts a file of another place in the image, such as
+  `--add lib/res2h.1=build/pc/lib/res2h.1`. Folders that aren't there are made, with the file's date. A path that is
+  already in the image, or a file that isn't there, is refused.
+- If nothing changed, the image isn't written. Otherwise the script says how many bytes it has.
 - It refuses, naming the file, anything but files, folders and links, a name that isn't UTF-8
   or has more than 255 characters, and a link's target of more than 1,023 bytes.
 

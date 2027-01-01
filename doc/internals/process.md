@@ -70,7 +70,7 @@ change it, and nobody else sees that. The kernel doesn't look at what the texts 
 Together they take at most `ARGUMENTS_SIZE`, [16 KB](platform.md#platform_limitsh), counting the struct,
 an address for each text, and the zero at its end. They come out of the program's stack.
 
-The code that is linked into each program (`test/programs/start.c`, until there is a library) calls
+The code that is linked into each program (`library/c/start.c`, or `test/programs/start.c` in the tests without the C library) calls
 `main(argc, argv)` with them. There, `process_own()` returns the `ProcessStart`.
 
 ## Libraries
@@ -104,7 +104,7 @@ platform: ERROR: cannot load hello: none of its libraries has add
 "It" is the program. After the colon there is also `is for another platform`, `is a program, not a library`,
 `is not a file`, `more than 16 libraries`, or the [`error_text`](drivers.md#error_text) of reading it.
 
-`/rom/lib` has no library yet.
+`/rom/lib` has the [C library](c-library.md), of which there is only `res2h.1` yet.
 
 ## What a program has open
 

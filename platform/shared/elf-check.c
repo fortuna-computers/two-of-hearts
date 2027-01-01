@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-/* The mark of our files, an ELF note; test/programs/start.c and test/libraries/mark.c put it there. Its type
+/* The mark of our files, an ELF note; library/c/start.c, test/programs/start.c and library/shared/mark.c put it there. Its type
  * says what the file is. */
 #define MARK_NAME "TwoOfHearts"
 

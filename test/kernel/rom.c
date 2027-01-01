@@ -253,7 +253,7 @@ static void test_verify(void)
     PartCounts counts;
 
     /* 1000 in many, and all the others. */
-    CHECK(read_value("files") == TREE_CONTENTS + MANY + MORE + 14 + count_programs());
+    CHECK(read_value("files") == TREE_CONTENTS + MANY + MORE + 15 + count_programs());
     snprintf(expected, sizeof expected, "%u files, all good", (unsigned)read_value("files"));
     CHECK(part_action_run(part, part_action_find(part, "verify"), NULL, 0, answer,
                           sizeof answer) == OK);

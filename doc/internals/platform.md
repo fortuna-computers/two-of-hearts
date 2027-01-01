@@ -475,7 +475,7 @@ Only global and weak symbols with default visibility are found. One that isn't t
 **The start.** A library may export `int library_entry(Gate *, const void *start)`. It gets the same as the program's
 `program_entry`: the way into the kernel, and how the program was started. The loader lists these functions, in the
 order of the files and with NULL at the end, and puts the list's address in the variable `library_entries` that the
-program exports. The code that is linked into each program calls them before `main` (`test/programs/start.c`), so they
+program exports. The code that is linked into each program calls them before `main` (`library/c/start.c`), so they
 run as the program, and a crash there is the program's. Further threads don't call them. Their result isn't used.
 
 **In memory** the program comes first and then each library, whole, all in one piece. On the Nano a program can write

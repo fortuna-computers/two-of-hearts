@@ -45,6 +45,7 @@ PROGRAM_CFLAGS  := -std=c17 -Wall -Wextra -Werror -g -Og -fno-omit-frame-pointer
                    -fvisibility=hidden -ffreestanding -fno-stack-protector -Ikernel -Ilibrary
 # --hash-style: the kernel's loader reads this table of the symbols, and Linux's linker writes only GNU's by itself.
 PROGRAM_LDFLAGS := -nostdlib -shared -Wl,-Bsymbolic -Wl,-z,now -Wl,--hash-style=sysv -Wl,--no-undefined
+LIBRARY_LDFLAGS := $(PROGRAM_LDFLAGS)
 ifneq ($(MEMORY_CHECKS),)
 # Before each access, a call to platform/pc/checks.c, which the program gets only when loaded.
 PROGRAM_CFLAGS  += -fsanitize=kernel-address --param asan-instrumentation-with-call-threshold=0 \
@@ -58,7 +59,7 @@ PROGRAMS := $(patsubst %.c,$(BUILD)/%.prog,$(filter-out %/start.c %/gcc-calls.c 
               $(if $(MEMORY_CHECKS),,%/checked.c),$(wildcard test/programs/*.c)))
 
 # The test libraries: test/libraries/numbers.c is numbers.1, beside the programs.
-LIBRARIES_MADE := $(patsubst test/libraries/%.c,%.1,$(filter-out %/mark.c,$(wildcard test/libraries/*.c)))
+LIBRARIES_MADE := $(patsubst test/libraries/%.c,%.1,$(wildcard test/libraries/*.c))
 # $(call use-libraries,FOLDER,FILE,LIBRARIES): the program or library FILE of FOLDER names these, in this order.
 define use-libraries
 $(1)/$(2): private NAMED := $(3)
@@ -78,6 +79,85 @@ $(call use-libraries,$(1),use-links.prog,again.1 links.1 base.1)
 $(call use-libraries,$(1),use-one.prog,user-test.1)
 $(call use-libraries,$(1),stay-in-library.prog,stay.1)
 endef
+# ---- The libraries of /rom/lib, and the programs that use them: doc/internals/c-library.md ----
+
+include library/files.mk
+
+# musl's own flags, with -Os, since each running program has its own copy of a library. Never with SANITIZE or
+# MEMORY_CHECKS: some functions, such as strlen, read a whole word around the end of a text.
+LIBRARY_CFLAGS := -std=c99 -nostdinc -ffreestanding -fexcess-precision=standard -frounding-math \
+                  -fno-strict-aliasing -D_XOPEN_SOURCE=700 -fPIC -fno-stack-protector -Os -g
+# $(call musl-headers,FOLDER,PROCESSOR): those that programs get.
+musl-headers = -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic -I$(1)/lib/include -I$(MUSL)/include
+# What depends on the file, $<: others' code isn't written for our warnings, only ours sees the kernel's headers, and
+# GCC would turn the loop inside memcpy into a call to memcpy.
+library-file-flags = $(if $(filter $(MUSL)/% library/c/adapted/%,$<),-w,-Wall -Wextra -Werror) \
+                     $(if $(filter library/%,$<),-iquote library/shared -iquote kernel) \
+                     $(if $(filter %/memcpy.c %/memmove.c %/memset.c %/memcmp.c,$<),-fno-tree-loop-distribute-patterns)
+
+# $(eval $(call library-headers,FOLDER,PROCESSOR)): the two headers that musl makes from others.
+define library-headers
+$(1)/lib/include/bits/alltypes.h: $(MUSL)/arch/$(2)/bits/alltypes.h.in $(MUSL)/include/alltypes.h.in $(MUSL)/tools/mkalltypes.sed
+	@mkdir -p $$(@D)
+	sed -f $(MUSL)/tools/mkalltypes.sed $$(filter %.in,$$^) > $$@
+
+$(1)/lib/include/bits/syscall.h: $(MUSL)/arch/$(2)/bits/syscall.h.in
+	@mkdir -p $$(@D)
+	sed -n -e p -e 's/__NR_/SYS_/p' $$< > $$@
+endef
+
+# $(eval $(call library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,LIBRARY)): FOLDER/lib/LIBRARY, from its files.
+define library-rules
+$(1)/lib/objects/$(5)/%.o: %.c Makefile library/files.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+	@mkdir -p $$(@D)
+	$(3) $$(LIBRARY_CFLAGS) $$(library-file-flags) -Ilibrary/c/adapted -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic \
+	    -I$(MUSL)/src/include -I$(MUSL)/src/internal -I$(1)/lib/include -I$(MUSL)/include -MMD -MP -c -o $$@ $$<
+
+$(1)/lib/$(5): $$($(5)_FILES:%.c=$(1)/lib/objects/$(5)/%.o)
+	$(3) $$(LIBRARY_LDFLAGS) $(4) -Wl,-soname,$(5) -o $$@ $$^
+endef
+
+# The test programs that use them, and which, in the order in which their functions are looked for.
+LIBRARIES_c-strings := res2h.1
+LIBRARIES_c-ends    := res2h.1
+C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-%,$(.VARIABLES)))
+# -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
+C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
+
+# $(eval $(call c-start-rule,FOLDER,PROCESSOR,COMPILER,FOLDER OF THE PROGRAMS)): what is linked into each of them, in
+# place of test/programs/start.c. Only what is included with "" is looked for in the kernel's folder, which has a
+# wait.h too.
+define c-start-rule
+$(4)/c-start.o: library/c/start.c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+	@mkdir -p $$(@D)
+	$(3) $$(C_PROGRAM_CFLAGS) -iquote library/shared -iquote kernel $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+endef
+
+# $(eval $(call c-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,PROGRAM))
+define c-program-rules
+$(5)/$(6).o: test/programs/$(6).c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+	@mkdir -p $$(@D)
+	$(3) $$(C_PROGRAM_CFLAGS) -iquote kernel $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+
+$(5)/$(6).prog: $(5)/$(6).o $(5)/c-start.o $(5)/resources.o $$(LIBRARIES_$(6):%=$(1)/lib/%)
+	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -Wl,--no-as-needed -L$(1)/lib $$(LIBRARIES_$(6):%=-l:%)
+endef
+
+# All of them: $(call all-library-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS)
+define all-library-rules
+$(eval $(call library-headers,$(1),$(2)))
+$(foreach library,$(LIBRARY_NAMES),$(eval $(call library-rules,$(1),$(2),$(3),$(4),$(library))))
+$(eval $(call c-start-rule,$(1),$(2),$(3),$(5)))
+$(foreach program,$(C_PROGRAMS),$(eval $(call c-program-rules,$(1),$(2),$(3),$(4),$(5),$(program))))
+endef
+$(call all-library-rules,$(BUILD),$(shell uname -m),$(CC),,$(BUILD)/test/programs)
+
+LIBRARIES_BUILT := $(LIBRARY_NAMES:%=$(BUILD)/lib/%)
+# For make-rom.py.
+ADD_LIBRARIES := $(foreach name,$(LIBRARY_NAMES),--add lib/$(name)=$(BUILD)/lib/$(name))
+
+# ---- The test programs ----
+
 # For the linker, after the objects. It writes the names in the file, also of those that aren't used.
 NAMED_FLAGS = $(if $(NAMED),-Wl$(comma)--no-as-needed -L$(@D) $(addprefix -l:,$(NAMED)))
 
@@ -123,7 +203,7 @@ SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               $(if $(SDL3),test/pc/window.c))
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh \
             test/pc/rom.sh test/pc/init.py test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
-            test/pc/pc-link-run.sh test/pc/database-text.py
+            test/pc/pc-link-run.sh test/pc/database-text.py test/pc/c-library.sh
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
@@ -178,14 +258,14 @@ $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@echo '#define VERSION "$(VERSION)"' | cmp -s - $@ || echo '#define VERSION "$(VERSION)"' > $@
 
 # The files of /rom. Made every time, but the script writes it only if something changed.
-$(BUILD)/rom.img: FORCE
+$(BUILD)/rom.img: $(LIBRARIES_BUILT) FORCE
 	@mkdir -p $(@D)
-	@scripts/make-rom.py --version '$(VERSION)' rom $@
+	@scripts/make-rom.py --version '$(VERSION)' $(ADD_LIBRARIES) rom $@
 
 # The tests' own.
-$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made FORCE
+$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(LIBRARIES_BUILT) FORCE
 	@mkdir -p $(@D)
-	@scripts/make-rom.py --version '$(VERSION)' --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
+	@scripts/make-rom.py --version '$(VERSION)' $(ADD_LIBRARIES) --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
 
 # Written with the image. The test checks that it has the image it was built for.
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
@@ -253,7 +333,7 @@ $(foreach folder,$(BUILD)/test/programs $(NANO)/programs,$(folder)/undefined.pro
 $(BUILD)/test/programs/%.prog: $(BUILD)/test/programs/%.o $(PROGRAM_COMMON) $(PROGRAM_LIBRARY)
 	$(CC) $(PROGRAM_LDFLAGS) -o $@ $(filter-out %.1,$^) $(NAMED_FLAGS)
 
-$(BUILD)/test/programs/%.1: $(BUILD)/test/libraries/%.o $(addprefix $(BUILD)/test/,libraries/mark.o programs/gcc-calls.o)
+$(BUILD)/test/programs/%.1: $(BUILD)/test/libraries/%.o $(addprefix $(BUILD)/,library/shared/mark.o test/programs/gcc-calls.o)
 	@mkdir -p $(@D)
 	$(CC) $(PROGRAM_LDFLAGS) -Wl,-soname,$(@F) -o $@ $(filter-out %.1,$^) $(NAMED_FLAGS)
 
@@ -350,10 +430,10 @@ idf = $(IDF_ENV) && { \
             [ $$file -ot $(NANO)/$(2)/sdkconfig ] || rm -f $(NANO)/$(2)/sdkconfig; \
         done; \
         idf.py -C $(1) -B $(NANO)/$(2) -DSDKCONFIG=$(CURDIR)/$(NANO)/$(2)/sdkconfig \
-            -DPROTECT_PROGRAMS=$(PROTECT_PROGRAMS) \
+            -DPROTECT_PROGRAMS=$(PROTECT_PROGRAMS) -DROM_LIBRARIES="$(subst $(space),;,$(LIBRARY_NAMES))" \
             -DSDKCONFIG_DEFAULTS="$(subst $(space),;,$(addprefix $(CURDIR)/,$(NANO_OPTIONS)))" $(3); }
 
-nano: $(NANO)/version.h
+nano: $(NANO)/version.h $(NANO)/lib.made
 	@$(call idf,platform/nano,os,build)
 	@$(IDF_ENV) && scripts/check-modules.sh $(NANO)/os/two-of-hearts.elf
 
@@ -405,16 +485,27 @@ $(NANO)/programs/libraries/%.o: test/libraries/%.c
 	@mkdir -p $(@D)
 	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) -c -o $@ $<
 
-$(NANO)/programs/%.1: $(NANO)/programs/libraries/%.o $(NANO)/programs/libraries/mark.o $(NANO)/programs/gcc-calls.o
+$(NANO)/programs/%.1: $(NANO)/programs/libraries/%.o $(NANO)/programs/library/shared/mark.o $(NANO)/programs/gcc-calls.o
 	$(NANO_PROGRAM_CC) $(PROGRAM_LDFLAGS) $(NANO_PROGRAM_LDFLAGS) -Wl,-soname,$(@F) -o $@ $(filter-out %.1,$^) $(NAMED_FLAGS)
 
 $(eval $(call libraries-used,$(NANO)/programs))
 
+$(call all-library-rules,$(NANO),riscv32,$(NANO_PROGRAM_CC),$(NANO_PROGRAM_LDFLAGS),$(NANO)/programs)
+
 # Another make, so that IDF is loaded once for all of them.
-.PHONY: nano-programs
+.PHONY: nano-programs nano-libraries
 nano-programs: $(NANO_PROGRAMS)
 
-$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/libraries/*.[ch] library/*.[ch] kernel/*.h) library
+nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
+
+# In lib/small, those for the image of /rom. addr2line needs the others.
+$(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/shared $(MUSL) -type f) $(wildcard kernel/*.h)
+	@mkdir -p $(NANO)/lib/small
+	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-libraries && \
+	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done
+	@touch $@
+
+$(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/libraries/*.[ch] library/*.[ch] kernel/*.h) library $(NANO)/lib.made
 	@rm -rf $(NANO)/programs && mkdir -p $(NANO)/programs
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-programs && mkdir $(NANO)/programs/small && \
 	    for file in $(NANO)/programs/*.prog $(NANO)/programs/*.1; do riscv32-esp-elf-strip -o $(NANO)/programs/small/$${file##*/} $$file || exit 1; done
@@ -473,4 +564,4 @@ nano-test-run:
 clean:
 	rm -rf build
 
--include $(shell find $(BUILD) $(NANO)/test-objects -name '*.d' 2>/dev/null)
+-include $(shell find $(BUILD) $(NANO)/test-objects $(NANO)/lib -name '*.d' 2>/dev/null)

@@ -1,0 +1,34 @@
+# musl
+
+The C library for programs, by Rich Felker and others: its headers, and the functions that need no operating system.
+How it is built, and what each of our libraries has of it: [C library](../../doc/internals/c-library.md).
+
+- Version: 1.2.5, from https://musl.libc.org/releases/musl-1.2.5.tar.gz
+  (SHA-256 `a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4`).
+- License: `COPYRIGHT`, MIT.
+
+Everything here is the authors', at its place in musl: don't edit it. The files that we change are copies in
+`library/c/adapted/`, and ours are in `library/c/`.
+
+| Here | |
+|---|---|
+| `include/` | The public headers, all of them, also those of what isn't built yet |
+| `arch/` | Only `generic`, `riscv32` (the Nano), `x86_64` and `aarch64` (the emulator) |
+| `src/include/`, `src/internal/` | The headers of the inside. The `.c` files of `src/internal` come when they are built |
+| `src/` | Only the files that `library/files.mk` builds, and what they include |
+| `tools/mkalltypes.sed` | Makes `bits/alltypes.h` |
+
+Left out: the assembly of `src/string` for x86-64 and AArch64, since the emulator then runs the same code as the Nano;
+the start of programs (`crt`), the loader of Linux (`ldso`), and musl's own `configure` and `Makefile`.
+
+## Security fixes
+
+https://musl.libc.org, "Advisories", lists what affects 1.2.5 (seen 2026-12-31). None is in a file that is here. Each
+is applied to musl's file by whoever brings it, and listed here:
+
+| | File |
+|---|---|
+| CVE-2026-40200 | `qsort`, with 32 bits |
+| CVE-2026-107891 | `regcomp`, two patches |
+| CVE-2026-6042 | `iconv` |
+| CVE-2025-26519 | `iconv`, two patches |

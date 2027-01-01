@@ -60,16 +60,23 @@ endfunction()
 
 # Packs `folder` into the image of /rom at each build, and flashes it with the program. With a
 # second argument, a header, the image's checksum goes there (see make-rom.py).
+# ROM_LIBRARIES: the names of the libraries of /rom/lib, which the Makefile has built in build/nano/lib/small.
 # Call it after nano_add_kernel.
 function(nano_add_rom folder)
     set(image ${CMAKE_BINARY_DIR}/rom.img)
     if(ARGN)
         set(header --header ${ARGN})
     endif()
+    if(NOT ROM_LIBRARIES)
+        message(FATAL_ERROR "ROM_LIBRARIES isn't set: build with make nano")
+    endif()
+    foreach(library ${ROM_LIBRARIES})
+        list(APPEND added --add lib/${library}=${NANO_ROOT}/build/nano/lib/small/${library})
+    endforeach()
     partition_table_get_partition_info(size "--partition-name rom" "size")
     add_custom_target(rom_image ALL
         COMMAND ${NANO_ROOT}/scripts/make-rom.py --version-from ${NANO_ROOT}/build/nano/version.h
-                --max-size ${size} ${header} ${folder} ${image}
+                --max-size ${size} ${header} ${added} ${folder} ${image}
         BYPRODUCTS ${image} ${ARGN}
         VERBATIM)
     esp_partition_register_target(rom ${image} FLASH_IN_PROJECT ALWAYS_PLAINTEXT DEPENDS rom_image)

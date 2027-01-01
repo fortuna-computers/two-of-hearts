@@ -472,6 +472,7 @@ The libraries for programs, in `library/`, become `build/pc/library/library.a`, 
 gets only what it calls.
 The [shared libraries](platform.md#libraries) of the tests are in `test/libraries/`: `numbers.c` becomes `numbers.1`, beside the
 programs. Which program uses which is in the `Makefile`, in `libraries-used`.
+The [C library](c-library.md), which the system has in `/rom/lib`, is in `build/pc/lib/`.
 
 Until there is a shell, one program can be started with the emulator. `make run PROGRAM=hello`
 builds and starts `test/programs/hello.c`; `--program FILE` starts any `.prog` file:

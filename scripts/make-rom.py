@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Packs a folder into the image of /rom, or shows what an image has.
 
-Usage: make-rom.py --version TEXT [--max-size BYTES] [--header FILE] FOLDER IMAGE
+Usage: make-rom.py --version TEXT [--max-size BYTES] [--header FILE] [--add PATH=FILE] FOLDER IMAGE
        make-rom.py --version-from FILE [...] FOLDER IMAGE
        make-rom.py --list IMAGE
   --version   the version of the build, which the kernel compares with its own
   --version-from  takes it from the version.h that the Makefile writes
   --max-size  refuses to make a larger image
+  --add       PATH=FILE, several times: also puts FILE in the image, at PATH, such as lib/res2h.1, which FOLDER
+              must not have. Its folders are made if they aren't there
   --header    also writes a C header with the image's checksum, ROM_TABLE_CRC, so that a program
               can be built for one image
   --list      checks an image and prints its files
@@ -40,8 +42,9 @@ class Refused(Exception):
 
 
 class Entry:
-    def __init__(self, path, name):
+    def __init__(self, path, name, inside):
         self.path = path  # bytes, as Linux has it
+        self.inside = inside  # bytes: its path in the image
         self.name = name  # bytes, UTF-8
         self.content = b""
         self.start = self.size = 0
@@ -65,6 +68,17 @@ class Entry:
             raise Refused(f"{shown(path)}: not a file, a folder or a link")
 
 
+class AddedFolder:
+    """A folder that only --add makes. Its date is that of the first file in it."""
+
+    def __init__(self, name, inside, file):
+        self.path = None
+        self.name, self.inside, self.type = name, inside, FOLDER
+        self.content, self.executable = b"", False
+        self.start = self.size = 0
+        self.changed = os.stat(file).st_mtime_ns // 1000
+
+
 def shown(path):
     return path.decode("utf-8", "backslashreplace")
 
@@ -78,20 +92,54 @@ def check_name(path, name):
         raise Refused(f"{shown(path)}: its name has more than {NAME_MAX_UNITS} characters")
 
 
-def read_folder(folder):
+def read_added(options):
+    """What --add gave: a dictionary with the file of each path in the image, in bytes."""
+    added = {}
+    for option in options:
+        inside, _, file = os.fsencode(option).partition(b"=")
+        if not file or any(part.startswith(b".") or not part for part in inside.split(b"/")):
+            raise Refused(f"--add {option}: not like lib/name=FILE")
+        if inside in added:
+            raise Refused(f"--add {option}: {shown(inside)} is already in the image")
+        if not os.path.isfile(file):
+            raise Refused(f"--add {option}: {shown(file)} isn't a file")
+        added[inside] = os.path.realpath(file)
+    return added
+
+
+def add_children(parent, children, added):
+    """Puts in children, a dictionary by name, what --add gave below this folder."""
+    start = parent.inside + b"/" if parent.inside else b""
+    for inside, file in added.items():
+        if not inside.startswith(start):
+            continue
+        name, _, rest = inside[len(start):].partition(b"/")
+        there = children.get(name)
+        if not rest and not there:
+            children[name] = Entry(file, name, inside)
+        elif rest and not there:
+            children[name] = AddedFolder(name, start + name, file)
+        elif not rest or there.type != FOLDER:
+            raise Refused(f"--add {shown(inside)}: {shown(start + name)} is already in the image")
+
+
+def read_folder(folder, added):
     """All the entries, in the image's order: the children of each folder are together, sorted."""
-    entries = [Entry(folder, b"")]
+    entries = [Entry(folder, b"", b"")]
     if entries[0].type != FOLDER:
         raise Refused(f"{shown(folder)}: not a folder")
     for parent in entries:  # it grows meanwhile
         if parent.type != FOLDER:
             continue
-        names = sorted(name for name in os.listdir(parent.path) if not name.startswith(b"."))
-        parent.start, parent.size = len(entries), len(names)
-        for name in names:
-            path = os.path.join(parent.path, name)
-            check_name(path, name)
-            entries.append(Entry(path, name))
+        children = {}
+        for name in os.listdir(parent.path) if parent.path else []:
+            if not name.startswith(b"."):
+                path = os.path.join(parent.path, name)
+                check_name(path, name)
+                children[name] = Entry(path, name, parent.inside + b"/" + name if parent.inside else name)
+        add_children(parent, children, added)
+        parent.start, parent.size = len(entries), len(children)
+        entries += [children[name] for name in sorted(children)]
     return entries
 
 
@@ -130,10 +178,11 @@ def make_header(image):
 
 
 def write_if_changed(path, content):
+    """Whether it was written."""
     try:
         with open(path, "rb") as file:
             if file.read() == content:
-                return
+                return False
     except FileNotFoundError:
         pass
     # An emulator may be reading the old one: it keeps it.
@@ -146,6 +195,7 @@ def write_if_changed(path, content):
         if os.path.exists(temporary):
             os.remove(temporary)
         raise
+    return True
 
 
 def list_image(path):
@@ -192,6 +242,7 @@ def main():
     parser.add_argument("--version-from", metavar="FILE")
     parser.add_argument("--max-size", type=lambda text: int(text, 0))  # IDF gives it in hex
     parser.add_argument("--header", metavar="FILE")
+    parser.add_argument("--add", action="append", default=[], metavar="PATH=FILE")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("paths", nargs="+", metavar="FOLDER IMAGE")
     options = parser.parse_args()
@@ -205,11 +256,12 @@ def main():
             return
         folder, path = options.paths
         version = options.version or read_version(options.version_from)
-        image = make_image(read_folder(os.fsencode(folder)), version)
+        image = make_image(read_folder(os.fsencode(folder), read_added(options.add)), version)
         if options.max_size is not None and len(image) > options.max_size:
             raise Refused(f"{folder}: its image would have {len(image)} bytes, "
                           f"and at most {options.max_size} fit")
-        write_if_changed(path, image)
+        if write_if_changed(path, image):
+            print(f"{path}: {len(image)} bytes")
         if options.header:
             write_if_changed(options.header, make_header(image))
     except (Refused, OSError) as error:

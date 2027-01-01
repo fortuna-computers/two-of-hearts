@@ -41,7 +41,7 @@ Error introspect(uint32_t version, uint32_t operation, const void *request, size
                               (long)request_size, (long)answer, (long)answer_size);
 }
 
-/* An ELF note without content, by which the loader knows our programs. Libraries have another type (test/libraries/mark.c). */
+/* An ELF note without content, by which the loader knows our programs. Libraries have another type (library/shared/mark.c). */
 __attribute__((section(".note.TwoOfHearts"), used, aligned(4))) static const struct {
     unsigned name_size, content_size, type;
     char name[12];

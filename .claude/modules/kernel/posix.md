@@ -2,6 +2,21 @@
 
 How the POSIX functions map to the kernel's design. The library is outside the kernel (DECISIONS "The kernel does not know about POSIX").
 
+## Code map
+
+How it works: `doc/internals/c-library.md`.
+
+| File | What it has |
+|---|---|
+| `third_party/musl/` | musl 1.2.5, unchanged: the headers, and the functions that are built. `README.md`: the version and the security fixes |
+| `library/files.mk` | The libraries of `/rom/lib`, and the files of each |
+| `library/c/start.c` | Linked into each program that uses the library: from `program_entry` to `exit` |
+| `library/c/lock.c`, `errno.c`, `no-malloc.c` | What musl needs inside, until 8.2.2: locks that do nothing, one `errno`, no memory |
+| `library/c/adapted/` | musl's files that we changed: `exit.c`, `_Exit.c`, `features.h` (`hidden` does nothing), `locale_impl.h` (always UTF-8) |
+| `library/shared/gate.h`, `gate.c`, `mark.c` | Compiled into each library: `library_entry`, the way into the kernel, and the mark |
+| `Makefile`, "The libraries of /rom/lib" | The rules for both platforms; `LIBRARIES_<name>` says which test programs use them |
+| `test/programs/c-strings.c`, `c-ends.c`, `test/kernel/c-library.c`, `test/user/c-library.py`, `test/pc/c-library.sh` | The tests |
+
 ## The check (2026-12-22)
 
 All 1,243 names in the POSIX.1-2024 index of system interfaces, each compared on paper with the decisions of that day. Nothing was run. Only a few difficult points (`exec`, `write`, `mmap`, `link`, `fork`) were looked up in the text of POSIX.1-2017; the rest is from Claude's knowledge of it.
