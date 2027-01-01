@@ -369,12 +369,6 @@
       title: "The module `screen`: the windows"
       model: opus
       needs: ["7.12", "14.9"]
-    - id: "14.11"
-      title: "PC tool: screenshots, from `/dev/screen/screenshot`"
-      designed: true
-      planned: true
-      model: sonnet
-      needs: ["3.5.3.3", "14.9.3"]
     - id: "14.12"
       title: User tests compare pictures; the board does it by itself and sends one only when it is wrong
       designed: true

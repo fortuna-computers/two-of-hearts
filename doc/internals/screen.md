@@ -121,6 +121,7 @@ A [block](block.md) with a copy of the picture that shows: `width` x `height` by
   then. So a program that [waits for its frames](#two-pictures) is never caught half way.
 - With one picture, or if a program draws in the one that shows, the copy may have half of a drawing.
 - With the text mode on, or while kshell is open, it has the picture underneath.
+- From the PC, [`pc-link.py screenshot`](../user/pc-link.md#screenshots) saves what shows as a PNG, also the text.
 
 | Error | |
 |---|---|

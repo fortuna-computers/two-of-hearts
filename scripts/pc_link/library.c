@@ -13,6 +13,7 @@
 #include "platform.h" /* FOREVER */
 #include "resolver/db-value.h"
 #include "stream.h" /* WAIT_READ */
+#include "text-grid.h"
 
 Connection *library_connection_new(ConnectionSide side,
                                    void (*text)(void *context, const char *text, size_t size))
@@ -27,6 +28,33 @@ Connection *library_connection_new(ConnectionSide side,
 void library_connection_free(Connection *c)
 {
     free(c);
+}
+
+/* The picture of the text mode: width * height numbers of text_colors. False: that size doesn't have so many cells. */
+bool library_text_picture(const TextCell *cells, unsigned columns, unsigned rows, unsigned width, unsigned height,
+                          unsigned cursor_column, unsigned cursor_row, bool cursor_visible, uint8_t *to)
+{
+    /* A smaller screen has no cells, and TEXT_CELLS would wrap around. */
+    if (width < 3 * FONT_WIDTH || height < 3 * FONT_HEIGHT || columns != width / FONT_WIDTH - 2 ||
+        rows != height / FONT_HEIGHT - 2)
+        return false;
+
+    TextCell *own = malloc(TEXT_CELLS(width, height) * sizeof *own);
+    if (!own)
+        return false;
+
+    TextGrid grid;
+    Error e = OK;
+
+    text_grid_open(&grid, own, width, height);
+    for (unsigned row = 0; e == OK && row < rows; row++)
+        e = text_grid_write(&grid, 0, row, cells + (size_t)row * columns, columns);
+    if (e == OK)
+        e = text_grid_place_cursor(&grid, cursor_column, cursor_row, cursor_visible);
+    for (unsigned y = 0; e == OK && y < height; y++)
+        text_grid_line(&grid, y, true, to + (size_t)y * width);
+    free(own);
+    return e == OK;
 }
 
 /* Such as "ERROR_NOT_FOUND", or NULL. The compiler complains here if one is missing. */

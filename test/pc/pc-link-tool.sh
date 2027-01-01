@@ -144,6 +144,8 @@ wait_text typed.log 'kshell> '
 printf 'help lo' >&9
 wait_text typed.log 'help lo'
 try 1 'is kshell open there?' --dir "$tmp/typed" show
+try 1 'is kshell open there?' --dir "$tmp/typed" screenshot "$tmp/typed.png"
+[ -e "$tmp/typed.png" ] && fail "a picture with kshell open"
 printf 'g\r' >&9
 wait_text typed.log "shows the kernel's log"
 printf 'exit\r' >&9
@@ -206,6 +208,109 @@ clicks+='l+l-'
 use mouse "$clicks" mouse down # released at the end
 try 1 "/dev/keyboard/events: 'XX+': bad request" "${used[@]}" key XX
 try 1 "/dev/mouse/events: '@-5 1': bad request" "${used[@]}" mouse -5 1
+end INT 0
+
+# Screenshots: those of the tool must show what the emulator's own show.
+# use_screen NAME: starts an emulator, with the options, whose screen the next ones use.
+use_screen() {
+    start "$1"
+    folder=$tmp/$1
+    pictured=(--dir "$folder")
+}
+use_screen pictured
+
+# show PROGRAM [ARGUMENT]: runs a program there until it is ready, and ends it. What it showed stays.
+show() {
+    python3 - "$(dirname "$tool")" "$folder" "$BUILD/test/programs/$1.prog" "${@:2}" <<'END' || fail "$1 didn't run"
+import sys
+
+sys.path.insert(0, sys.argv[1])
+from pc_link import Emulator
+
+with Emulator.join(sys.argv[2], seconds=60) as computer, open(sys.argv[3], "rb") as file:
+    computer.write_file("/tmp/shown.prog", file.read())
+    program = computer.start_program("/tmp/shown.prog", *sys.argv[4:], pipes=("output",))
+    program.wait_output("ready\n", 60)
+    program.ask_to_stop()
+    program.wait(60)
+END
+}
+
+# set_screen KEY VALUE: a number or "no" and "yes", in /dev/screen/settings.
+set_screen() {
+    python3 - "$(dirname "$tool")" "$folder" "$@" <<'END' || fail "set_screen $*"
+import sys
+
+sys.path.insert(0, sys.argv[1])
+from pc_link import WRITE, Emulator
+
+with Emulator.join(sys.argv[2], seconds=60) as computer, \
+        computer.open_database("/dev/screen/settings", WRITE) as settings:
+    for key, value in zip(sys.argv[3::2], sys.argv[4::2]):
+        settings[key] = {"no": False, "yes": True}[value] if value in ("no", "yes") else int(value)
+END
+}
+
+# same_picture WHAT: the tool's picture has the pixels of the emulator's. A cursor blinks there, so the
+# emulator is asked up to 10 times.
+same_picture() {
+    timeout 60 "$tool" "${pictured[@]}" screenshot "$tmp/tool.png" >"$tmp/output" 2>&1 ||
+        { fail "$1: $(cat "$tmp/output")"; return; }
+    [ -s "$tmp/output" ] && fail "$1: it said $(cat "$tmp/output")"
+    for _ in $(seq 10); do
+        "$(dirname "$tool")/screenshot.sh" "$folder" >/dev/null || fail "$1: no screenshot of the emulator"
+        python3 - "$tmp/tool.png" "$folder/screenshot.png" <<'END' && return
+import struct, sys, zlib
+
+def read(path):
+    """The size and the RGB bytes of each line, of a PNG with or without a palette, without filters."""
+    data = open(path, 'rb').read()
+    assert data[:8] == b'\x89PNG\r\n\x1a\n'
+    position, chunks = 8, {}
+    while position < len(data):
+        size, = struct.unpack('>I', data[position:position + 4])
+        name, body = data[position + 4:position + 8], data[position + 8:position + 8 + size]
+        assert struct.unpack('>I', data[position + 8 + size:position + 12 + size])[0] == zlib.crc32(name + body)
+        chunks[name] = chunks.get(name, b'') + body
+        position += 12 + size
+    width, height, depth, kind = struct.unpack('>IIBB', chunks[b'IHDR'][:10])
+    assert depth == 8 and kind in (2, 3)
+    found = zlib.decompress(chunks[b'IDAT'])
+    line = 1 + width * (3 if kind == 2 else 1)
+    assert len(found) == line * height and not any(found[::line])
+    lines = [found[y * line + 1:(y + 1) * line] for y in range(height)]
+    if kind == 3:
+        colors = [chunks[b'PLTE'][i:i + 3] for i in range(0, len(chunks[b'PLTE']), 3)]
+        lines = [b''.join(colors[i] for i in one) for one in lines]
+    return width, height, lines
+
+sys.exit(0 if read(sys.argv[1]) == read(sys.argv[2]) else 1)
+END
+        sleep 0.2
+    done
+    fail "$1: the pictures differ"
+}
+
+show draw-picture
+same_picture "a picture"
+show write-text "Hello, screen"
+same_picture "the text mode"
+set_screen width 800 height 600
+same_picture "the text mode at 800x600"
+
+try 2 'the name of the picture must end in .png' "${pictured[@]}" screenshot "$tmp/tool.jpg"
+try 2 'usage:' "${pictured[@]}" screenshot
+try 1 "^$tmp/none/tool.png: No such file or directory$" "${pictured[@]}" screenshot "$tmp/none/tool.png"
+end INT 0
+
+# A video card: its picture can't be read, but the PC draws its text.
+options=(--no-framebuffer)
+use_screen card
+options=()
+try 1 '^this mode has no picture that can be read$' "${pictured[@]}" screenshot "$tmp/card.png"
+[ -e "$tmp/card.png" ] && fail "a picture of a card"
+show write-text "on a card"
+same_picture "the text of a card"
 end INT 0
 
 # Commands of kshell. After each the programs run again: show is answered.

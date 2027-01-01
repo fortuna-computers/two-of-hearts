@@ -2,7 +2,8 @@
 
 `scripts/pc-link.py` looks into a running [emulator](../internals/emulator.md), or the
 [Nano](#the-nano), from a terminal of the PC: its log, and its drivers and modules. It also
-[copies files](#files) between the two, [runs programs](#programs) there, and [types](#keyboard-and-mouse).
+[copies files](#files) between the two, [runs programs](#programs) there, [types](#keyboard-and-mouse), and takes
+[screenshots](#screenshots).
 It has the words of [kshell](kshell.md), but the
 programs go on running meanwhile.
 
@@ -20,6 +21,7 @@ scripts/pc-link.py cp song.mp3 :/sd/     # copies files, also back
 scripts/pc-link.py rm /tmp/a.txt         # removes files
 scripts/pc-link.py run hello.prog        # runs a program of the PC there
 scripts/pc-link.py type "hello"          # types; also key and mouse
+scripts/pc-link.py screenshot shot.png   # saves what the screen shows
 scripts/pc-link.py kshell "show fs"      # runs a command of kshell
 scripts/pc-link.py kshell                # kshell there, in this terminal
 scripts/pc-link.py restart               # restarts the computer
@@ -209,6 +211,25 @@ key `+` is `+`, and with Ctrl `c++`.
 | `double` | two clicks with the left one |
 | `down`, `up` | presses the left button, releases it |
 | `wheel N` | turns the wheel N steps up, or down if negative |
+
+## Screenshots
+
+```sh
+scripts/pc-link.py screenshot shot.png
+scripts/pc-link.py --nano screenshot shot.png
+```
+
+It saves what the screen shows as a PNG, with one pixel for each pixel of the screen, also in the
+[text mode](../internals/drivers.md#the-text-mode). It says nothing when it works.
+
+- The name must end in `.png`. A file that is there is replaced.
+- In the text mode the PC draws the characters itself, as the computer does. The cursor, if visible, is always
+  drawn, although on the monitor it blinks.
+- While [kshell](#kshell) is open it fails, as the other commands. In the emulator,
+  [`make screenshot`](../internals/emulator.md#screenshots) still works then, and with a stuck kernel.
+- With the video on a card without a framebuffer there is only a screenshot of the text mode.
+- A picture that a program is drawing may come out half drawn.
+- On the Nano, at 960x540, a picture takes about 2 s, and the text mode about 0.2 s.
 
 ## log
 

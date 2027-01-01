@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Looks into a running emulator, or the Nano: its log, and its drivers and modules, with the same
 words as kshell. Its programs go on running. It also copies files between it and the PC, opens kshell
-there, runs programs of the PC there, types and uses the mouse, and runs the kernel's own tests, each in a new emulator, or on the Nano. Description: doc/user/pc-link.md"""
+there, runs programs of the PC there, types and uses the mouse, takes screenshots, and runs the kernel's own tests, each in a new emulator, or on the Nano. Description: doc/user/pc-link.md"""
 import argparse
 import concurrent.futures
 import contextlib
@@ -571,6 +571,17 @@ def run_mouse(options):
             step(computer)
 
 
+# ---- screenshot ----
+
+def run_screenshot(options):
+    with join(options) as computer:
+        picture = computer.screenshot()
+    try:
+        picture.save(options.file)
+    except OSError as error:
+        raise Failure(f"{options.file}: {error.strerror}") from None
+
+
 # ---- The command line ----
 
 def read_seconds(text):
@@ -650,6 +661,10 @@ def read_options():
                          help=f"in order: X Y, {', '.join(MOUSE_WORDS)}, wheel N")
     command.set_defaults(run=run_mouse)
 
+    screenshot = command = commands.add_parser("screenshot", help="save what the screen shows as a PNG")
+    command.add_argument("file", metavar="FILE", help="of the PC, ending in .png; one that is there is replaced")
+    command.set_defaults(run=run_screenshot)
+
     command = commands.add_parser("kshell", help="run commands of kshell, each one argument, or "
                                   "use it in this terminal, where Ctrl-] leaves; the programs are "
                                   "paused meanwhile")
@@ -681,6 +696,8 @@ def read_options():
     options = parser.parse_args()
     if options.run is run_cp and not any(map(file_commands.is_of_computer, [*options.sources, options.target])):
         copy.error("no path is of the computer: those begin with a colon, such as :/sd/song.mp3")
+    if options.run is run_screenshot and not options.file.endswith(".png"):
+        screenshot.error(f"{options.file}: the name of the picture must end in .png")
     if options.run is run_reset and options.seconds and not options.log:
         reset.error("--seconds goes with --log")
     if options.run is run_mouse:

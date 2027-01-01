@@ -332,8 +332,10 @@ $(BUILD)/emulator: $(KERNEL)
 # The packet code for Python (scripts/pc_link), which isn't built with SANITIZE. -Bsymbolic: Python
 # may have another crc32, zlib's.
 LIBRARY := $(addprefix $(BUILD)/library/,kernel/pc-link/packet.o kernel/pc-link/connection.o \
-             kernel/pc-link/signatures.o kernel/crc32.o kernel/error.o scripts/pc_link/library.o)
+             kernel/pc-link/signatures.o kernel/crc32.o kernel/error.o scripts/pc_link/library.o \
+             platform/shared/text-grid.o kernel/utilities/font.o)
 $(LIBRARY): CFLAGS := $(filter-out $(SANITIZE),$(CFLAGS)) -fPIC
+$(BUILD)/library/scripts/pc_link/library.o: CFLAGS += -Iplatform/shared
 
 $(BUILD)/libpc-link.so: $(LIBRARY)
 	$(CC) -shared -Wl,-Bsymbolic -o $@ $^

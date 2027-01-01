@@ -13,6 +13,7 @@ from .functions import EmulatorFunctions, NanoFunctions
 from .input import WithInput
 from .library import NUMBERS
 from .link import REQUEST_S, InUse, Link, LinkEnded, LinkError, Refused, TimeLimit
+from .picture import WithScreen
 from .programs import WithPrograms
 from .structs import (IntrospectionAction, IntrospectionItem, IntrospectionPart,
                       IntrospectionRequest, IntrospectionText, IntrospectionValue, to_python)
@@ -50,9 +51,9 @@ def _split(path):
     return part, name
 
 
-class Computer(WithPrograms, WithInput):
-    """What is the same for all; for files, databases, programs, the keyboard and the mouse, in resources.py,
-    programs.py and input.py. The answers are the structs of introspection.h, as plain objects with the same
+class Computer(WithPrograms, WithInput, WithScreen):
+    """What is the same for all; for files, databases, programs, the keyboard, the mouse and the screen, in
+    resources.py, programs.py, input.py and picture.py. The answers are the structs of introspection.h, as plain objects with the same
     names, whose texts are str."""
 
     def __init__(self, link, functions):

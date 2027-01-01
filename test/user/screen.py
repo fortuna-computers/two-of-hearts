@@ -7,6 +7,7 @@ from pc_link.user_test import check, program_file, soon
 
 LINE = "Hello from a program"
 WHITE, DARK_BLUE = 15, 4
+FONT_WIDTH, FONT_HEIGHT = 7, 14  # of utilities/font.h
 BARS, FIRST_COLOR = 16, 240  # of draw-picture.c
 PALETTE_BYTES = 512
 MEASURE_S = 2
@@ -31,6 +32,28 @@ def empty_line(computer):
         text.write(0, struct.pack("<HBB", ord(" "), 7, 0) * len(LINE))
 
 
+def color_at(picture, x, y):
+    return picture.colors[picture.pixels[y * picture.width + x]]
+
+
+def check_text_screenshot(computer):
+    """Of the line: its paper, the cursor after it and the border around the cells."""
+    with computer.open_database("/dev/screen/settings") as settings:
+        width, height = settings["width"], settings["height"]
+        left = (width - settings["text_columns"] * FONT_WIDTH) // 2
+        top = (height - settings["text_rows"] * FONT_HEIGHT) // 2
+    picture = computer.screenshot()
+    check((picture.width, picture.height) == (width, height), f"the size: {picture.width}x{picture.height}")
+    check(len(picture.pixels) == width * height, f"the picture has {len(picture.pixels)} bytes")
+    for what, x, expected in (("the border", 0, (0, 0, 0)), ("the paper", left, (0, 0, 0xaa)),
+                              ("the cursor", left + len(LINE) * FONT_WIDTH, (0x55, 0xff, 0x55))):
+        found = color_at(picture, x, top)  # the first line of the letters is empty
+        check(found == expected, f"{what} has the color {found}, not {expected}")
+    letters = {color_at(picture, left + x, top + y)
+               for x in range(len(LINE) * FONT_WIDTH) for y in range(FONT_HEIGHT)}
+    check(letters == {(0, 0, 0xaa), (0xff, 0xff, 0xff)}, f"white letters on dark blue: {sorted(letters)}")
+
+
 def test_text_of_a_program(computer):
     computer.write_file("/tmp/write-text.prog", program_file("write-text"))
     program = computer.start_program("/tmp/write-text.prog", LINE, pipes=("output",))
@@ -40,6 +63,7 @@ def test_text_of_a_program(computer):
         with computer.open_database("/dev/screen/settings") as settings:
             column = settings["text_cursor_column"]
         check(column == len(LINE), f"the cursor is after it: {column}")
+        check_text_screenshot(computer)
         program.ask_to_stop()
         end = program.wait(soon())
         check(end == Ended("finished", 0), f'"stop" ends it: {end}')
@@ -69,10 +93,20 @@ def check_bars(computer, width, height):
     check(colors == tuple(i << 8 | (15 - i) << 4 | 8 for i in range(BARS)), f"and their colors: {colors}")
 
 
+def check_picture_screenshot(computer, width, height):
+    picture = computer.screenshot()
+    check((picture.width, picture.height) == (width, height), f"the size: {picture.width}x{picture.height}")
+    for bar in (0, BARS // 2, BARS - 1):
+        found = color_at(picture, bar * width // BARS + 1, height // 2)
+        expected = (bar * 17, (15 - bar) * 17, 8 * 17)
+        check(found == expected, f"bar {bar} has the color {found}, not {expected}")
+
+
 def draw(computer, width, height):
     program = computer.start_program("/tmp/draw-picture.prog", pipes=("output",))
     program.wait_output("ready\n", soon())
     check_bars(computer, width, height)
+    check_picture_screenshot(computer, width, height)
     program.ask_to_stop()
     end = program.wait(soon())
     check(end == Ended("finished", 0), f'"stop" ends it: {end}')

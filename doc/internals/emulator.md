@@ -559,6 +559,8 @@ Without `make`: send SIGUSR1 to the process whose number is in the file `lock`. 
 `screenshot.png` appears when complete; `screenshot.error` appears instead if there is no
 picture, with the reason.
 
+[`scripts/pc-link.py screenshot`](../user/pc-link.md#screenshots) also works on the Nano.
+
 ## Crashes
 
 A kernel crash logs the reason, then the thread and the functions that led to it, and ends

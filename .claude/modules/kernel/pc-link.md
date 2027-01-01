@@ -38,6 +38,7 @@ Each task adds its files.
 | `scripts/pc_link/file_commands.py` | The tool's commands `ls`, `cp` and `rm` (3.6.3.1) |
 | `scripts/pc_link/run_command.py` | The tool's command `run` (3.6.3.2) |
 | `scripts/pc_link/board_tests.py` | The board's tests: flashing, resets, the marks of `test/tests.txt` (3.7.1.2) |
+| `scripts/pc_link/picture.py` | The part of `Computer` for screenshots, and `Picture`; the text is drawn by `library.c` (14.11) |
 | `test/pc/pc-link-tool.sh` | Tests of the tool, with emulators |
 | `test/pc/pc-link-files.py` | Tests of `ls`, `cp` and `rm`, with emulators (3.6.3.1) |
 | `test/pc/pc-link-run.sh` | Tests of `run`, with an emulator (3.6.3.2) |

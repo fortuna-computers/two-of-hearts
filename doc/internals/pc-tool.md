@@ -18,6 +18,7 @@ own C files, in `build/pc/libpc-link.so`.
 - [Databases](#databases)
 - [Programs](#programs)
 - [Keyboard and mouse](#keyboard-and-mouse)
+- [Screenshots](#screenshots)
 - [Any call](#any-call)
 - [Kshell](#kshell)
 - [User tests](#user-tests)
@@ -303,6 +304,29 @@ first.
   it is released.
 - When 64 messages wait, they wait for the reader.
 - Each stream is opened at its first use and stays open until the end of the `with`, which releases what is still held.
+
+## Screenshots
+
+```python
+picture = computer.screenshot()
+picture.save("shot.png")
+```
+
+`screenshot()` gives what the screen shows as a `Picture`:
+
+| | |
+|---|---|
+| `width`, `height` | the size of the screen |
+| `pixels` | `bytes`, line after line, one for each pixel: the number of a color |
+| `colors` | a list of `(red, green, blue)`, each from 0 to 255 |
+| `save(path)` | writes it as a PNG with a palette |
+
+- With a picture showing, it reads [`/dev/screen/screenshot`](screen.md#devscreenscreenshot): 256 colors.
+- In the text mode it reads [`/dev/screen/text`](screen.md#devscreentext), and the PC draws the characters with
+  the kernel's own code and font (`platform/shared/text-grid.c`), in the C library that the package loads: 16
+  colors. The cursor is always lit.
+- If the size of the screen changes in the middle, it starts again, at most 3 times.
+- It raises `LinkError` if no screen has come yet, or if the mode has no picture that can be read.
 
 ## Any call
 

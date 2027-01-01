@@ -3,8 +3,8 @@ signatures.h)."""
 import ctypes
 import os
 import pathlib
-from ctypes import (POINTER, c_bool, c_char_p, c_int, c_int64, c_size_t, c_uint32, c_uint64,
-                    c_void_p)
+from ctypes import (POINTER, c_bool, c_char_p, c_int, c_int64, c_size_t, c_uint, c_uint32,
+                    c_uint64, c_void_p)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 
@@ -27,6 +27,8 @@ FUNCTIONS = {
     "library_connection_new": (c_void_p, [c_int, TextFunction]),
     "library_connection_free": (None, [c_void_p]),
     "library_error_name": (c_char_p, [c_int]),
+    "library_text_picture": (c_bool, [c_char_p, c_uint, c_uint, c_uint, c_uint, c_uint, c_uint,
+                                      c_bool, c_char_p]),
     "error_text": (c_char_p, [c_int]),
     "connection_open": (None, [c_void_p, c_uint32, c_uint64]),
     "connection_close": (None, [c_void_p]),

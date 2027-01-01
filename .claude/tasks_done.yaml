@@ -1262,3 +1262,7 @@
   title: "Turning the computer off, in `/dev/power`: closes all that is open, as a restart does, and doesn't start again"
   parent: "7"
   done: 2027-01-01
+- id: "14.11"
+  title: "PC tool: screenshots, from `/dev/screen/screenshot`"
+  parent: "14"
+  done: 2027-01-01
