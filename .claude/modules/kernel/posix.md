@@ -433,3 +433,8 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `readv` and `writev` go through one piece of memory. Why: as two writes, others could write in between; as two reads, the second could wait.
   - An open folder is a record with a path and no stream, which `posix.1` makes and reads by `descriptor_add_folder` and `descriptor_folder`. Why: only the table knows its records. `fopen` of a folder stays `EISDIR`.
   - The tests compare one call in each line (`CALL`). Why: with several, C leaves open which comes first, and the two compilers may differ.
+- **2027-01-01, Files and folders of `posix.1`, as built (8.3.1.2).** (Claude.) Times: `reports/8.3.1.2.md`.
+  - A pipe is a stream whose path leads to nothing any more. Why: `base2h` creates it with a name and removes the name, so the kernel still tells a path.
+  - In `/dev`, where the folder calls everything a folder, `stat` opens what is there to know its type, and `readdir` gives `DT_UNKNOWN`. Why: `/dev/null` isn't a folder, and a listing shouldn't open each thing.
+  - `fchmod` is `ENOENT` when the file isn't at its path any more. Why: the marks are the folder's, and another file may have the name.
+  - The target of a link with `..` starts from where its folder really is, as in the kernel. Why: `stat` and `open` must find the same file.
