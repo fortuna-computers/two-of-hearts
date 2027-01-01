@@ -1072,3 +1072,4 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | [settings](modules/kernel/settings.md) | `/settings`: the defaults and the user's values, the encrypted secrets, and what kernel modules use to read and save theirs. |
 | [bluetooth](modules/kernel/bluetooth.md) | `/dev/bluetooth`: searching, pairing, the paired ones in the NVRAM, and the start without a keyboard. |
 | [Video](modules/kernel/video.md) | VGA output: pins, resistor DACs, palette, modes. |
+| [Screen](modules/kernel/screen.md) | `/dev/screen`: the text that programs write on the monitor; later the pixels and the windows. |

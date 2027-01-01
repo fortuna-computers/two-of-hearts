@@ -234,6 +234,8 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
    - The picture doesn't pass the same copies from the card: with the driver of 14.16.2, 131% and 26,055 late buffers at 960x540, 115% and 2,421 at 800x600, in a minute (34 and 35 copies). For 14.7.
    - Free internal RAM when the mode is set, before the C6 starts: 234 KB. With everything on it wasn't measured again.
 
+15. 14.17, done 2026-12-31: how long a flush of `/dev/screen/text` takes at 960x540 (135x36), on the kernel's side, with only the drivers of the screen and the I2C bus on. 1.2 ms when nothing changed, 1.3 for one line or one cell, 1.8 for the whole grid, and 12 in the worst case, when every second cell changed, since each is a call of its own. The comparison takes the 1.2 ms: the grids are in PSRAM.
+
 ## Code map
 
 | File | What it has |
@@ -371,6 +373,7 @@ Task 2.2 is split (Andre, 2026-12-23): a monitor that recognizes the signal is w
   - Nothing for the mouse: the terminal draws the pointer by swapping the colors of a cell. (Andre asked.)
   - Smaller choices (Claude's, Andre agreed): what is written with the text mode off is kept and shows later, and turning it on clears nothing; nothing is saved through restarts; a color above 15 is an error and the screen stays; a cursor outside goes to the nearest place; another size makes a new, empty grid, and who has the old one gets `ERROR_GONE`, with a pointer that stays safe; only the first screen counts.
   - The module sets the video mode at the start already here, not in 14.9, as kshell did. Why: kshell leaves that to the module as soon as the type has one.
+  - How it was built (Claude): after a fault of the driver the next flush sends the whole grid again, so that nothing stays wrong on the screen. `text_mode` set to true when it is true does nothing, so that no empty frame shows, unless something else ended the text mode: then it is how to get it back. A fault of the driver in a flush of the settings is an error, but the settings have changed, so the same flush can be tried again. Without memory for the grid the text mode is closed, so that the picture shows.
 
 - **2026-12-31, `/dev/screen/pixels` (14.9).** What it is: `design.md` "Graphics" and "Terminal".
   - It points directly to the framebuffer. In a mode without one, `pixels` doesn't exist. (Andre.) So nothing has to carry changes made through a pointer to a card; there, drawing goes through the windows (14.10), and no screenshot comes from `pixels`.
