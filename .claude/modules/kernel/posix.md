@@ -373,6 +373,13 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - The processor's file of `fenv.h` is in `core.1`. Why: `lrint`, `nearbyint` and `fmaf` ask it for the marks and the rounding, and 8.2.4 planned `fenv.h` there.
   - Of the files for one processor, only those that differ from the general ones are brought.
   - `lgamma` is compared with the PC's C library, not with Python, whose own is wrong in the last digits near 1 and 2.
+- **2027-01-01, `text.1`, as built (8.2.7).** (Claude.) Sizes and times: `reports/8.2.7.md`.
+  - `core.1` exports musl's `__intscan` and `__shgetc`, which `wcstol` needs. Why: `text.1` needs no copy of its own. In `res2h.1` they stay hidden.
+  - `CURRENT_LOCALE` is a variable of its own each time. Why: musl's functions for wide files put another locale there for a while, and so stay unchanged.
+  - `__uflow` and `__overflow` aren't "protected", as in musl. Why: our loader gives other libraries only plain symbols.
+  - Bytes of Shift JIS outside of its table are `EILSEQ`. Why: musl 1.2.5 reads beyond the table, which here is a file of its own in memory. To remember when a newer musl comes.
+  - The Makefile gives CMake what goes in the image of `/rom` as `PATH=FILE` (`ROM_FILES`). Why: there are tables besides libraries and programs.
+  - What the regular expressions find is written in the test. Why: the PC's C library, which it was compared with once, changes with the computer.
 - **2026-12-31, Small choices of the C library, from planning (8.2).** (Andre, Claude's picks.) How the slices need each other was checked in the compiled files: they separate, and only small functions move (`frexp`, `scalbn`, `fmod`, `copysign`, `fabs` and six for wide texts are in `core`).
   - Text is always UTF-8: `setlocale` takes `"C"`, `"POSIX"` and `"C.UTF-8"`, all the same.
   - `printf` writes a file when its buffer is full, anything else at each line, and `stderr` at once.
