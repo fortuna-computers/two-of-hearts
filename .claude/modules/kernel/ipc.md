@@ -120,3 +120,4 @@ server 12                                                worker 20
   - The writing end of a pipe opened without `OPEN_WRITE` is given anyway, and reading it fails. Why: it is the same open thing as the giver's, where a read fails too, and it needs no special case.
   - When the owner of the folder ends, unsaved changes of what nobody took are saved, and an error goes to the log. Why: the giver may have closed its own handle, whose close said OK.
   - Removed by hand, they are thrown away, if nobody else has it open. Why: the removal has the folder's turn to write, and saving a database of the same folder would wait for it for ever.
+  - Added in the development (Claude's picks): a path whose folder isn't a folder is "not a folder"; and the log names the path that the giver opened, since the giver may be gone.
