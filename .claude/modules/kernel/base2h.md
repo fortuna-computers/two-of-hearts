@@ -15,6 +15,9 @@ Of `base2h`, the program itself (without signals), folders, links, the keyboard 
 
 ## Decisions
 
+- **2027-01-01, Keyboard and mouse, small choices (9.1.8).** (Claude.)
+  - `b2h_keyboard_handle` and `b2h_mouse_handle` return the `Handle *`, not an `Error`. Why: they can't fail.
+  - The keyboard and the mouse keep `/dev/clock` open. Why: a read with a limit that leaves out a message goes on with what is left of it, by `uptime`.
 - **2026-12-31, The kernel's calls are one small source, built into each library that needs it (9.1).** (Andre, Claude's pick.) `process_start`, `process_replace`, `thread_start`, `memory_more`, `process_on_signal` and the way into the kernel are written once, in `library/shared/`, and are hidden inside `core`, `res2h`, `base2h` and the POSIX library. Why: no library depends on another for them, and the kernel's calls don't become part of the interface of any. The cost: a few hundred bytes repeated in each (estimated). Rejected: `core` exporting them; `res2h` having them, which would no longer be only about resources, and which `core` would need.
 - **2026-12-31, `res2h_error_text` gives the words of an `Error` (9.1).** (Andre, Claude's proposal.) Made from the kernel's `kernel/error.c`, so there is one list. Why: without it a program could only show a number. The cost: a few KB in each running program (estimated), and a program older than the kernel says "unknown error" for a new one.
 - **2026-12-31, `b2h_signal_handle` lets a program wait for signals together with other things (9.1).** (Andre, Claude's proposal.) Why: the terminal waits for keys, the shell's output and the shell's end at once; the other ways are a second thread, or the function of `b2h_signal_on`, which misses a signal that comes just before the wait. The costs: from then on "stop" no longer ends the program by itself, and no other thread may wait for a child meanwhile, since it could take the message first.

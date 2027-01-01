@@ -9,11 +9,11 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - **PC link and test tools (3), kshell (4), emulator (6):** done. Pictures in the PC tool and in the user tests are 14.11 and 14.12.
 - **Drivers on the Nano (5):** all work, also USB and Bluetooth keyboards, the monitor and Wi-Fi. Left: the Bluetooth mouse (5.8.6, waits for Andre's check) and Ethernet (5.10.6, with Andre).
 - **Kernel modules (7):** files, resources, processes, settings, input, audio, network, Bluetooth, pty and the screen (`/dev/screen`, two pictures, screenshots) are built. `net` is done, over real Wi-Fi too (7.15). Left on the Nano: pairing by the OS (7.16.5, with Andre).
-- **Programs:** they load with shared libraries (8.5), and `/rom/lib` has the first one, `res2h.1`, with the part of the C library that needs no files: strings, `strtol`, `qsort`, UTF-8, `setjmp`, `double` on the Nano, `exit`, and with `malloc` and an `errno` for each thread (8.2.1, 8.2.2; `doc/internals/c-library.md`). It also has our own `res2h`, whole (9.1.1, 9.1.2), and beside it `base2h.1`, with the program itself (without signals), folders and links (9.1.3; `doc/developer/`). The kernel starts `/rom/bin/init` (11.9.1), which no image has yet.
-- **Tests:** the full battery was all green at 7bcfed0, the board's too. 2.14, 3.11, 5.10.5, 7.33, 14.9.3, 11.9.1, 8.2.1.1, 8.2.1.2, 8.2.2, 7.15.10, 9.1.1, 9.1.2, 9.1.3, 10.2, 10.6 and 10.3 came after it, and ran only part of the board's tests. The board's list took 488 s, over the goal of 300, and 7.15.10 added 33.
+- **Programs:** they load with shared libraries (8.5), and `/rom/lib` has the first one, `res2h.1`, with the part of the C library that needs no files: strings, `strtol`, `qsort`, UTF-8, `setjmp`, `double` on the Nano, `exit`, and with `malloc` and an `errno` for each thread (8.2.1, 8.2.2; `doc/internals/c-library.md`). It also has our own `res2h`, whole (9.1.1, 9.1.2), and beside it `base2h.1`, with the program itself (without signals), folders and links (9.1.3), and the keyboard and mouse (9.1.8; `doc/developer/`). The kernel starts `/rom/bin/init` (11.9.1), which no image has yet.
+- **Tests:** the full battery was all green at 7bcfed0, the board's too. 2.14, 3.11, 5.10.5, 7.33, 14.9.3, 11.9.1, 8.2.1.1, 8.2.1.2, 8.2.2, 7.15.10, 9.1.1, 9.1.2, 9.1.3, 10.2, 10.6, 10.3 and 9.1.8 came after it, and ran only part of the board's tests. The board's list took 488 s, over the goal of 300, and 7.15.10 added 33.
 
 ## Next
-- **The way to the shell** (order of Andre, 2026-12-31; all planned): 9.1 (`res2h` and `base2h`), next 9.1.4 (or 9.1.5, 9.1.8); then the rest of 8.2; the terminal (7.30); the shell (11.10); init (11.9.2). The terminal, the shell and init need 9.1 only up to 9.1.8.
+- **The way to the shell** (order of Andre, 2026-12-31; all planned): 9.1 (`res2h` and `base2h`), next 9.1.4 (or 9.1.5); then the rest of 8.2; the terminal (7.30); the shell (11.10); init (11.9.2). The terminal, the shell and init need 9.1 only up to 9.1.8.
 - **Screen:** 14.9.4, a bar that moves, for Andre to look at, is ready for `/dev`; 14.11 (screenshots in the PC tool) for `/planning`. The game mode is 14.3, 14.6 and 14.7.
 - **Sound files:** `soundfiles.1` is in `/rom/lib`, with WAV (10.2), MP3 (10.3) and MIDI (10.6); 10.4, 10.5 and 10.7, planned, add the others, and `play` (11.3) waits for them.
 - **To design:** the POSIX library (8.3), after 9.1; and the compiler on the board: vcc works on the Nano (9.2), and `/design 9` starts from "For the design" in `reports/9.2.md`.
@@ -45,6 +45,7 @@ On the board, with the OS:
 - **The I2C bus** (5.4.1): SCL to ground on the Qwiic connector, then `do i2c_bus restart`: the log must name the line. Without the wire, another restart brings the bus back.
 - **BOOT** (4.2.9): with `make nano-kshell`, press and release it: kshell must open.
 - **The cable** (3.7.1.2): pull it in the middle of `make nano-test`, which must end with a clear error.
+- **Keyboard and mouse in `base2h`** (9.1.8), with the USB ones: `make nano-flash`, `make nano-tests`, then `scripts/pc-link.py --nano run build/nano/programs/try-input.prog`. Each key, movement, button and turn of the wheel must be said in words, right for the layout; Escape ends it with "all done".
 - **The monitor:** nobody has looked at what programs draw and write in `/dev/screen` (14.17, 14.9.2, 14.9.3).
 
 In the emulator:
