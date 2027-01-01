@@ -427,3 +427,9 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `system` and `popen` start `/bin/sh`; until 11.7 the result is 127.
   - Linux's answers are made when the tests are built. Why: the Nano is compared with them too.
   - Not discussed (Claude, in the plans): a file without the mark "executable" can't be started by a ported program, though the kernel would; the numbers of what was handed over are asked of the kernel one by one, since it has no list; `VMIN` over 1 counts as 1; waiting for a group looks again every 20 ms.
+- **2027-01-01, `posix.1` with descriptors, as built (8.3.1.1).** (Claude.) Sizes and times: `reports/8.3.1.1.md`.
+  - A file opened with `O_APPEND` can't lose it: `F_SETFL` is `EINVAL`. Why: the kernel writes at the end and can't be told to stop, and going on in silence would put data in the wrong place.
+  - `O_SYNC` is `EINVAL`. Why: no write waits for the card, and a program that asks for it must know.
+  - `readv` and `writev` go through one piece of memory. Why: as two writes, others could write in between; as two reads, the second could wait.
+  - An open folder is a record with a path and no stream, which `posix.1` makes and reads by `descriptor_add_folder` and `descriptor_folder`. Why: only the table knows its records. `fopen` of a folder stays `EISDIR`.
+  - The tests compare one call in each line (`CALL`). Why: with several, C leaves open which comes first, and the two compilers may differ.
