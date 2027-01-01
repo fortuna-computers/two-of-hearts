@@ -14,6 +14,8 @@
 /* The library exports the functions that have this, and library/posix/names.txt lists them. */
 #define PUBLIC __attribute__((visibility("default")))
 
+#define OWNER 1000 /* the only user, and the group */
+
 static inline int failed(int number_of_errno)
 {
     errno = number_of_errno;
@@ -60,6 +62,12 @@ int failed_to_create(const char *full, Error e);
  * PATH_NUMBER_START, and each other one from the number of those before. */
 #define PATH_NUMBER_START 0xcbf29ce484222325
 uint64_t path_number(const char *path, uint64_t start);
+
+/* ---- Locks ---- */
+
+/* musl's (library/c/lock.c), for what several threads may change: only for a moment, never while a call waits. */
+void __lock(volatile int *lock);
+void __unlock(volatile int *lock);
 
 /* ---- The marks: stat.c ---- */
 

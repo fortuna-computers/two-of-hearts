@@ -161,6 +161,10 @@ LIBRARIES_c-math         := math.1 core.1 base2h.1 res2h.1
 LIBRARIES_c-text         := text.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-files    := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-programs := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-vfork    := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-system   := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-sh       := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
@@ -246,7 +250,7 @@ $(foreach name,$(C_TABLES),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/progr
 # What those of POSIX compare with: the same program, compiled for the PC's own Linux, writes it
 # (test/programs/posix-compare.h).
 POSIX_PROGRAMS := $(filter posix-%,$(C_PROGRAMS))
-$(POSIX_PROGRAMS:%=$(BUILD)/test/posix/%): $(BUILD)/test/posix/%: test/programs/%.c test/programs/posix-compare.h Makefile
+$(POSIX_PROGRAMS:%=$(BUILD)/test/posix/%): $(BUILD)/test/posix/%: test/programs/%.c test/programs/posix-compare.h test/programs/posix-children.h Makefile
 	@mkdir -p $(@D)
 	$(CC) -std=gnu17 -Wall -Wextra -Werror -g -D_GNU_SOURCE -DON_LINUX -o $@ $<
 $(POSIX_PROGRAMS:%=$(BUILD)/test/%-linux.h): $(BUILD)/test/%-linux.h: $(BUILD)/test/posix/%
@@ -255,6 +259,9 @@ $(POSIX_PROGRAMS:%=$(BUILD)/test/%-linux.h): $(BUILD)/test/%-linux.h: $(BUILD)/t
 	@{ echo 'static const char *const linux_lines[] = {'; sed 's/[\\"]/\\&/g; s/.*/    "&",/' $<.txt; echo '};'; } >$@
 $(foreach name,$(POSIX_PROGRAMS),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/programs/$(name).o: C_PROGRAM_CFLAGS += $(ALL_OF_MUSL)))
 $(foreach name,$(POSIX_PROGRAMS),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/programs/$(name).o: $(BUILD)/test/$(name)-linux.h))
+
+# What vfork must put back is most when the compiler keeps the most in registers.
+$(BUILD)/test/programs/posix-vfork.o $(NANO)/programs/posix-vfork.o: C_PROGRAM_CFLAGS += -O2
 
 # $(eval $(call c-object-rule,FOLDER,PROCESSOR,COMPILER,FOLDER OF THE PROGRAMS,FILE)): of test/programs/FILE.c.
 define c-object-rule
@@ -367,7 +374,7 @@ NAMED_FLAGS = $(if $(NAMED),-Wl$(comma)--no-as-needed -L$(@D) $(addprefix -l:,$(
 $(BUILD)/test/programs/%.o $(BUILD)/test/libraries/%.o: CFLAGS = $(PROGRAM_CFLAGS)
 # Or GCC would turn memcpy into a call to memcpy.
 $(BUILD)/test/programs/gcc-calls.o: CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
-$(addprefix $(BUILD)/test/programs/,vfork-fast.o posix-threads-fast.o): CFLAGS = $(PROGRAM_CFLAGS:-Og=-O2)
+$(BUILD)/test/programs/posix-threads-fast.o: CFLAGS = $(PROGRAM_CFLAGS:-Og=-O2)
 
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
@@ -472,10 +479,11 @@ $(BUILD)/rom.img: $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
 	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) $(call add-tables,$(ICONV_TABLES)) rom $@
 
 # The tests' own. iconv doesn't find hkscs, until test/kernel/c-text.c puts it on the card.
-$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
+# It has a small /bin/sh, until the real one (11.7).
+$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(BUILD)/test/programs/posix-sh.prog $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
 	@mkdir -p $(@D)
 	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) $(call add-tables,$(filter-out hkscs,$(ICONV_TABLES))) \
-	    --add lib/hkscs=$(BUILD)/iconv/hkscs --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
+	    --add bin/sh=$(BUILD)/test/programs/posix-sh.prog --add lib/hkscs=$(BUILD)/iconv/hkscs --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
 
 # Written with the image. The test checks that it has the image it was built for.
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
@@ -695,7 +703,7 @@ NANO_PROGRAM_CC := riscv32-esp-elf-gcc -march=rv32imafc_zicsr_zifencei -mabi=ilp
 $(NANO)/programs/%.o: test/programs/%.c
 	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) $(if $(filter gcc-calls,$*),-fno-builtin -fno-tree-loop-distribute-patterns) -c -o $@ $<
 
-$(addprefix $(NANO)/programs/,vfork-fast.o posix-threads-fast.o): PROGRAM_CFLAGS := $(PROGRAM_CFLAGS:-Og=-O2)
+$(NANO)/programs/posix-threads-fast.o: PROGRAM_CFLAGS := $(PROGRAM_CFLAGS:-Og=-O2)
 
 $(NANO)/programs/library/%.o: library/%.c
 	@mkdir -p $(@D)

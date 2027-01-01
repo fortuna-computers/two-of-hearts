@@ -29,6 +29,7 @@ int error_to_errno(Error e)
 
     case ERROR_NOT_FOUND:
     case ERROR_NVRAM_NO_VALUE:
+    case ERROR_NO_LIBRARY: /* as Linux, when the loader of a program isn't there */
     case ERROR_FILE_NOT_FOUND: return ENOENT;
     case ERROR_FILE_EXISTS: return EEXIST;
     case ERROR_FILE_IS_FOLDER: return EISDIR;
@@ -43,8 +44,7 @@ int error_to_errno(Error e)
 
     case ERROR_PROCESS_TOO_MANY_ARGS: return E2BIG;
     case ERROR_NOT_A_PROGRAM:
-    case ERROR_OTHER_PLATFORM:
-    case ERROR_NO_LIBRARY: return ENOEXEC;
+    case ERROR_OTHER_PLATFORM: return ENOEXEC;
 
     case ERROR_NETWORK_TRY_LATER: return EAGAIN;
     case ERROR_NETWORK_PORT_IN_USE: return EADDRINUSE;

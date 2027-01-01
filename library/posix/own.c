@@ -1,5 +1,5 @@
 /* posix.1: the program itself: its numbers and its end. */
-#include "posix.h"
+#include "start.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,5 +29,7 @@ PUBLIC pid_t getppid(void)
 
 PUBLIC _Noreturn void _exit(int result)
 {
+    if (in_child_lines())
+        exit_child_lines(result);
     _Exit(result);
 }

@@ -1,5 +1,5 @@
 /* posix.1: creating and removing folders, and the current one. */
-#include "posix.h"
+#include "start.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,18 +83,25 @@ PUBLIC int unlink(const char *path)
 
 /* ---- The current folder ---- */
 
+static int set_folder(const char *full)
+{
+    const int error = new_program_folder_check();
+
+    return error ? failed(error) : result_of_folder(b2h_program_set_folder(full));
+}
+
 PUBLIC int chdir(const char *path)
 {
     char full[FOLDER_PATH_SIZE];
 
-    return full_path(path, full) < 0 ? -1 : result_of_folder(b2h_program_set_folder(full));
+    return full_path(path, full) < 0 ? -1 : set_folder(full);
 }
 
 PUBLIC int fchdir(int number)
 {
     char path[FOLDER_PATH_SIZE];
 
-    return descriptor_folder(number, path, sizeof path) ? result_of_folder(b2h_program_set_folder(path)) : -1;
+    return descriptor_folder(number, path, sizeof path) ? set_folder(path) : -1;
 }
 
 /* `to` NULL: memory of `size`, or of what it needs if that is 0. */

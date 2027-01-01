@@ -18,9 +18,11 @@ How it works: `doc/internals/c-library.md`.
 | `library/c/no-files.c` | The `__uflow` that `strtol` never calls, hidden; `core.1` has the real one |
 | `library/c/core.c` | What `core.1` does at the start: writing the buffers at the end |
 | `library/c/descriptors.h`, `descriptors.c`, `errors.h`, `errors.c` | The numbers of open files, and `Error` as `errno`. Exported, for 8.3 |
-| `library/posix/` | `posix.1`: `begin.c` (the hooks of the table), `descriptor.c`, `pipe.c`, `path.c`, `own.c`, `stat.c`, `folder.c`, `listing.c`, `link.c`, and `names.txt`, what it exports. How it works: `doc/internals/posix.md` |
+| `library/posix/` | `posix.1`: `begin.c` (the hooks of the table), `descriptor.c`, `pipe.c`, `path.c`, `own.c`, `stat.c`, `folder.c`, `listing.c`, `link.c`; starting programs: `start.c`, `start.h`, `script.c`, `spawn.c`, `exec.c`, `vfork.c` with `vfork-*.S`, `shell.c`, `children.c`, `wait.c`, `group.c`, `foreground.c`; and `names.txt`, what it exports. How it works: `doc/internals/posix.md` |
 | `third_party/musl/src/misc/`, `src/unistd/`, `src/dirent/` | In `posix.1`: `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort` |
 | `test/programs/posix-compare.h`, `posix-descriptors.c`, `posix-files.c`, `test/kernel/posix.c` | The comparison with Linux, and the programs that use it |
+| `test/kernel/posix-programs.c`; `test/programs/posix-children.h`, `posix-programs.c`, `posix-vfork.c`, `posix-system.c` | The same for starting programs, in a test of its own: with `posix` it passed the board's 30 s |
+| `test/programs/posix-sh.c` | The small `/bin/sh` of the PC's tests, until the real shell |
 | `library/c/abort.c`, `assert.c` | In `res2h.1`: a crash, and the line before it |
 | `third_party/musl/src/math/`, `MATH` in `library/files.mk` | `math.1`: unchanged, with the files that each processor has of its own |
 | `third_party/musl/src/fenv/` | In `core.1`: the marks and the rounding of each processor, which `math.1` asks |

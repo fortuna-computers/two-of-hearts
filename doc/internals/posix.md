@@ -7,6 +7,10 @@ in parts: this page says what is there now.
 - [What there is](#what-there-is)
 - [Descriptors](#descriptors)
 - [Files and folders](#files-and-folders)
+- [Starting programs](#starting-programs)
+- [Waiting for them](#waiting-for-them)
+- [Groups](#groups)
+- [Ctrl-C](#ctrl-c)
 - [A program that uses it](#a-program-that-uses-it)
 - [What differs from Linux](#what-differs-from-linux)
 - [Inside](#inside)
@@ -17,18 +21,21 @@ in parts: this page says what is there now.
 | Header | |
 |---|---|
 | `fcntl.h` | `open`, `openat`, `creat`, `fcntl` |
-| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `fsync`, `fdatasync`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `truncate`, `unlink`, `rmdir`, `link`, `symlink`, `readlink`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name` |
+| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `fsync`, `fdatasync`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `truncate`, `unlink`, `rmdir`, `link`, `symlink`, `readlink`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid` |
+| `spawn.h` | all of it |
+| `sys/wait.h` | `wait`, `waitpid`, `waitid`, `wait3`, `wait4` |
+| `stdio.h` | `popen`, `pclose`; the rest is in the C library |
 | `sys/stat.h` | `stat`, `lstat`, `fstat`, `chmod`, `fchmod`, `umask`, `mkdir` |
 | `dirent.h` | `opendir`, `fdopendir`, `readdir`, `rewinddir`, `closedir`, `dirfd`, `scandir`, `alphasort` |
 | `sys/uio.h` | `readv`, `writev` |
 | `getopt.h` | `getopt_long`, `getopt_long_only` |
-| `stdlib.h` | `getsubopt`, `realpath` |
+| `stdlib.h` | `getsubopt`, `realpath`, `system` |
 | `libgen.h` | `basename`, `dirname` |
 
 The headers are musl's, and have all of POSIX: a program that calls anything else compiles, and the linker then says
 which function is missing. What is standard C is in the [C library](c-library.md).
 
-On the Nano it takes 19 KB of a program's memory, and its file has 25 KB.
+On the Nano it takes 31 KB of a program's memory, and its file has 41 KB.
 
 ## Descriptors
 
@@ -86,6 +93,101 @@ On the Nano, of 100 files in one folder:
 
 Each of the 8 values that `stat` asks for makes the kernel look for the name in the folder again.
 
+## Starting programs
+
+`posix_spawn`, `vfork` with `exec`, `system` and `popen` all end in one function, `start_program`, which calls the kernel's
+[process_start](process.md#process_start_from). `exec` outside of `vfork` is
+[process_replace](process.md#turning-into-another-program): the same number, and what is open stays open.
+
+**What the child gets:**
+
+- All numbers without `FD_CLOEXEC`, with [their labels](#descriptors), and the position in each file is shared. Not an open
+  folder. One of 0, 1 and 2 that is closed here is `/dev/null` there.
+- The current folder, and the variables that the call gives.
+- Nothing else: not `umask`, nor which signals are ignored, so `nohup` can't work.
+
+The first start of a program also asks the kernel for all the numbers that it was given itself, which takes 32 ms on the
+Nano.
+
+**Which file.** It must have the mark `executable`, though the kernel would start it without: otherwise `EACCES`.
+
+- `posix_spawnp`, `execvp`, `execlp` and `execvpe` look for a name without `/` in the folders of `PATH`, or in `/bin` if it
+  isn't set.
+- **A script** begins with `#!` and a program, which is started with the one argument that may follow, the
+  script's path and the script's arguments. A script may be started by another, 4 in all, and then `ELOOP`.
+- There is no `/usr`, so the library itself does `#!/usr/bin/env lua`: it looks for `lua` in the `PATH` that the child gets.
+- A file that is neither is `ENOEXEC`, but the four functions above give it to `/bin/sh`.
+- A program without one of its libraries is `ENOENT`, and the log names the library.
+
+**`posix_spawn`** does its actions on a copy of the table of descriptors, in order, so nothing changes here, nor for other
+threads. Of the attributes only `POSIX_SPAWN_SETPGROUP` and `POSIX_SPAWN_SETSID` do something, a
+[group](#groups); the others are kept and given back.
+
+**`vfork`**: there is no second program until `exec`. This one runs the child's lines itself:
+
+```c fragment
+pid_t child = vfork(); /* returns 0, and once more after exec or _exit */
+
+if (child == 0) {
+    dup2(file, 1); /* on a copy: here 1 stays as it was */
+    execv("/bin/tool", args);
+    _exit(127);
+}
+```
+
+- What those lines do to the descriptors, the current folder and the group is only the child's. A variable
+  that they change stays changed here, also one of `setenv`, as in other systems.
+- After `_exit` without `exec` there never was a program. The child then has an invented number, from 1,000,000,000 up, which
+  `waitpid` knows and the kernel doesn't.
+- `getpid` gives the parent's number there. `vfork`, `posix_spawn` and `system` are `EINVAL`, and there are no children to
+  wait for. `exit` and `_Exit` end the whole program: use `_exit`.
+- The current folder is the whole program's, so other threads see those lines change it. The same with
+  `posix_spawn_file_actions_addchdir_np`.
+- Only one thread at a time prepares a program; the others wait for it, also while the child's lines run.
+
+`fork` can't exist: it needs memory at the same addresses twice.
+
+**`system` and `popen`** need `/bin/sh`, which comes with 11.7. Without it `system` gives the status of a 127, `system(NULL)`
+is 0, and `popen` fails with `ENOENT`.
+
+On the Nano `posix_spawn` with `waitpid` takes 48 ms for a small program with this library, and `b2h_process_start` with
+`b2h_process_wait` 43 ms for the same one, both the average of 10. 3 ms of the difference are those 32 ms, once.
+
+## Waiting for them
+
+`waitpid` and its companions wait with [`b2h_process_wait`](../developer/b2h-process.md), which the library tells of each child.
+Each end is given once; then, and for a number that isn't a child, `ECHILD`.
+
+The kernel says only how a program ended, so the status is made from it:
+
+| The kernel says | The status |
+|---|---|
+| a result | finished, with its last 8 bits |
+| crashed | `SIGSEGV` |
+| stopped, while it was in the [list of the terminal](#ctrl-c) by this library | `SIGINT` |
+| stopped | `SIGTERM` |
+| paused, with `WUNTRACED` | `SIGTSTP` |
+| goes on, with `WCONTINUED` | continued |
+
+- Waiting for a group (0, or a negative number but -1) looks at each of its children again every 20 ms.
+- `waitid` needs `WEXITED` among its options, and has no `WNOWAIT`: `EINVAL`.
+- What a child used isn't known: `wait3` and `wait4` give zeros.
+
+## Groups
+
+The kernel has no groups of programs. Each program knows only those that it made, with `setpgid` or
+`POSIX_SPAWN_SETPGROUP`, of itself and its children. At the start its group is its own number, and nothing tells a child in
+which group its parent put it. `setsid` only makes a group.
+
+## Ctrl-C
+
+A terminal sends "stop" to the programs in its list [`foreground`](pty.md#settings), which a shell writes. When a program that
+is in that list starts another, the library adds the child, unless it has another group, and takes it out when its end
+was told. So Ctrl-C also ends what a program has started.
+
+- The list has room for 16. One that doesn't fit runs all the same, with a line in the log.
+- For a moment after its start a child isn't there yet.
+
 ## A program that uses it
 
 It is compiled and linked [as others with the C library](c-library.md#a-program-that-uses-it), and names `posix.1` before
@@ -118,6 +220,16 @@ nothing of it.
 | `getppid` after the parent ended | 0 | 1 |
 | `..` in a path | takes away the name before it, also that of a link, or one that isn't there | goes up from where the link leads |
 | `getcwd` after `chdir` through a link | has the link's name | where it leads |
+| A program started with 0, 1 or 2 closed | has `/dev/null` there | has them closed |
+| An open folder | isn't handed over | is |
+| Ignored signals, `umask` | not inherited | inherited |
+| A program without the library that it needs, or `#!/usr/bin/env` with a name that isn't there | `ENOENT` from the start | it starts, and ends with 127 |
+| Text without `#!`, by `posix_spawnp` | given to `/bin/sh` | `ENOEXEC`; only `execvp` and its companions do |
+| `setpgid` of a child after its `exec` | works | `EACCES` |
+| `getsid` of a child | this program's number | its session's |
+| `vfork`, `posix_spawn` in the lines of `vfork`'s child | `EINVAL` | work |
+| Changing the folder for a child while this program's own was removed | `ENOENT` | works |
+| A child ended by force | `SIGTERM`, until `kill` is there | `SIGKILL` |
 | The messages of `getopt` | musl's words | glibc's words |
 | `optind` when the last option lacks its value | one past the end, as POSIX says | the end |
 
@@ -129,6 +241,11 @@ nothing of it.
 | `library/posix/descriptor.c`, `pipe.c` | opening, reading, writing, `dup`, `fcntl`; pipes |
 | `library/posix/path.c` | a path from the current folder, and its errors; following links; what is at a path |
 | `library/posix/stat.c`, `folder.c`, `listing.c`, `link.c` | what a thing is, and its marks; creating and removing, and the current folder; `readdir`; links |
+| `library/posix/start.c`, `start.h` | what a new program gets, and its start: all ways end here |
+| `library/posix/script.c` | which file: `PATH`, and the line with `#!` |
+| `library/posix/spawn.c`, `exec.c`, `shell.c` | `posix_spawn`; `exec`; `system` and `popen` |
+| `library/posix/vfork.c`, `vfork-*.S` | `vfork`, and its jump for each processor |
+| `library/posix/children.c`, `wait.c`, `group.c`, `foreground.c` | what is known of each child; waiting; groups; the terminal's list |
 | `library/posix/own.c` | the program's numbers and its end |
 | `library/posix/posix.h` | for these files only |
 | `library/posix/names.txt` | all the names that it exports, in order |
@@ -139,7 +256,7 @@ nothing of it.
 
 ## Tests
 
-`test/kernel/posix.c`, on both, starts the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
+`test/kernel/posix.c` and `posix-programs.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
 
 1. When the tests are built, the same program is compiled for the PC's own Linux and its C library (`-DON_LINUX`), and run. It
    writes a line for each call, such as `close(4): -1 EBADF`, in a new folder of `/tmp`.
@@ -165,6 +282,9 @@ So the Nano is compared too. `test/programs/posix-compare.h` has what they use:
 - One call in each line: C doesn't say which of several arguments comes first.
 - Nothing that changes from run to run may be in a line, such as the number of a program or a time.
 - What Linux can't tell, such as what was handed over as `3`, has a letter as its argument, and runs only on our system.
+- Those that start programs also have `posix-children.h`: the program is its own child, by a link `child`.
+- The PC's tests have a small `/bin/sh` in their `/rom`, `posix-sh.c`; the board has none yet, so there `posix-system.c` only checks
+  what happens without it.
 - A new program needs only its line in the `Makefile`, such as
   `LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1`, and the include of its header.
 

@@ -67,8 +67,6 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-copy.c` | Copies by programs and by a module, and their jobs, with `use-files.c` of `test/programs/` |
 | `test/kernel/process-shared.c` | `12/shared` and `12/threads/2/shared`, with `use-shared.c` of `test/programs/` |
 | `test/kernel/process-given.c` | Giving to programs that already run, with `give.c` of `test/programs/`; on both platforms |
-| `test/programs/vfork.h` | The trial of `vfork` (8.1): a small library, with its descriptors and `waitpid`, over `process_start`. Section 8 takes it from here |
-| `test/kernel/vfork.c` | That trial, with `vfork.c`, `vfork-fast.c` (the same with `-O2`) and `vfork-child.c` of `test/programs/` |
 | `test/kernel/process-tests.h` | Help for the tests of `/proc` |
 | `test/nano/priority.c` | Which of two stuck programs runs; `kshell-program.c` has one with `high` |
 | `test/platform/stuck.c` | Stuck programs, also through the list |

@@ -114,10 +114,14 @@ core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
 # POSIX, for ported programs. library/posix/names.txt has what it exports.
 posix.1_NEEDS := core.1 base2h.1 res2h.1
 posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
-    $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c stat.c folder.c listing.c link.c) \
+    $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c stat.c folder.c listing.c link.c \
+        start.c script.c children.c foreground.c group.c wait.c spawn.c exec.c vfork.c shell.c) \
     $(addprefix $(MUSL)/src/misc/,getopt.c getopt_long.c getsubopt.c basename.c dirname.c get_current_dir_name.c) \
     $(addprefix $(MUSL)/src/dirent/,scandir.c alphasort.c) \
     $(addprefix $(MUSL)/src/unistd/,sleep.c usleep.c)
+posix.1_FILES_riscv32 := library/posix/vfork-riscv32.S
+posix.1_FILES_x86_64  := library/posix/vfork-x86_64.S
+posix.1_FILES_aarch64 := library/posix/vfork-aarch64.S
 
 # For the Nano also what GCC calls to turn a long double into a double and back, for %Lf and strtold.
 core.1_FILES_riscv32 := library/c/long-double.c $(MUSL)/src/fenv/riscv32/fenv.S

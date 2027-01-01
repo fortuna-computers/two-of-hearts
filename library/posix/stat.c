@@ -7,7 +7,6 @@
 
 #include "calls.h"
 
-#define OWNER 1000 /* the only user, and the group */
 #define BLOCK_SIZE 4096
 #define ALL_MAY_WRITE (S_IWUSR | S_IWGRP | S_IWOTH)
 #define ALL_MAY_RUN (S_IXUSR | S_IXGRP | S_IXOTH)

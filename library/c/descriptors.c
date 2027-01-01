@@ -36,13 +36,27 @@ typedef struct {
 /* Held only for the table itself, never while a call waits. So a call works on a copy of Opened, and another thread
  * may close the stream meanwhile: the kernel then refuses its handle, which is never used again. */
 static volatile int lock[1];
-static Number *table;
-static int table_size;
+
+typedef struct {
+    Number *numbers;
+    int size;
+} Table;
+
+/* A thread that prepares what a new program gets works on a copy, and all others on the program's own. */
+static Table own_table, copied_table;
+static int copy_thread; /* 0: there is no copy */
+static Table *table = &own_table; /* of the thread that has the lock */
 
 /* What the program was started with has no list, so each number is asked for once, when it is first needed. */
 static bool asked[DESCRIPTORS_MOST];
 
 static DescriptorHooks hooks;
+
+static void lock_table(void)
+{
+    LOCK(lock);
+    table = copy_thread && copy_thread == thread_number() ? &copied_table : &own_table;
+}
 
 static int failed(int number_of_errno)
 {
@@ -54,20 +68,20 @@ static int failed(int number_of_errno)
 
 static bool grow(int number)
 {
-    int size = table_size ? table_size : FIRST_SIZE;
+    int size = table->size ? table->size : FIRST_SIZE;
 
     while (size <= number)
         size *= 2;
-    if (size == table_size)
+    if (size == table->size)
         return true;
 
-    Number *larger = realloc(table, (size_t)size * sizeof *table);
+    Number *larger = realloc(table->numbers, (size_t)size * sizeof *larger);
 
     if (!larger)
         return false;
-    memset(larger + table_size, 0, (size_t)(size - table_size) * sizeof *table);
-    table = larger;
-    table_size = size;
+    memset(larger + table->size, 0, (size_t)(size - table->size) * sizeof *larger);
+    table->numbers = larger;
+    table->size = size;
     return true;
 }
 
@@ -90,7 +104,7 @@ static Opened *put(int number, int flags)
 
     if (opened) {
         opened->numbers = 1;
-        table[number] = (Number){ .opened = opened, .close_on_exec = flags & O_CLOEXEC };
+        table->numbers[number] = (Number){ .opened = opened, .close_on_exec = flags & O_CLOEXEC };
     }
     return opened;
 }
@@ -149,7 +163,7 @@ static Opened *find(int number)
         return NULL;
     }
 
-    Opened *opened = number < table_size ? table[number].opened : NULL;
+    Opened *opened = number < table->size ? table->numbers[number].opened : NULL;
 
     if (!opened || (!opened->stream && !opened->folder)) {
         errno = EBADF;
@@ -161,10 +175,10 @@ static Opened *find(int number)
 /* The number is free. Returns the stream to close, if no other number has it. */
 static Stream *take_out(int number)
 {
-    Opened *opened = table[number].opened;
+    Opened *opened = table->numbers[number].opened;
     Stream *stream = NULL;
 
-    table[number].opened = NULL;
+    table->numbers[number].opened = NULL;
     if (--opened->numbers == 0) {
         stream = opened->stream;
         free(opened->folder);
@@ -179,11 +193,11 @@ static int find_free(int lowest)
     for (int i = lowest; i < DESCRIPTORS_MOST; i++) {
         if (i < 3 && !asked[i])
             continue; /* it is there, and needs not be asked for yet */
-        if (i < table_size && table[i].opened)
+        if (i < table->size && table->numbers[i].opened)
             continue;
         if (!ask(i))
             return failed(ENOMEM);
-        if (i >= table_size || !table[i].opened)
+        if (i >= table->size || !table->numbers[i].opened)
             return i;
     }
     return failed(EMFILE);
@@ -206,14 +220,14 @@ static Stream *share(Opened *opened, int to, int *error)
         *error = ENOMEM;
         return NULL;
     }
-    if (table[to].opened && !table[to].opened->stream && !table[to].opened->folder) {
+    if (table->numbers[to].opened && !table->numbers[to].opened->stream && !table->numbers[to].opened->folder) {
         *error = EBUSY; /* another thread is opening it */
         return NULL;
     }
     opened->numbers++; /* first: `to` may be the same one already */
-    if (table[to].opened)
+    if (table->numbers[to].opened)
         old = take_out(to);
-    table[to] = (Number){ .opened = opened };
+    table->numbers[to] = (Number){ .opened = opened };
     return old;
 }
 
@@ -221,7 +235,7 @@ static Stream *share(Opened *opened, int to, int *error)
 
 static bool look(int number, Opened *copy)
 {
-    LOCK(lock);
+    lock_table();
 
     Opened *opened = find(number);
 
@@ -316,7 +330,7 @@ int descriptor_open(const char *path, int flags)
         return failed(ENOENT);
 
     /* The number first: without one, no file is created or emptied. */
-    LOCK(lock);
+    lock_table();
 
     int number = reserve(flags, 0);
 
@@ -327,9 +341,9 @@ int descriptor_open(const char *path, int flags)
     Stream *stream = NULL;
     Error e = open_stream(path, flags, &stream);
 
-    LOCK(lock);
+    lock_table();
     if (e == OK)
-        fill_in(table[number].opened, stream, flags);
+        fill_in(table->numbers[number].opened, stream, flags);
     else
         take_out(number);
     UNLOCK(lock);
@@ -340,12 +354,12 @@ int descriptor_add(Stream *stream, int flags, int lowest)
 {
     if (lowest < 0 || lowest >= DESCRIPTORS_MOST)
         return failed(EINVAL);
-    LOCK(lock);
+    lock_table();
 
     int number = reserve(flags, lowest);
 
     if (number >= 0)
-        fill_in(table[number].opened, stream, flags);
+        fill_in(table->numbers[number].opened, stream, flags);
     UNLOCK(lock);
     return number;
 }
@@ -356,13 +370,13 @@ int descriptor_add_folder(const char *path, int flags)
 
     if (!copy)
         return failed(ENOMEM);
-    LOCK(lock);
+    lock_table();
 
     int number = reserve(flags, 0);
 
     if (number >= 0) {
-        table[number].opened->folder = copy;
-        table[number].opened->flags = flags & ~O_CLOEXEC;
+        table->numbers[number].opened->folder = copy;
+        table->numbers[number].opened->flags = flags & ~O_CLOEXEC;
     }
     UNLOCK(lock);
     if (number < 0)
@@ -374,16 +388,86 @@ int descriptors_ask_all(void)
 {
     int i = 0;
 
-    LOCK(lock);
+    lock_table();
     while (i < DESCRIPTORS_MOST && ask(i))
         i++;
     UNLOCK(lock);
     return i == DESCRIPTORS_MOST ? 0 : failed(ENOMEM);
 }
 
+/* ---- For a new program ---- */
+
+int descriptors_begin_copy(void)
+{
+    const int me = thread_number();
+
+    if (descriptors_ask_all() < 0)
+        return -1;
+    LOCK(lock);
+    while (copy_thread && copy_thread != me) {
+        UNLOCK(lock);
+        sleep_ms(1);
+        LOCK(lock);
+    }
+
+    int error = copy_thread ? EINVAL : 0;
+    Number *numbers = error ? NULL : calloc((size_t)own_table.size, sizeof *numbers);
+
+    if (!error && !numbers)
+        error = ENOMEM;
+    for (int i = 0; !error && i < own_table.size; i++) {
+        Opened *opened = own_table.numbers[i].opened;
+
+        if (opened && (opened->stream || opened->folder)) { /* not one that another thread is opening */
+            numbers[i] = own_table.numbers[i];
+            opened->numbers++;
+        }
+    }
+    if (!error) {
+        copied_table = (Table){ numbers, own_table.size };
+        copy_thread = me;
+    }
+    UNLOCK(lock);
+    return error ? failed(error) : 0;
+}
+
+void descriptors_end_copy(void)
+{
+    for (int i = 0; i < copied_table.size; i++)
+        if (copied_table.numbers[i].opened)
+            descriptor_close(i);
+    LOCK(lock);
+
+    Number *numbers = copied_table.numbers;
+
+    copied_table = (Table){ 0 };
+    copy_thread = 0;
+    UNLOCK(lock);
+    free(numbers);
+}
+
+int descriptor_next_given(int from, Stream **stream)
+{
+    int found = -1;
+
+    lock_table();
+    for (int i = from; i < table->size && found < 0; i++) {
+        const Number *number = &table->numbers[i];
+
+        if (number->opened && number->opened->stream && !number->close_on_exec) {
+            *stream = number->opened->stream;
+            found = i;
+        }
+    }
+    UNLOCK(lock);
+    return found;
+}
+
+/* ---- Closing and sharing ---- */
+
 int descriptor_close(int number)
 {
-    LOCK(lock);
+    lock_table();
 
     bool is_open = find(number) != NULL;
     Stream *stream = is_open ? take_out(number) : NULL;
@@ -403,7 +487,7 @@ int descriptor_share(int from, int to, int lowest)
         return failed(EBADF);
     if (to < 0 && (lowest < 0 || lowest >= DESCRIPTORS_MOST))
         return failed(EINVAL);
-    LOCK(lock);
+    lock_table();
 
     Stream *old = NULL;
     Opened *opened = find(from);
@@ -530,7 +614,7 @@ Stream *descriptor_stream(int number)
 
 bool descriptor_folder(int number, char *path, size_t size)
 {
-    LOCK(lock);
+    lock_table();
 
     Opened *opened = find(number);
     int error = !opened ? errno : !opened->folder ? ENOTDIR : strlen(opened->folder) >= size ? ERANGE : 0;
@@ -545,10 +629,10 @@ bool descriptor_folder(int number, char *path, size_t size)
 
 int descriptor_flags(int number)
 {
-    LOCK(lock);
+    lock_table();
 
     Opened *opened = find(number);
-    int flags = opened ? opened->flags | (table[number].close_on_exec ? O_CLOEXEC : 0) : -1;
+    int flags = opened ? opened->flags | (table->numbers[number].close_on_exec ? O_CLOEXEC : 0) : -1;
 
     UNLOCK(lock);
     return flags;
@@ -563,7 +647,7 @@ static void set_append(Opened *opened, bool append)
 
 int descriptor_set_flags(int number, int flags)
 {
-    LOCK(lock);
+    lock_table();
 
     Opened *opened = find(number);
     int error = !opened ? errno : opened->opened_to_end && !(flags & O_APPEND) ? EINVAL : 0;
@@ -571,7 +655,7 @@ int descriptor_set_flags(int number, int flags)
     if (!error) {
         set_append(opened, flags & O_APPEND);
         opened->flags = (opened->flags & ~O_NONBLOCK) | (flags & O_NONBLOCK);
-        table[number].close_on_exec = flags & O_CLOEXEC;
+        table->numbers[number].close_on_exec = flags & O_CLOEXEC;
     }
     UNLOCK(lock);
     return error ? failed(error) : 0;
@@ -579,7 +663,7 @@ int descriptor_set_flags(int number, int flags)
 
 int descriptor_add_flags(int number, int flags)
 {
-    LOCK(lock);
+    lock_table();
 
     Opened *opened = find(number);
 
@@ -587,7 +671,7 @@ int descriptor_add_flags(int number, int flags)
         if (flags & O_APPEND)
             set_append(opened, true);
         if (flags & O_CLOEXEC)
-            table[number].close_on_exec = true;
+            table->numbers[number].close_on_exec = true;
     }
     UNLOCK(lock);
     return opened ? 0 : -1;

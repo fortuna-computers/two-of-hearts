@@ -65,6 +65,15 @@ bool descriptor_is_file(int number);
 /* What the program was started with is in the table only when its number is needed: this puts all of it there. ENOMEM. */
 int descriptors_ask_all(void);
 
+/* From here until descriptors_end_copy, all that this thread does with numbers is on a copy, and the other threads don't
+ * see it: what a new program is to get. Waits while another thread has one. EINVAL: this thread has one already. */
+int descriptors_begin_copy(void);
+void descriptors_end_copy(void);
+
+/* The first number from `from` on that a new program gets: open, a stream, and without O_CLOEXEC. Call
+ * descriptors_ask_all first. -1: no more. */
+int descriptor_next_given(int from, Stream **stream);
+
 /* For the POSIX library, before main. Each can be NULL. */
 typedef struct {
     void (*no_reader)(void); /* before the EPIPE of a write that nobody will read */
