@@ -18,6 +18,7 @@ typedef enum {
     RESOURCE_BLOCK,
     RESOURCE_FILE, /* a block, which the resolver also opens as a stream or a database */
     RESOURCE_LINK,
+    RESOURCE_GIVEN, /* of `ipc`: what a program gave with res_give. Only a program's open takes it */
 } ResourceType;
 
 /* What `list` tells of each name, and `details` of what is open. */

@@ -3,6 +3,7 @@
 #include "database.h"
 
 #include "calls.h"
+#include "given.h"
 #include "handles.h"
 #include "program-memory.h"
 #include "resolver/db-node.h"
@@ -52,6 +53,8 @@ long call_db_open(ProcessThread *thread, const long args[6])
 
     if (path)
         e = process_db_open(thread->process, path, (unsigned)args[1], (uint32_t)args[4], &handle, &line);
+    if (path && e == ERROR_WRONG_TYPE)
+        e = given_open(thread->process, path, (unsigned)args[1], HANDLE_DATABASE, &handle);
     mem_free(path);
     /* If an address is bad, the program ends, and with it the handle. */
     if (copy_out(thread, (long *)args[2], &handle, sizeof handle) && to_line)

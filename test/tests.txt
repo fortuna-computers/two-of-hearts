@@ -79,6 +79,7 @@ process-start       test/kernel/process-start.c         fresh
 process-folder      test/kernel/process-folder.c        fresh
 process-streams     test/kernel/process-streams.c       skip
 process-inherited   test/kernel/process-inherited.c     skip
+process-given       test/kernel/process-given.c         fresh
 process-databases   test/kernel/process-databases.c     skip
 process-blocks      test/kernel/process-blocks.c        skip
 process-waiting     test/kernel/process-waiting.c       fresh
@@ -154,6 +155,7 @@ ramdisk             test/kernel/ramdisk.c               skip
 ramdisk-shared      test/kernel/ramdisk-shared.c        skip
 ipc                 test/kernel/ipc.c                   skip
 ipc-folders         test/kernel/ipc-folders.c             skip
+ipc-given           test/kernel/ipc-given.c             skip
 pty                 test/kernel/pty.c                   fresh
 pty-programs        test/kernel/pty-programs.c          fresh
 rom                 test/kernel/rom.c                   skip

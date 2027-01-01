@@ -139,17 +139,6 @@ static Error details_of(HandleType type, void *open, Details *details)
                                   : db_info(open, details);
 }
 
-/* Something of another type is open, a listing of keys. */
-static bool is_keys(Process *process, long handle)
-{
-    void *open;
-    bool is = handle_begin(process, handle, HANDLE_KEYS, &open) == OK;
-
-    if (is)
-        handle_end(process, handle);
-    return is;
-}
-
 /* Field by field, since Details may change and this may not. The gaps are zeros too, so that nothing of the
  * kernel's memory goes to the program. */
 static void fill_info(ResourceInfo *info, const Details *details, char *path, size_t path_size)
@@ -188,7 +177,7 @@ long call_res_info(ProcessThread *thread, const long args[6])
         else if (info.path && e == OK)
             e = ERROR_BAD_REQUEST;
         handle_end(thread->process, args[0]);
-    } else if (e == ERROR_BAD_REQUEST && is_keys(thread->process, args[0])) {
+    } else if (e == ERROR_BAD_REQUEST && handle_is_keys(thread->process, args[0])) {
         e = ERROR_WRONG_TYPE;
     }
     fill_info(&info, &details, info.path, needed);

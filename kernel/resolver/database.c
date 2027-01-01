@@ -101,6 +101,11 @@ static void forget_changes(Database *db)
     moves_empty(db);
 }
 
+bool db_may_write(const Database *db)
+{
+    return db->can_write;
+}
+
 OpenResource *database_resource(const Database *db)
 {
     return db->open;

@@ -60,7 +60,10 @@ void handles_init(void);
  * caller still has to close what is open. */
 Error handle_add(Process *process, HandleType type, void *open, const char *path, long *handle);
 
-/* ---- Giving what is open to a new program ---- */
+/* Whether it is of a listing of keys, which is open but is no resource. */
+bool handle_is_keys(Process *process, long handle);
+
+/* ---- Giving what is open to another program ---- */
 
 /* One more user of what the handle is of, until shared_leave. NULL: a wrong handle, or one that can't be
  * inherited. */
@@ -71,6 +74,18 @@ void shared_leave(Process *process, Shared *shared);
 
 /* A handle of its own, which is one more user, for a process that hasn't started. False: no memory. */
 bool handle_inherit(Process *process, Shared *shared, long *handle);
+
+/* A handle, not inherited, to which what handle_share gave passes: after OK it is no longer the caller's.
+ * ERROR_NO_MEMORY. */
+Error handle_add_shared(Process *process, Shared *shared, long *handle);
+
+/* As shared_leave, for what belongs to no program any more. save: false to close without saving. */
+void shared_end(Shared *shared, bool save);
+
+HandleType shared_type(const Shared *shared);
+
+/* Was it opened to write? */
+bool shared_may_write(const Shared *shared);
 
 /* Gives all handles of `from`, which hasn't started, to a process that has none left. */
 void handles_move(Process *to, Process *from);

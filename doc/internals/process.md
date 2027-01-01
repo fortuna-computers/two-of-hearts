@@ -289,6 +289,7 @@ e = get_inherited_stream("output", &output);
   a file, how big, and the path that the parent opened.
 - What the program doesn't ask for stays open until it ends.
 - A program that starts another passes on what it wants of what it got, in the same way.
+- To a program that already runs, something open is given [in a `shared` folder](ipc.md#giving-something-open).
 
 **With pipes, close your end.** A pipe ends for its reader when all who can write to it have closed. In `a | b`, a
 parent that keeps its own end open leaves `b` waiting forever, after `a` has ended.

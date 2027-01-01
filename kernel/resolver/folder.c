@@ -94,6 +94,7 @@ Error folder_split(const char *key, char *name, const char **field)
 static const char type_names[][9] = {
     [RESOURCE_DATABASE] = "database", [RESOURCE_FOLDER] = "folder", [RESOURCE_STREAM] = "stream",
     [RESOURCE_BLOCK] = "block",       [RESOURCE_FILE] = "file",     [RESOURCE_LINK] = "link",
+    [RESOURCE_GIVEN] = "given",
 };
 
 const char *folder_type_name(ResourceType type)
@@ -193,7 +194,7 @@ static Error read_size(const DbValue *value, uint64_t most, uint64_t *to)
 /* What was set of something new. */
 typedef struct {
     bool type, stream_option, size, side;
-} Given;
+} WasSet;
 
 static Error set_type(FolderChange *c, const DbValue *value)
 {
@@ -205,11 +206,11 @@ static Error set_type(FolderChange *c, const DbValue *value)
         return OK;
     }
     for (size_t i = 0; i < sizeof type_names / sizeof type_names[0]; i++)
-        if (i != RESOURCE_FILE && strcmp(value->text, type_names[i]) == 0) {
+        if (i != RESOURCE_FILE && i != RESOURCE_GIVEN && strcmp(value->text, type_names[i]) == 0) {
             c->type = (ResourceType)i;
             return OK;
         }
-    return ERROR_NOT_SUPPORTED; /* files are created by opening them */
+    return ERROR_NOT_SUPPORTED; /* files are created by opening them, and res_give gives */
 }
 
 static Error set_stream_option(MemoryStreamOptions *options, const char *field,
@@ -248,10 +249,10 @@ static Error read_side(const DbValue *value, int *to)
 }
 
 /* One of the values that only something new can get. */
-static Error set_new_field(FolderChange *c, Given *given, const char *field, const DbValue *value)
+static Error set_new_field(FolderChange *c, WasSet *was_set, const char *field, const DbValue *value)
 {
     if (strcmp(field, "type") == 0) {
-        given->type = true;
+        was_set->type = true;
         return set_type(c, value);
     }
     if (strcmp(field, "to") == 0) {
@@ -259,19 +260,19 @@ static Error set_new_field(FolderChange *c, Given *given, const char *field, con
         return value->type == DB_TEXT ? OK : ERROR_BAD_REQUEST;
     }
     if (strcmp(field, "size") == 0) {
-        given->size = true;
+        was_set->size = true;
         return read_size(value, INT64_MAX, &c->size);
     }
     if (strcmp(field, "columns") == 0 || strcmp(field, "rows") == 0) {
-        given->side = true;
+        was_set->side = true;
         return read_side(value, *field == 'c' ? &c->columns : &c->rows);
     }
-    given->stream_option = true;
+    was_set->stream_option = true;
     return set_stream_option(&c->stream, field, value);
 }
 
 /* One of the values of what is created or changed. */
-static Error set_field(FolderChange *c, Given *given, const char *field, const DbValue *value)
+static Error set_field(FolderChange *c, WasSet *was_set, const char *field, const DbValue *value)
 {
     if (is_identity(field))
         return ERROR_NOT_SUPPORTED;
@@ -284,7 +285,7 @@ static Error set_field(FolderChange *c, Given *given, const char *field, const D
         return value->type == DB_TEXT && folder_date_from_text(value->text, &c->date)
                    ? OK : ERROR_BAD_REQUEST;
     }
-    return c->action == FOLDER_CREATE ? set_new_field(c, given, field, value)
+    return c->action == FOLDER_CREATE ? set_new_field(c, was_set, field, value)
                                       : ERROR_BAD_REQUEST; /* fixed, or no such thing */
 }
 
@@ -298,10 +299,10 @@ static bool is_link_target(const char *text)
     return size > 0;
 }
 
-static Error check_new(const FolderChange *c, const Given *given)
+static Error check_new(const FolderChange *c, const WasSet *was_set)
 {
-    if (!given->type || (given->stream_option && c->type != RESOURCE_STREAM) ||
-        (given->size && c->type != RESOURCE_BLOCK) || (given->side && !c->pty) ||
+    if (!was_set->type || (was_set->stream_option && c->type != RESOURCE_STREAM) ||
+        (was_set->size && c->type != RESOURCE_BLOCK) || (was_set->side && !c->pty) ||
         (c->pty && (c->columns == 0 || c->rows == 0)))
         return ERROR_BAD_REQUEST;
     if (c->type == RESOURCE_LINK)
@@ -312,7 +313,7 @@ static Error check_new(const FolderChange *c, const Given *given)
 /* All that is set of one name, one after the other. */
 static Error read_values(const DbChange **changes, FolderChange *c, const char *field)
 {
-    Given given = { 0 };
+    WasSet was_set = { 0 };
     char *name = c->new_name; /* free here: only a move has it */
     Error e = OK;
 
@@ -329,10 +330,10 @@ static Error read_values(const DbChange **changes, FolderChange *c, const char *
         if (e == OK && (!*field || strcmp(name, c->name) != 0))
             break; /* of the next one */
         if (e == OK)
-            e = set_field(c, &given, field, &(*changes)->value);
+            e = set_field(c, &was_set, field, &(*changes)->value);
     }
     c->new_name[0] = '\0';
-    return e == OK && c->action == FOLDER_CREATE ? check_new(c, &given) : e;
+    return e == OK && c->action == FOLDER_CREATE ? check_new(c, &was_set) : e;
 }
 
 Error folder_next_change(const DbChange **changes, FolderChange *c)

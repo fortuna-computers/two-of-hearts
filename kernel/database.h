@@ -34,6 +34,9 @@ Error db_info(Database *db, Details *details);
 /* As stream_resource. */
 OpenResource *database_resource(const Database *db);
 
+/* As stream_may_write. */
+bool db_may_write(const Database *db);
+
 /* After any error the variable is as it was. ERROR_NOT_FOUND: no such key. ERROR_WRONG_TYPE. */
 Error db_get_type(Database *db, const char *key, DbType *type);
 Error db_get_bool(Database *db, const char *key, bool *value);

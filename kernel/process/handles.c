@@ -129,15 +129,20 @@ static Error close_open(const Shared *shared, bool abandon)
     kernel_crash("a handle of type %d", shared->type);
 }
 
+static bool leave_is_last(Shared *shared)
+{
+    lock(&handles_lock);
+    bool last = --shared->users == 0;
+    unlock(&handles_lock);
+    return last;
+}
+
 /* Without the lock: closing can take long. */
 static Error leave(Shared *shared, bool abandon)
 {
     Error e = OK;
 
-    lock(&handles_lock);
-    bool last = --shared->users == 0;
-    unlock(&handles_lock);
-    if (last) {
+    if (leave_is_last(shared)) {
         e = close_open(shared, abandon);
         mem_free(shared);
     }
@@ -156,7 +161,7 @@ static void leave_and_log(Process *process, Shared *shared, bool abandon)
     log_error("program", "%s (%d): what it wrote couldn't be saved: %s", name, process->number, error_text(e));
 }
 
-/* ---- For a new program ---- */
+/* ---- For another program ---- */
 
 Shared *handle_share(Process *process, long handle)
 {
@@ -187,6 +192,37 @@ bool handle_inherit(Process *process, Shared *shared, long *handle)
     }
     unlock(&handles_lock);
     return added;
+}
+
+Error handle_add_shared(Process *process, Shared *shared, long *handle)
+{
+    lock(&handles_lock);
+    bool added = put(&process->handles, shared, handle);
+    unlock(&handles_lock);
+    return added ? OK : ERROR_NO_MEMORY;
+}
+
+void shared_end(Shared *shared, bool save)
+{
+    if (!leave_is_last(shared))
+        return;
+    Error e = close_open(shared, !save);
+    if (e != OK)
+        log_error("program", "%s, which was given: what was written couldn't be saved: %s", shared->path,
+                  error_text(e));
+    mem_free(shared);
+}
+
+HandleType shared_type(const Shared *shared)
+{
+    return shared->type;
+}
+
+bool shared_may_write(const Shared *shared)
+{
+    return shared->type == HANDLE_STREAM  ? stream_may_write(shared->open)
+           : shared->type == HANDLE_BLOCK ? block_may_write(shared->open)
+                                          : db_may_write(shared->open);
 }
 
 void handles_move(Process *to, Process *from)
@@ -301,6 +337,15 @@ Error handle_add(Process *process, HandleType type, void *open, const char *path
     if (!added)
         mem_free(shared);
     return added ? OK : ERROR_NO_MEMORY;
+}
+
+bool handle_is_keys(Process *process, long handle)
+{
+    lock(&handles_lock);
+    const HandlePlace *place = find(&process->handles, handle);
+    bool is = place && place->shared->type == HANDLE_KEYS;
+    unlock(&handles_lock);
+    return is;
 }
 
 /* With the lock. place: NULL if the handle is wrong. */

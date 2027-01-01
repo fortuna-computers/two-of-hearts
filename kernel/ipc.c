@@ -12,6 +12,7 @@
 #include "platform_limits.h"
 #include "pty.h"
 #include "resolver.h"
+#include "resolver/db-key.h"
 #include "resolver/db-memory.h"
 #include "resolver/folder.h"
 #include "resolver/named.h"
@@ -19,17 +20,18 @@
 
 /* Something that was created, of any type. */
 typedef struct {
-    Named named; /* first. The functions of its resource are only for what isn't `given` */
+    Named named; /* first. The functions of its resource are only for what has no `contents` */
     CreatedFolder *owner;
     int64_t created;
     bool removed; /* freed when nobody has it open */
     bool open;    /* not of a stream or block, which know it themselves */
 
-    Resource *given; /* a stream, a block, or of a pty: what `open` gives. Its life isn't that of the Thing */
+    Resource *contents; /* a stream, a block, or of a pty: what `open` gives. Its life isn't that of the Thing */
     MemoryStreamOptions stream;
     MemoryDatabase *database;
     char *target; /* a link */
-    Pty *pty;     /* its folder, or what is in it, which is `given` */
+    Pty *pty;     /* its folder, or what is in it, which is `contents` */
+    GivenThing *given; /* NULL once it was taken */
 } Thing;
 
 /* Freed when it ended and nothing of it is open. */
@@ -43,6 +45,7 @@ struct CreatedFolder {
  * taken inside it. */
 static Lock ipc_lock;
 static CreatedFolder *shared; /* /shared */
+static GivenThing *untaken;   /* of names that were removed: for end_untaken, before who removed them returns */
 static uint64_t last_id;
 static uint64_t device_number; /* the `device` of the folders and links */
 static unsigned things;        /* that have a name */
@@ -84,11 +87,11 @@ static Error make_contents(Thing *t, const FolderChange *c)
         t->stream = c->stream;
         if (t->stream.queue == 0)
             t->stream.queue = STREAM_QUEUE_SIZE;
-        return memory_stream_create(&t->stream, &t->given);
+        return memory_stream_create(&t->stream, &t->contents);
     }
     if (c->type == RESOURCE_BLOCK)
         return c->size > SIZE_MAX ? ERROR_NO_MEMORY
-                                  : memory_block_create((size_t)c->size, &t->given);
+                                  : memory_block_create((size_t)c->size, &t->contents);
     if (c->type == RESOURCE_DATABASE) {
         t->database = db_memory_create(NULL);
         return t->database ? OK : ERROR_NO_MEMORY;
@@ -141,7 +144,7 @@ static Error make_pty(Thing *folder, int columns, int rows)
         if (!t)
             return ERROR_NO_MEMORY;
         t->pty = folder->pty;
-        t->given = piece;
+        t->contents = piece;
         t->stream.queue = PTY_QUEUE;
         put_thing(t, &folder->named);
     }
@@ -168,19 +171,40 @@ static Error make_thing(CreatedFolder *owner, const NamedPlace *place, const Fol
 }
 
 /* A stream or block of its own: who has it open keeps it. Those of a pty go with its folder. */
-static void remove_given(Thing *t, bool ends)
+static void remove_contents(Thing *t, bool ends)
 {
     if (t->pty)
         return;
     if (type_of(t) == RESOURCE_BLOCK)
-        memory_block_remove(t->given);
+        memory_block_remove(t->contents);
     else if (ends)
-        memory_stream_end(t->given);
+        memory_stream_end(t->contents);
     else
-        memory_stream_remove(t->given);
+        memory_stream_remove(t->contents);
 }
 
-/* Its name goes now, and the rest when nobody has it open. ends: with its owner. */
+/* What was given and nobody took is closed without the lock: that may save a file, and closes things of this
+ * module. */
+static GivenThing *take_untaken(void)
+{
+    GivenThing *list = untaken;
+
+    untaken = NULL;
+    return list;
+}
+
+/* Without the lock. */
+static void end_untaken(GivenThing *list, bool save)
+{
+    while (list) {
+        GivenThing *next = list->next;
+
+        list->end(list, save);
+        list = next;
+    }
+}
+
+/* Its name goes now, and the rest when nobody has it open. Who calls it ends the `untaken`. ends: with its owner. */
 static void remove_thing(Thing *t, bool ends)
 {
     ResourceType type = type_of(t);
@@ -194,8 +218,13 @@ static void remove_thing(Thing *t, bool ends)
     named_take(&t->named);
     things--;
     t->removed = true;
-    if (t->given)
-        remove_given(t, ends);
+    if (t->contents)
+        remove_contents(t, ends);
+    if (t->given) {
+        t->given->next = untaken;
+        untaken = t->given;
+        t->given = NULL;
+    }
     if (!t->open)
         free_thing(t);
     else if (ends && type == RESOURCE_FOLDER)
@@ -209,7 +238,7 @@ static void fill_details(const Thing *t, Details *details)
 {
     *details = (Details){ .type = type_of(t), .changed = t->created };
     if (type_of(t) == RESOURCE_BLOCK)
-        t->given->size(t->given, &details->size); /* it can't fail */
+        t->contents->size(t->contents, &details->size); /* it can't fail */
     if (folder_is_of_files(type_of(t))) {
         details->id = t->named.id;
         details->device = device_number;
@@ -253,6 +282,7 @@ static Error list_fields(const Details *details, Names *names)
         [RESOURCE_STREAM] = { "type", "date", "readers", "pipe", "keep", "message", "queue" },
         [RESOURCE_BLOCK] = { "type", "size", "date" },
         [RESOURCE_DATABASE] = { "type", "date" },
+        [RESOURCE_GIVEN] = { "type", "date", "open_as" },
     };
     Error e = OK;
 
@@ -270,6 +300,8 @@ static Error get_field(const Thing *t, const char *field, DbValue *value)
     fill_details(t, &details);
     if (!folder_is_of_files(type_of(t)) && strcmp(field, "read_only") == 0)
         return ERROR_NOT_FOUND;
+    if (t->given && strcmp(field, "open_as") == 0)
+        return db_value_set_text(value, folder_type_name(t->given->opens_as));
     Error e = folder_get(&details, t->target, field, value);
     return e == ERROR_NOT_FOUND && type_of(t) == RESOURCE_STREAM
                ? get_stream_option(&t->stream, field, value) : e;
@@ -507,7 +539,10 @@ static Error update_folder(Resource *resource, const DbChange *changes)
                 e = making ? make_change(folder, c) : check_change(folder, c, changes, now);
         } while (e == OK && c->action != FOLDER_END);
     }
+    GivenThing *list = take_untaken();
     unlock(&ipc_lock);
+    /* Not saved: this folder is being updated, and a database that is the folder itself would wait for that. */
+    end_untaken(list, false);
     mem_free(c);
     return e;
 }
@@ -585,7 +620,7 @@ static void set_functions(Resource *resource, ResourceType type)
 {
     *resource = (Resource){ .type = type };
     if (type == RESOURCE_STREAM || type == RESOURCE_BLOCK)
-        return; /* `given` has them */
+        return; /* `contents` has them */
     /* Not from a table, which would take memory where constants can stay in the flash. */
     resource->close = close_thing;
     if (type == RESOURCE_DATABASE) {
@@ -598,7 +633,7 @@ static void set_functions(Resource *resource, ResourceType type)
         resource->get = get_in_folder;
         resource->update = update_folder;
         resource->details = folder_details;
-    } else {
+    } else if (type == RESOURCE_LINK) {
         resource->target = read_target;
     }
 }
@@ -606,17 +641,17 @@ static void set_functions(Resource *resource, ResourceType type)
 /* With the lock. What `open` gives for it. */
 static Resource *use(Thing *t)
 {
-    if (t->given && t->pty) {
-        pty_use(t->given);
-        return t->given;
+    if (t->contents && t->pty) {
+        pty_use(t->contents);
+        return t->contents;
     }
     if (type_of(t) == RESOURCE_STREAM) {
-        memory_stream_use(t->given);
-        return t->given;
+        memory_stream_use(t->contents);
+        return t->contents;
     }
     if (type_of(t) == RESOURCE_BLOCK) {
-        memory_block_use(t->given);
-        return t->given;
+        memory_block_use(t->contents);
+        return t->contents;
     }
     if (!t->open)
         t->owner->open++;
@@ -653,6 +688,66 @@ Error created_folder_open(CreatedFolder *folder, const char *inside, unsigned ho
     return e;
 }
 
+/* ---- Giving ---- */
+
+/* With the lock. Who subscribed to the folder hears of this name. */
+static void tell_folder(Named *folder, const char *name)
+{
+    char *key = db_key_inside("", name);
+
+    resolver_changed(&folder->resource, key ? key : "");
+    mem_free(key);
+}
+
+/* With the lock. May something new have this name there? */
+static Error check_new_name(Thing *folder, const char *name)
+{
+    if (folder->owner->ended)
+        return ERROR_GONE;
+    if (!named_is_name(name, strlen(name)) || strchr(name, '/'))
+        return ERROR_FILE_BAD_NAME;
+    if (folder->pty)
+        return ERROR_NOT_SUPPORTED;
+    if (folder->removed)
+        return ERROR_FILE_NOT_FOUND;
+    return named_in(&folder->named, name).there ? ERROR_FILE_EXISTS : OK;
+}
+
+Error created_folder_give(Resource *resource, const char *name, GivenThing *given)
+{
+    Thing *folder = thing_of(resource);
+
+    if (resource->update != update_folder)
+        return ERROR_NOT_SUPPORTED;
+    lock(&ipc_lock);
+    Error e = check_new_name(folder, name);
+    Thing *t = e == OK ? new_thing(folder->owner, name, strlen(name), RESOURCE_GIVEN) : NULL;
+    if (t) {
+        t->given = given;
+        put_thing(t, &folder->named);
+        tell_folder(&folder->named, name);
+    } else if (e == OK) {
+        e = ERROR_NO_MEMORY;
+    }
+    unlock(&ipc_lock);
+    return e;
+}
+
+Error created_given_take(Resource *resource, Error (*accept)(GivenThing *given, void *arg), void *arg)
+{
+    Thing *t = thing_of(resource);
+
+    lock(&ipc_lock);
+    Error e = t->given ? accept(t->given, arg) : ERROR_FILE_NOT_FOUND;
+    if (e == OK) {
+        t->given = NULL;
+        tell_folder(t->named.folder, t->named.name);
+        remove_thing(t, false); /* it is open, so it stays until its close */
+    }
+    unlock(&ipc_lock);
+    return e;
+}
+
 /* ---- The life of a CreatedFolder ---- */
 
 CreatedFolder *created_folder_new(void)
@@ -685,9 +780,11 @@ void created_folder_end(CreatedFolder *folder)
     if (folder->main.open)
         resolver_changed(&folder->main.named.resource, "");
     bool over = folder->open == 0; /* or else close_thing frees it */
+    GivenThing *list = take_untaken();
     unlock(&ipc_lock);
     if (over)
         mem_free(folder);
+    end_untaken(list, true);
 }
 
 /* ---- /shared, and the part ---- */

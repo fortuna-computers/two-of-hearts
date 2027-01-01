@@ -100,6 +100,7 @@ The other calls have no library yet.
 | [`res_info`](#any-open-resource) | says what is open | now |
 | [`res_lock`](#any-open-resource) | takes the lock of a resource | now |
 | [`res_unlock`](#any-open-resource) | gives it back | now |
+| [`res_give`](#any-open-resource) | gives it to a program that already runs | now |
 
 **[Copying and moving files](#copying-and-moving-files)**
 
@@ -395,7 +396,7 @@ missed. `stream_close` ends it.
 
 ## Any open resource
 
-Status: **now**. The numbers are 36 to 40, in
+Status: **now**. The numbers are 36 to 40, and 49, in
 [Kernel calls](../internals/calls.md#call-36-res_wait).
 
 ```c fragment
@@ -422,6 +423,7 @@ Error res_flush(Handle *handle, int *bad_line);
 Error res_lock(Handle *handle, uint32_t limit_ms, bool *last_holder_died);
 Error res_unlock(Handle *handle);
 Error res_info(Handle *handle, ResourceInfo *info);
+Error res_give(Handle *handle, const char *path);
 ```
 
 `HANDLE(x)` turns a `Stream`, `Block` or `Database` into the `Handle` that these calls take.
@@ -438,6 +440,9 @@ Error res_info(Handle *handle, ResourceInfo *info);
 - `res_info` says what is open: its type, size and date, the path it was opened with, and, of a file or folder, which
   one it is. Set `path` and `path_size` before: where the path goes, or NULL, and how much fits. If it doesn't fit, it
   is `ERROR_BAD_REQUEST`, and `path_size` says what it needs.
+- `res_give` gives what is open to a program that already runs: it puts it under a new name in a `shared` folder, such as
+  `/proc/20/shared/visitor1`, and the first program that opens that path has the same open thing. This handle stays, to be
+  closed as any other. More in [Giving something open](../internals/ipc.md#giving-something-open).
 
 ```c fragment
 Wait waits[] = {
@@ -647,6 +652,7 @@ Much is done through a path, with the calls above, and so has no call of its own
 | keep what the user chose | a database in [`/settings`](../internals/settings.md), such as `/settings/editor` |
 | share something with others | create a stream, block or database in `/shared` |
 | the same, but only while this program runs | create it in the program's own [`/proc/12/shared`](../internals/process.md#shared), or in that of a thread, `/proc/12/threads/2/shared` |
+| give a connection, or anything open, to a program that already runs | [`res_give`](#any-open-resource), with a path in that program's `shared` |
 | run programs in a terminal of its own | create a [pty](../internals/pty.md) in `/proc/12/shared` |
 | connect to another computer | open [`/net/tcp/example.com:80`](../internals/net.md) as a stream |
 | receive connections | open [`/net/tcp/server/80`](../internals/net.md#serving) as a stream: one message for each visitor |

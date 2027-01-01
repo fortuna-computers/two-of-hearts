@@ -382,6 +382,7 @@ long call_thread_number(ProcessThread *thread, const long args[6]);
 long call_file_copy(ProcessThread *thread, const long args[6]);
 long call_file_move(ProcessThread *thread, const long args[6]);
 long call_process_on_signal(ProcessThread *thread, const long args[6]);
+long call_res_give(ProcessThread *thread, const long args[6]);
 
 /* What a call answers. A wait also ends because another thread closed the handle: for the program that is
  * ERROR_GONE. If it was because the program is being stopped, it doesn't see the answer. */

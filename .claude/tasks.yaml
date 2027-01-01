@@ -116,10 +116,6 @@
       designed: true
       design: .claude/modules/kernel/ipc.md
       subtasks:
-        - id: "7.32.1"
-          title: "`res_give`, call 49: a program puts what it has open in a `shared`, and the first that opens the path takes it"
-          planned: true
-          model: opus
         - id: "7.32.2"
           title: "`res2h_give`, and `b2h_network_take` for a connection that another program gave"
           planned: true

@@ -69,6 +69,9 @@ Error stream_flush(Stream *stream, int *bad_line);
  * error all is zeros. */
 Error stream_info(Stream *stream, Details *details);
 
+/* Was it opened with OPEN_WRITE? For the calls of programs. */
+bool stream_may_write(const Stream *stream);
+
 /* What tells it apart from all else that is open: two that opened the same thing get the same, while it is
  * open. For the locks of process. */
 OpenResource *stream_resource(const Stream *stream);

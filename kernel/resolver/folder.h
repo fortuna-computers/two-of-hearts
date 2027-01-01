@@ -29,7 +29,7 @@ typedef enum { FOLDER_END, FOLDER_CREATE, FOLDER_EDIT, FOLDER_REMOVE, FOLDER_MOV
 typedef struct {
     FolderAction action;
     char name[NAME_SIZE];
-    ResourceType type;  /* CREATE: any but RESOURCE_FILE. See folder_creates_in_memory */
+    ResourceType type;  /* CREATE: any but RESOURCE_FILE and RESOURCE_GIVEN. See folder_creates_in_memory */
     const char *target; /* CREATE of a link; never empty */
     MemoryStreamOptions stream; /* CREATE of a stream. Not checked together */
     uint64_t size;              /* CREATE of a block */

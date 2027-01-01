@@ -183,6 +183,11 @@ Error stream_info(Stream *s, Details *details)
     return e;
 }
 
+bool stream_may_write(const Stream *s)
+{
+    return s->how & OPEN_WRITE;
+}
+
 OpenResource *stream_resource(const Stream *s)
 {
     return s->open;

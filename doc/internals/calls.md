@@ -79,6 +79,7 @@ since programs already compiled have them inside.
 | 46 | [file_copy](#call-46-file_copy) | copies a file, link or folder |
 | 47 | [file_move](#call-47-file_move) | moves it |
 | 48 | [process_on_signal](#call-48-process_on_signal) | gives a function that runs on each message in `signals` |
+| 49 | [res_give](#call-49-res_give) | gives something open to a program that already runs |
 
 An unknown number ends the program as a crash, with the number in the log:
 
@@ -186,6 +187,9 @@ different for a program in ["From a program"](stream.md#from-a-program).
 - Result: an [`Error`](drivers.md#errors), those of [`stream_open`](stream.md#stream_open), or `ERROR_NO_MEMORY`.
   After an error the handle is 0. `ERROR_INTERRUPTED`: [a message came](#call-48-process_on_signal) while it waited, and
   nothing is open.
+- Something that [another program gave](ipc.md#giving-something-open) is taken, and its name goes away. `how` may not ask
+  for more than the giver has: to write what it opened only to read is `ERROR_FILE_READ_ONLY`, and `OPEN_EMPTY` or
+  `OPEN_END` `ERROR_NOT_SUPPORTED`. After an error it is still there.
 - Errors: a bad address ends the program. That for the handle is looked at after opening, so a file may have been
   created or emptied. A path that is too long is `ERROR_FILE_BAD_NAME`.
 
@@ -274,6 +278,7 @@ This one:
 - Arguments: the path's address, `how`, the address for the handle, that for the bad line or NULL, the limit in
   milliseconds.
 - Result: also [`ERROR_INTERRUPTED`](#call-48-process_on_signal), while it waits for what takes long to open.
+- What another program gave is taken, as in [stream_open](#call-6-stream_open).
 - Errors: a bad address ends the program. Those for the handle and the line are looked at after opening, so a file may
   have been created. A path that is too long is `ERROR_FILE_BAD_NAME`.
 
@@ -373,6 +378,7 @@ values, the low 32 bits first, on both platforms.
 - Arguments: the path's address, `how`, the address for the handle.
 - Result: an [`Error`](drivers.md#errors), those of [`block_open`](block.md#block_open), or `ERROR_NO_MEMORY`. After
   an error the handle is 0.
+- What another program gave is taken, as in [stream_open](#call-6-stream_open).
 - Errors: a bad address ends the program. That for the handle is looked at after opening, so a file may have been
   created or emptied. A path that is too long is `ERROR_FILE_BAD_NAME`.
 
@@ -489,7 +495,8 @@ Says what a stream, block or database has open, and the path that it was opened 
 
 - A link in it isn't followed, and it doesn't change when the file is renamed. So it is for showing to people. To know
   whether two are the same file, compare `id` and `device`.
-- What a program inherits has the path that its parent opened.
+- What a program inherits has the path that its parent opened, and what it [took](ipc.md#giving-something-open) the one
+  that the giver opened, not the one in `shared`.
 - A [block of a stream](#call-41-block_from_stream) has the stream's. The stream of
   [`db_subscribe`](#call-24-db_subscribe) has an empty one.
 
@@ -602,3 +609,22 @@ main thread is: in the middle of a calculation, or in a call that waits, which t
 - Errors: none. The kernel doesn't check the address: with a wrong one, the program crashes when the function should run.
 
 If a message waits in `signals` already, the function runs as soon as this call ends.
+
+## Call 49: res_give
+
+Puts a stream, block or database that the program has open in a [`shared`](ipc.md) folder, where the first program that
+opens the path takes it: the same open thing. How it goes on from there is in
+["Giving something open"](ipc.md#giving-something-open).
+
+- Arguments: the handle, the address of the path: a new name in a `shared` folder, or in a folder inside one.
+- Result: an [`Error`](drivers.md#errors). After one, nothing was given:
+  - `ERROR_BAD_REQUEST`: a handle that isn't open.
+  - `ERROR_WRONG_TYPE`: a listing of keys.
+  - `ERROR_FILE_EXISTS`: the name is taken. Nothing is ever replaced.
+  - `ERROR_NOT_SUPPORTED`: the folder isn't a `shared`, or is a pty.
+  - `ERROR_FILE_BAD_NAME`, `ERROR_FILE_NOT_FOUND`, `ERROR_FILE_NOT_FOLDER`: of the path. One that is too long is the first.
+  - `ERROR_NO_MEMORY`.
+  - `ERROR_GONE`: the program or thread of that `shared` has ended.
+- Errors: a bad address ends the program.
+
+The handle stays, and is closed as any other.

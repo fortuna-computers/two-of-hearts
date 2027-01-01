@@ -1,7 +1,8 @@
 /* The calls that a module of the kernel makes for its own Process (process_add_module), as a program makes
  * them: the same handles and the same answers, but with the kernel's memory, which isn't checked. The calls of
  * the programs are made with these. How each behaves: doc/internals/calls.md
- * What only makes sense in a program isn't here: block_map, block_from_stream, locks, res_info, inheriting.
+ * What only makes sense in a program isn't here: block_map, block_from_stream, locks, res_info, inheriting,
+ * giving (res_give) and taking what was given.
  * process_start is process_start_from. */
 #ifndef CALLS_KERNEL_H
 #define CALLS_KERNEL_H

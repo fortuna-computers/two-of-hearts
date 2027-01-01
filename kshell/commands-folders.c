@@ -253,7 +253,7 @@ static KshellColor name_color(const Entry *entry)
     } colors[] = {
         { "folder", COLOR_FOLDER },     { "link", COLOR_LINK },
         { "stream", COLOR_DEVICE },     { "block", COLOR_DEVICE },
-        { "database", COLOR_DATABASE },
+        { "database", COLOR_DATABASE }, { "given", COLOR_DEVICE },
     };
 
     if (entry->executable && strcmp(entry->type, "file") == 0)
@@ -320,6 +320,7 @@ static void list_one(Listing *l, Error found, ResourceType type)
         [RESOURCE_DATABASE] = "database", [RESOURCE_FOLDER] = "folder",
         [RESOURCE_STREAM] = "stream",     [RESOURCE_BLOCK] = "block",
         [RESOURCE_FILE] = "file",         [RESOURCE_LINK] = "link",
+        [RESOURCE_GIVEN] = "given",
     };
     char *slash = strrchr(l->path, '/');
     Entry *entry = add_entry(l, slash + 1);

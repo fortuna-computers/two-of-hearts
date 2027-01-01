@@ -272,6 +272,11 @@ Error res_flush(Handle *handle, int *bad_line)
     return (Error)kernel_call(CALL_RES_FLUSH, (long)handle, (long)bad_line, 0, 0, 0, 0);
 }
 
+Error res_give(Handle *handle, const char *path)
+{
+    return (Error)kernel_call(CALL_RES_GIVE, (long)handle, (long)path, 0, 0, 0, 0);
+}
+
 Error res_info(Handle *handle, ResourceInfo *info)
 {
     return (Error)kernel_call(CALL_RES_INFO, (long)handle, (long)info, 0, 0, 0, 0);

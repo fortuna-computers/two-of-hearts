@@ -40,7 +40,7 @@ the thing:
 
 | Key | | Of | Can be changed |
 |---|---|---|---|
-| `song.mp3/type` | `"file"`, `"folder"` or `"link"`; in the folders of other modules also `"database"`, `"stream"` or `"block"` | all | |
+| `song.mp3/type` | `"file"`, `"folder"` or `"link"`; in the folders of other modules also `"database"`, `"stream"`, `"block"` or [`"given"`](ipc.md#giving-something-open) | all | |
 | `song.mp3/size` | bytes | files | by writing in it |
 | `song.mp3/date` | when it was changed, such as `"2026-12-28T12:34:56.789012Z"`, in UTC | all | yes |
 | `song.mp3/executable` | true or false | files | yes |

@@ -17,16 +17,19 @@ The module `ipc` (tasks 7.6.1, 7.6.2 and 7.33): the names and owners of the stre
 | `kernel/resolver/folder.h`, `folder.c` | Reading what is to be created, the options of streams and blocks too |
 | `kernel/memory-stream.h`, `kernel/memory-block.h` | The streams and blocks themselves |
 | `kernel/pty.h`, `kernel/pty.c` | The pty: its two streams, the line discipline, its settings. `ipc.c` only makes, finds and removes it |
-| `kernel/process/owned-folder.h`, `.c` | The `shared` of a program or thread, and `process` calling the three functions |
+| `kernel/process/given.h`, `.c` | `res_give`, and a program's open of what was given. `ipc.c` only keeps it (`GivenThing`) |
+| `kernel/process/owned-folder.h`, `.c` | The `shared` of a program or thread, and `process` calling the functions of `ipc.h` |
 | `test/kernel/process-shared.c` | Those of programs and threads, with programs: `test/programs/use-shared.c`. Only in the emulator |
 | `test/kernel/ipc.c` | `/shared` through the `db_`, `stream_` and `block_` calls; folders that end, given by a module of the test; threads; the speed of a flush |
 | `test/kernel/ipc-folders.c` | `/shared` as a folder: the options, what it tells, moving |
+| `test/kernel/ipc-given.c` | What was given, with a `GivenThing` that only counts |
+| `test/kernel/process-given.c` | The same with programs, `test/programs/give.c`; on both platforms |
 | `test/kernel/pty.c`, `pty-programs.c` | The pty; the second with programs, `test/programs/use-pty.c`: Ctrl-C, and the end of its owner |
 | `test/kernel/ipc-things.h` | What the two share |
 
 ## Giving something open to a running program (7.32)
 
-Designed and planned (7.32.1, 7.32.2), not built. A program gives a stream, block or database that it has open to another that already runs, by putting it in a `shared` folder. Here a server hands a visitor to a worker, program 20:
+Built in the kernel (7.32.1; `doc/internals/ipc.md`); our libraries are 7.32.2. A program gives a stream, block or database that it has open to another that already runs, by putting it in a `shared` folder. Here a server hands a visitor to a worker, program 20:
 
 ```
 server 12                                                worker 20

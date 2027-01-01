@@ -31,6 +31,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `kernel/process/look.h`, `.c` | What a program and its threads are doing, for kshell, also after a crash: `process_details` and the three after it, and how the other files let it look at their lists |
 | `kernel/process/threads-folder.c` | `/proc/12/threads` |
 | `kernel/process/owned-folder.h`, `.c` | The `shared` of a program or thread: made by the first open, ended once. What is in it is `kernel/ipc.c`'s |
+| `kernel/process/given.h`, `.c` | `res_give`, and taking what another program gave, when an open was `ERROR_WRONG_TYPE` |
 | `kernel/process/program-memory.h`, `.c` | `copy_in`, `copy_out`, `copy_text_in`, `copy_path_in`: what comes from a program's memory and goes to it |
 | `kernel/process-start.h` | `ProcessDescription` and `ProcessStart`; programs include it |
 | `kernel/process/start-memory.h`, `.c` | Measures and writes a `ProcessStart` with its texts, in one piece |
@@ -65,6 +66,7 @@ The module `process` (task 7.8): running programs, `/proc`, and what each has op
 | `test/kernel/process-replace.c` | `process_replace`, with `replace.c` of `test/programs/` |
 | `test/kernel/process-copy.c` | Copies by programs and by a module, and their jobs, with `use-files.c` of `test/programs/` |
 | `test/kernel/process-shared.c` | `12/shared` and `12/threads/2/shared`, with `use-shared.c` of `test/programs/` |
+| `test/kernel/process-given.c` | Giving to programs that already run, with `give.c` of `test/programs/`; on both platforms |
 | `test/programs/vfork.h` | The trial of `vfork` (8.1): a small library, with its descriptors and `waitpid`, over `process_start`. Section 8 takes it from here |
 | `test/kernel/vfork.c` | That trial, with `vfork.c`, `vfork-fast.c` (the same with `-O2`) and `vfork-child.c` of `test/programs/` |
 | `test/kernel/process-tests.h` | Help for the tests of `/proc` |

@@ -46,6 +46,11 @@ Error res_flush(Handle *handle, int *bad_line);
  * and info->path_size is what it needs. ERROR_WRONG_TYPE: Keys. */
 Error res_info(Handle *handle, ResourceInfo *info);
 
+/* Puts what is open under this new name in a `shared` folder, where the first program that opens the path takes it:
+ * the same open thing. This handle stays, to be closed as any other. ERROR_WRONG_TYPE: Keys. ERROR_NOT_SUPPORTED:
+ * not a `shared` folder. ERROR_FILE_EXISTS. */
+Error res_give(Handle *handle, const char *path);
+
 /* The lock of what is open, for this thread; it only keeps out who asks for it too. limit_ms 0 only tries:
  * ERROR_TIME_LIMIT. ERROR_BAD_REQUEST: this thread has it already. *last_holder_died, which can be NULL: the
  * last one ended without res_unlock. */

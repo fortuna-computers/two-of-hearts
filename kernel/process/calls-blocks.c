@@ -4,6 +4,7 @@
 #include "block.h"
 
 #include "calls.h"
+#include "given.h"
 #include "handles.h"
 #include "program-memory.h"
 
@@ -31,6 +32,8 @@ long call_block_open(ProcessThread *thread, const long args[6])
 
     if (path)
         e = process_block_open(thread->process, path, (unsigned)args[1], &handle);
+    if (path && e == ERROR_WRONG_TYPE)
+        e = given_open(thread->process, path, (unsigned)args[1], HANDLE_BLOCK, &handle);
     mem_free(path);
     /* If the address is bad, the program ends, and with it the handle. */
     copy_out(thread, to, &handle, sizeof handle);

@@ -219,6 +219,7 @@ typedef enum {
     RESOURCE_BLOCK,
     RESOURCE_FILE,
     RESOURCE_LINK,
+    RESOURCE_GIVEN,
 } ResourceType;
 
 struct Resource {
@@ -230,6 +231,8 @@ struct Resource {
 What is at a path (`kernel/resolver/resource.h`; its values and changes are in `db-value.h`). The module fills in the functions that this one has, and
 leaves the others NULL. It belongs to the module, and must stay until its `close`. To keep more about each
 one, make it the first member of a larger struct.
+
+`RESOURCE_GIVEN` is only for [ipc](ipc.md#giving-something-open): no open of the kernel takes one.
 
 None of the functions waits for something to happen, and all may run in any thread.
 

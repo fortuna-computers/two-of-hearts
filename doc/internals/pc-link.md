@@ -382,6 +382,7 @@ What the PC doesn't have is `ERROR_NOT_SUPPORTED`:
 | `exit`, `process_replace`, `process_register`, `get_inherited`, `thread_start`, `thread_number` | only for a program about itself |
 | `log` | the PC has a log of its own |
 | `res_info` | what is at a path is in the listing of its folder |
+| `res_give` | only between programs. What one gave can't be opened from the PC either: `ERROR_WRONG_TYPE` |
 
 An example, `stream_open` of a file that doesn't exist. The request, a message of 37 bytes:
 
