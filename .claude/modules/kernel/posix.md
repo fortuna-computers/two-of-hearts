@@ -291,6 +291,12 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
 - **2026-12-31, `malloc`, from planning (8.2.2).** (Claude, in the plan; not discussed.)
   - The pages under `malloc` have a lock of their own. Why: `mallocng` takes and gives back large blocks outside its own lock.
   - What turns the kernel's `Error` into `errno` is in `core.1`, not `res2h.1`. Why: only files and POSIX need it; `malloc` has the single error `ENOMEM`.
+- **2026-12-31, `core.1`, from planning (8.2.3).** (Claude, in the plan; not discussed.)
+  - It is on `res2h` and `base2h`, no longer on the kernel's calls. 0, 1 and 2 are the streams of `b2h_program_input`, `_output` and `_error`, and closing one really closes it. Why: both libraries then write in order to one place, and the reader of a pipe must see its end.
+  - `abort` and `assert` are in `res2h.1`. Why: our own programs want them without loading `core.1`, and they need only a stream.
+  - `rename` between two devices is `EXDEV`, though the kernel could copy. Why: in POSIX it happens whole or not at all, and programs such as `mv` copy by themselves.
+  - Each `FILE` always has its lock on. Why: the library can't see that a program starts a thread.
+  - Two tasks: files, then `printf` with decimals. Why: each is about an hour's work and can be tested alone.
 - **2026-12-31, Small choices of the C library, from planning (8.2).** (Andre, Claude's picks.) How the slices need each other was checked in the compiled files: they separate, and only small functions move (`frexp`, `scalbn`, `fmod`, `copysign`, `fabs` and six for wide texts are in `core`).
   - Text is always UTF-8: `setlocale` takes `"C"`, `"POSIX"` and `"C.UTF-8"`, all the same.
   - `printf` writes a file when its buffer is full, anything else at each line, and `stderr` at once.
