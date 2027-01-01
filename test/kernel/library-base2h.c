@@ -1,9 +1,12 @@
-/* base2h, by programs that use the library: test/programs/library-program.c and library-folders.c. What it exports:
- * test/pc/library-names.sh. */
+/* base2h, by programs that use the library: test/programs/library-program.c, library-folders.c and
+ * library-input.c. What it exports: test/pc/library-names.sh. */
 #include "program-tests.h"
 
-static void *folders_program;
-static size_t folders_size;
+#include "input/key.h"
+#include "input/layout.h"
+
+static void *folders_program, *input_program;
+static size_t folders_size, input_size;
 
 static void run(const void *file, size_t size, const char *letter, const char *more, const char **env,
                 const char *folder)
@@ -18,6 +21,35 @@ static void run(const void *file, size_t size, const char *letter, const char *m
     wait_end(&s);
     wait_programs(others);
     check_worked(letter, &s.end);
+}
+
+/* All the names of the keys that the kernel gives, with a space after each. */
+static const char *kernel_key_names(void)
+{
+    static char names[512];
+    size_t size = 0;
+
+    for (int locks = 0; locks <= LAYOUT_LOCK_NUM; locks += LAYOUT_LOCK_NUM)
+        for (int key = 0; key < 256; key++) {
+            char name[KEY_NAME_SIZE], with_space[KEY_NAME_SIZE + 1];
+
+            if (!key_name(layout_find("us"), (uint16_t)key, 0, (unsigned)locks, name) || !key_is_fixed_name(name))
+                continue;
+            snprintf(with_space, sizeof with_space, "%s ", name);
+            if (strstr(names, with_space))
+                continue;
+            CHECK(size + strlen(with_space) < sizeof names);
+            if (size + strlen(with_space) >= sizeof names)
+                break;
+            strcpy(names + size, with_space);
+            size += strlen(with_space);
+        }
+    return names;
+}
+
+static void run_input(const char *letter, const char *more)
+{
+    run(input_program, input_size, letter, more, NULL, NULL);
 }
 
 static void run_program_itself(const char *letter, const char **env, const char *folder)
@@ -36,6 +68,7 @@ void kernel_main(void)
 
     program_tests_init("library-program");
     folders_program = program_file("library-folders", &folders_size);
+    input_program = program_file("library-input", &input_size);
     put("/tmp/library-program.prog", program, program_size);
     for (int i = 0; i < 2; i++) { /* the second time, all has been there once */
         size_t before = settled_memory();
@@ -47,6 +80,9 @@ void kernel_main(void)
         run_program_itself("f", env, "/tmp/");
         for (const char *letter = "e\0n\0t\0l\0"; *letter; letter += 2)
             run_folders(letter, NULL);
+        run_input("k", kernel_key_names());
+        for (const char *letter = "m\0b\0l\0"; *letter; letter += 2)
+            run_input(letter, NULL);
         if (i > 0)
             check_memory(before);
     }

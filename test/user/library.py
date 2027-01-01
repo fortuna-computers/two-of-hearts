@@ -20,6 +20,24 @@ def test_res2h(computer):
         check(line in text.splitlines(), f"{line!r} in what it wrote: {text}")
 
 
+def test_input(computer):
+    computer.write_file("/tmp/try-input.prog", program_file("try-input"))
+    program = computer.start_program("/tmp/try-input.prog", pipes=("output",))
+    program.wait_output("Escape ends\n", soon())
+    computer.type("aé")
+    computer.move_mouse(412, 230)
+    computer.click()
+    computer.wheel(-1)
+    text = program.wait_output("wheel down\n", soon())
+    computer.press("ES")
+    text += program.wait_output("all done\n", soon())
+    end = program.wait(soon())
+    check(end == Ended("finished", 0), f"try-input ends well: {end}")
+    for line in ("key A pressed, types 'a'", "key É released, types 'é'", "mouse at 412 230", "button 1 pressed",
+                 "button 1 released", "key Escape pressed"):
+        check(line in text.splitlines(), f"{line!r} in what it wrote: {text}")
+
+
 def test_folders(computer):
     text = check_try_out(computer, "try-folders", "/")
     for line in ("/ has:", "  tmp  folder  0 bytes"):

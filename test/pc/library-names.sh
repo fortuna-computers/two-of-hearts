@@ -49,8 +49,9 @@ check_library res2h.1 res2h_ library/res2h/res2h.h 'library/res2h library/shared
 check_library soundfiles.1 'wavfile_|midifile_|mp3_' \
     'library/soundfiles/wavfile.h library/soundfiles/midifile.h library/soundfiles/mp3.h' \
     'library/soundfiles library/shared'
-check_library base2h.1 b2h_ 'library/base2h/program.h library/base2h/folder.h' \
-    'library/base2h library/shared third_party/musl/src/env' \
+check_library base2h.1 b2h_ 'library/base2h/program.h library/base2h/folder.h
+    library/base2h/keyboard.h library/base2h/mouse.h' \
+    'library/base2h library/shared kernel/utilities third_party/musl/src/env' \
     'environ __environ _environ ___environ getenv setenv putenv unsetenv clearenv __putenv __env_rm_add'
 
 if [ $failed -eq 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: failed'; fi

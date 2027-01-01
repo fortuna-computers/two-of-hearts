@@ -7,6 +7,8 @@ There is no SDK yet: programs are compiled in this repository, as its test progr
 - [res2h.h](res2h.md): opens, reads and changes anything by its path: files, folders, settings and devices
 - [b2h-program.h](b2h-program.md): the program itself: its input, output, variables and current folder
 - [b2h-folder.h](b2h-folder.md): folders and links
+- [b2h-keyboard.h](b2h-keyboard.md): the keys that are pressed, and the layout
+- [b2h-mouse.h](b2h-mouse.md): the mouse's movements, buttons and wheel
 - [soundfiles](soundfiles.md): reads sound files: WAV, MP3 and MIDI
 
 ## The libraries
@@ -17,7 +19,7 @@ A program doesn't call the kernel by itself. Two libraries of our own do it:
   `/dev/clock`, and is a stream, a block or a database. Its functions begin with `res2h_`, and most are nearly a call of
   the kernel.
 - **`base2h`**, our C library, knows what each thing is, such as a folder, a program or a sound. Its functions begin with
-  `b2h_`. So far: the program itself, and folders and links.
+  `b2h_`. So far: the program itself, folders and links, and the keyboard and the mouse.
 
 `res2h` also has the part of the [standard C library](../internals/c-library.md) that needs no files: `malloc`, `strlen`,
 `qsort` and the like. There is no `printf` yet. Others are for one job, such as

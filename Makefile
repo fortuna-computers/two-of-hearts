@@ -152,6 +152,8 @@ LIBRARIES_try-folders     := base2h.1 res2h.1
 LIBRARIES_soundfiles-mp3    := soundfiles.1 res2h.1
 LIBRARIES_soundfiles-speed  := soundfiles.1 res2h.1
 LIBRARIES_soundfiles-mp3-source := res2h.1
+LIBRARIES_library-input   := base2h.1 res2h.1
+LIBRARIES_try-input       := base2h.1 res2h.1
 C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin

@@ -203,11 +203,6 @@
           planned: true
           model: sonnet
           needs: ["7.33", "9.1.4"]
-        - id: "9.1.8"
-          title: "`base2h`: keyboard and mouse"
-          planned: true
-          model: sonnet
-          needs: ["9.1.3"]
         - id: "9.1.9"
           title: "`base2h`: clock, power, random and log"
           planned: true

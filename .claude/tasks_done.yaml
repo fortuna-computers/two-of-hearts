@@ -1186,3 +1186,7 @@
   title: "MP3 files: minimp3 and our reader, brought from Ace of Clubs (`sdk/mp3`)"
   parent: "10"
   done: 2027-01-01
+- id: "9.1.8"
+  title: "`base2h`: keyboard and mouse"
+  parent: "9.1"
+  done: 2027-01-01

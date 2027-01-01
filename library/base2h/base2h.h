@@ -5,6 +5,8 @@
 #define BASE2H_H
 
 #include "folder.h"
+#include "keyboard.h"
+#include "mouse.h"
 #include "program.h"
 
 #endif
