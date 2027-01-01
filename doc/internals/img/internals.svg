@@ -88,9 +88,9 @@ text { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
 <rect x="1380" y="938" width="236" height="80" rx="10" stroke-width="2" fill="#1f6fc4" stroke="#1f6fc4"/>
 <text x="1498" y="975" class="name" fill="#fff">introspection</text>
 <text x="1498" y="997" class="sub" fill="#fff">only for debugging</text>
-<rect x="100" y="1042" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#fff" stroke-dasharray="6 4"/>
-<text x="169.5" y="1072" class="name" fill="#1f2937">screen</text>
-<text x="169.5" y="1095" text-anchor="middle" class="path small">/dev/screen</text>
+<rect x="100" y="1042" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#1f6fc4"/>
+<text x="169.5" y="1072" class="name" fill="#fff">screen</text>
+<text x="169.5" y="1095" text-anchor="middle" class="path small on">/dev/screen</text>
 <rect x="253" y="1042" width="139" height="140" rx="10" stroke="#1f6fc4" stroke-width="2" fill="#1f6fc4"/>
 <text x="322.5" y="1072" class="name" fill="#fff">input</text>
 <text x="322.5" y="1095" text-anchor="middle" class="path small on">/dev/keyboard</text>

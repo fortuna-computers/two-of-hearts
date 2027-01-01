@@ -419,13 +419,6 @@
           title: "A test program with a bar that moves, with one picture and with two, for Andre to see the difference"
           planned: true
           needs: ["14.9.3"]
-    - id: "14.17"
-      title: "The module `screen`, first part: `/dev/screen/text`, where a program writes characters in the text mode"
-      designed: true
-      design: .claude/design.md
-      planned: true
-      model: opus
-      needs: ["14.4", "14.5"]
     - id: "14.10"
       title: "The module `screen`: the windows"
       model: opus

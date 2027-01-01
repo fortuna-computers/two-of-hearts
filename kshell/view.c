@@ -7,6 +7,7 @@
 #include "log.h"
 #include "part.h"
 #include "platform.h"
+#include "screen/first-mode.h"
 
 /* ---- The borrowed screen ---- */
 
@@ -66,32 +67,6 @@ static GraphicsEvents borrower = {
     .drawn_event = ignore_event,
 };
 
-#define COLORS 256
-#define MOST_MODES 16
-
-bool view_accepts_wide(const GraphicsMode *modes, unsigned count)
-{
-    for (unsigned i = 0; i < count; i++)
-        if (modes[i].width == 960 && modes[i].height == 540 && modes[i].colors == COLORS)
-            return modes[i].monitor == MONITOR_ACCEPTS;
-    return false;
-}
-
-/* For a screen that has no mode. Its picture is black. */
-static Error set_mode(Device *d)
-{
-    GraphicsMode modes[MOST_MODES];
-    unsigned count = 0;
-    Framebuffer unused;
-
-    if (graphics_modes(d, modes, MOST_MODES, &count) != OK)
-        count = 0;
-    if (view_accepts_wide(modes, count < MOST_MODES ? count : MOST_MODES) &&
-        graphics_set_mode(d, 960, 540, COLORS, 1, &unused) == OK)
-        return OK;
-    return graphics_set_mode(d, 800, 600, COLORS, 1, &unused);
-}
-
 /* The screen that has just come, or NULL. It is held, until device_end. */
 static Device *begin_new_screen(void)
 {
@@ -125,7 +100,7 @@ static bool take_new_screen(void)
 
     Error e = open_display(d);
     if (e == ERROR_GONE) { /* no mode was set */
-        e = set_mode(d);
+        e = screen_set_first_mode(d);
         if (e == OK)
             e = open_display(d);
     }
@@ -135,34 +110,12 @@ static bool take_new_screen(void)
     return e == OK;
 }
 
-/* Until the module `screen` exists (14.9), which will take this over: a picture on the screen,
- * black unless a mode was already set, so that the monitor has a signal. */
-static void prepare_screen(void)
-{
-    if (type_events("graphics")) /* it has a module */
-        return;
-    devices_borrow(&borrower.common);
-    Device *d = begin_new_screen();
-    if (d) {
-        bool kept;
-        Error e = graphics_close_text(d, &kept);
-
-        if (e == ERROR_GONE)
-            e = set_mode(d);
-        if (e != OK && e != ERROR_GONE)
-            log_error("kshell", "%s: cannot show the picture: %s", d->name, error_text(e));
-        device_end(d);
-    }
-    devices_return(&borrower.common);
-}
-
 /* ---- Opening and closing ---- */
 
 void view_prepare(void)
 {
     lock_init(&screen_lock);
     keyboard_init();
-    prepare_screen();
 }
 
 void view_open(void)
@@ -175,8 +128,7 @@ void view_open(void)
 void view_close(void)
 {
     keyboard_close();
-    devices_return(&borrower.common);
-    prepare_screen();
+    devices_return(&borrower.common); /* with the text mode on: the module ends it */
 }
 
 bool view_open_crashed(const GraphicsDriver *driver, bool with_cable)

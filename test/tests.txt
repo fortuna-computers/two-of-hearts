@@ -102,6 +102,7 @@ drivers             test/kernel/drivers.c               fresh
 borrow              test/kernel/borrow.c                fresh
 input-keyboard      test/kernel/input-keyboard.c        fresh
 input-mouse         test/kernel/input-mouse.c           fresh
+screen              test/kernel/screen.c                fresh
 audio-samples       test/kernel/audio-samples.c         skip
 audio-notes         test/kernel/audio-notes.c           skip
 audio-programs      test/kernel/audio-programs.c        skip

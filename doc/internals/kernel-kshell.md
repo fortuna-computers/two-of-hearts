@@ -161,22 +161,20 @@ and gets the command again and its output, between the bytes `02` and `03`:
 
 | When | Who has it | What it shows |
 |---|---|---|
-| kshell closed, with a module | the module | what the module wants; kshell's text until it ends the text mode |
-| kshell closed, no module | nobody | the picture, black unless something else drew on it, in the mode that was set |
+| kshell closed | the module [`screen`](screen.md) | the text of programs or the picture; kshell's text until the module ends it |
 | kshell open | kshell | kshell, in the text mode |
 
 - `added_event` only notes the screen. The thread `kshell` opens the text mode when
   it opens, or when it next looks for a key, every 10 ms.
-- A mode that is set stays. With none set, kshell sets 960x540 if the monitor accepts it
-  (`MONITOR_ACCEPTS`), and otherwise 800x600, also if setting 960x540 fails.
+- A mode that is set stays. With none set, kshell sets the same as the module
+  ([`screen_set_first_mode`](screen.md#screen_set_first_mode)).
 - A screen that comes while kshell is open starts empty. `view_wait_key` then gives
   `KEY_NEW_SCREEN`, for which `kshell.c` and `less.c` show everything again.
 - A lock is held while writing, and `removed_event` takes it, so the screen can't go
   away in the middle.
 - Kshell gives the screen back with the text mode on: the module ends it with
-  [`graphics_close_text`](drivers.md#graphics_close_text). With no module for the screen,
-  `kshell_init` and the closing end it, and set a mode if there is none, so that the monitor has a
-  signal. The module `screen` will take this over.
+  [`graphics_close_text`](drivers.md#graphics_close_text), or shows its own text. In a test without that
+  module, kshell's text stays.
 - If the text mode doesn't open, the log says why, and kshell shows only in the terminal.
 
 ## Adding a command

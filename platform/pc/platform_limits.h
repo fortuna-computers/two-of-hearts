@@ -45,6 +45,7 @@
 #define PC_LINK_WORK_THREADS_MAX 32         /* more are created when all are busy; they stay */
 #define PROCESS_STACK_SIZE (4 * 1024)       /* the thread that ends programs by force */
 #define PROGRAM_STACK_SIZE (64 * 1024)      /* a program's main thread */
+#define SCREEN_STACK_SIZE (4 * 1024)
 #define SETTINGS_STACK_SIZE (8 * 1024)      /* the thread that saves the settings of modules */
 #define TIME_ZONE_STACK_SIZE (4 * 1024)     /* the one that follows changes of the time zone */
 #define THREAD_KERNEL_STACK_SIZE (20 * 1024) /* of each further thread of a program, for its calls */

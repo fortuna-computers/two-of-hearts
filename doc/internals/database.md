@@ -78,8 +78,8 @@ Whoever opens a database with [`db_open`](#db_open) changes it one value at a ti
 Database *db;
 
 if (db_open("/dev/screen/settings", OPEN_WRITE, &db, NULL, 0) == OK) {
-    db_set_int(db, "width", 800);
-    db_set_int(db, "height", 600);
+    db_set_int(db, "text_cursor_column", 10);
+    db_set_int(db, "text_cursor_row", 5);
     e = db_close(db); /* flushes: the module takes both, or refuses both */
 }
 ```

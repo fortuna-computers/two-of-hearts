@@ -14,7 +14,7 @@ The small shell beside the kernel, in `kshell/`. How to use it: `doc/user/kshell
 | `kernel/utilities/font.c`, `font.h` | Fortuna 7x14 as constants, and the shape of a character; also of the text mode of `graphics` |
 | `kshell/display.c` | The grid of characters on a screen in the text mode: write, move, scroll, cursor; also after a crash |
 | `kshell/keyboard.c` | The borrowed keyboards: movements of keys to `KshellKey`, with the layout of `kernel/input/`; locks, repeats, lights |
-| `kshell/view.c` | Not the kernel's module `view`. The display and the cable as one; borrows the screen, opens the text mode, sets a mode if there is none |
+| `kshell/view.c` | Not the kernel's module `view`. The display and the cable as one; borrows the screen, opens the text mode, sets a mode if there is none (`kernel/screen/first-mode.h`) |
 | `kshell/output.c` | The 128 KB of a command's output, `kshell_print`, the colors of the log, and the division into rows |
 | `kshell/less.c` | The mode for long output |
 | `kshell/editor.c` | The editor: a text in memory, its keys, its search and its screen; no files |

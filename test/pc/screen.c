@@ -1,0 +1,183 @@
+/* The module screen on the emulator's screen, pixel by pixel: the text, and what kshell finds and leaves. */
+#include <fcntl.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+#include "block.h"
+#include "database.h"
+#include "driver.h"
+#include "kernel.h"
+#include "kshell.h"
+#include "log.h"
+#include "pc.h"
+#include "process.h"
+#include "ramdisk.h"
+#include "resolver.h"
+#include "screen/screen.h"
+#include "test.h"
+#include "utilities/font.h"
+
+enum { COLUMNS = 135, ROWS = 36, WIDTH = 960, HEIGHT = 540 };
+
+static Database *settings;
+static TextCell *cells;
+static Block *text;
+static int to_kshell, real_output;
+
+static void set_text_mode(bool on)
+{
+    CHECK(db_set_bool(settings, "text_mode", on) == OK && db_flush(settings) == OK);
+}
+
+/* ---- What the monitor shows ---- */
+
+static bool is_color(const uint8_t *rgb, uint8_t red, uint8_t green, uint8_t blue)
+{
+    return rgb[0] == red && rgb[1] == green && rgb[2] == blue;
+}
+
+/* Are all the cells those of the text, in yellow on dark blue where they aren't empty, and the rest black? */
+static bool text_shows(void)
+{
+    Snapshot s;
+    int wrong = 0;
+
+    if (!screen_snapshot(&s))
+        return false;
+    if (s.width != WIDTH || s.height != HEIGHT) {
+        free(s.rgb);
+        return false;
+    }
+    const unsigned left = (WIDTH - COLUMNS * FONT_WIDTH) / 2, top = (HEIGHT - ROWS * FONT_HEIGHT) / 2;
+    for (unsigned y = 0; y < HEIGHT; y++)
+        for (unsigned x = 0; x < WIDTH; x++) {
+            const uint8_t *rgb = s.rgb + (y * WIDTH + x) * 3;
+            const unsigned column = (x - left) / FONT_WIDTH, row = (y - top) / FONT_HEIGHT;
+            const bool inside = x >= left && y >= top && column < COLUMNS && row < ROWS;
+            const TextCell c = inside ? cells[row * COLUMNS + column] : (TextCell){ ' ', 7, 0 };
+            const bool ink = font_shape(c.character)[(y - top) % FONT_HEIGHT] >> (7 - (x - left) % FONT_WIDTH) & 1;
+
+            if (c.paper == 0)
+                wrong += !is_color(rgb, 0, 0, 0);
+            else
+                wrong += ink ? !is_color(rgb, 0xff, 0xff, 0x55) : !is_color(rgb, 0, 0, 0xaa);
+        }
+    free(s.rgb);
+    return wrong == 0;
+}
+
+/* The picture, which nobody drew on. */
+static bool black_shows(void)
+{
+    Snapshot s;
+    bool black = true;
+
+    if (!screen_snapshot(&s))
+        return false;
+    for (size_t i = 0; i < (size_t)s.width * s.height * 3 && black; i++)
+        black = s.rgb[i] == 0;
+    black = black && s.width == WIDTH && s.height == HEIGHT;
+    free(s.rgb);
+    return black;
+}
+
+static void put(unsigned place, const char *what)
+{
+    for (; *what; what++)
+        cells[place++] = (TextCell){ .character = (uint8_t)*what, .ink = 11, .paper = 4 };
+}
+
+/* ---- Kshell, with this test as its terminal ---- */
+
+static void take_terminal(void)
+{
+    int in[2];
+
+    real_output = dup(STDOUT_FILENO);
+    CHECK(pipe2(in, O_CLOEXEC) == 0);
+    dup2(in[0], STDIN_FILENO);
+    dup2(open("/dev/null", O_WRONLY | O_CLOEXEC), STDOUT_FILENO);
+    to_kshell = in[1];
+}
+
+static bool kshell_has_screen(void)
+{
+    Device *d;
+
+    lock(&screen_lock);
+    d = screen_showing_text();
+    unlock(&screen_lock);
+    return !d && !text_shows() && !black_shows();
+}
+
+static void use_kshell(void)
+{
+    kshell_ask();
+    WAIT_SOON(kshell_has_screen());
+    CHECK(kshell_has_screen());
+    put(5 * COLUMNS, "While kshell was open");
+    CHECK(block_flush(text, NULL) == OK && kshell_has_screen());
+    CHECK(write(to_kshell, "exit\n", 5) == 5);
+}
+
+/* ---- */
+
+static void failed_here(void)
+{
+    dup2(real_output, STDOUT_FILENO);
+    test_end();
+}
+
+void kernel_main(void)
+{
+    static Driver *const drivers[] = { &graphics_driver.common, NULL };
+    void *memory = NULL;
+    int64_t columns = 0;
+
+    processes_init();
+    resolver_init();
+    ramdisk_init();
+    screen_module_init();
+    drivers_start(drivers);
+    take_terminal();
+    kshell_init();
+    CHECK(db_open("/dev/screen/settings", OPEN_WRITE, &settings, NULL, 0) == OK);
+    WAIT_SOON(db_get_int(settings, "text_columns", &columns) == OK && columns == COLUMNS);
+    CHECK(columns == COLUMNS);
+    CHECK(block_open("/dev/screen/text", OPEN_WRITE, &text) == OK && block_map(text, &memory) == OK);
+    if (!memory)
+        failed_here();
+    cells = memory;
+    WAIT_SOON(black_shows()); /* the signal is there from the start */
+    CHECK(black_shows());
+
+    put(0, "First");
+    put(COLUMNS * ROWS - 4, "Last");
+    CHECK(block_flush(text, NULL) == OK && black_shows());
+    set_text_mode(true);
+    CHECK(text_shows());
+    put(3 * COLUMNS + 7, "More");
+    CHECK(!text_shows());
+    CHECK(block_flush(text, NULL) == OK && text_shows());
+
+    use_kshell();
+    WAIT_SOON(text_shows());
+    CHECK(text_shows());
+
+    set_text_mode(false);
+    CHECK(black_shows());
+    use_kshell();
+    WAIT_SOON(black_shows());
+    CHECK(black_shows());
+    set_text_mode(true);
+    CHECK(text_shows());
+
+    CHECK(driver_restart(&graphics_driver.common) == OK);
+    WAIT_SOON(text_shows());
+    CHECK(text_shows());
+
+    CHECK(block_close(text) == OK && db_close(settings) == OK);
+    dup2(real_output, STDOUT_FILENO);
+    drivers_stop();
+    test_end();
+}

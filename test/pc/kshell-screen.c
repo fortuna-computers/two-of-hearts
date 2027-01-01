@@ -21,6 +21,7 @@
 #include "process.h"
 #include "ramdisk.h"
 #include "resolver.h"
+#include "screen/first-mode.h"
 #include "test.h"
 
 /* ---- The terminal ---- */
@@ -573,13 +574,13 @@ static void test_choice(void)
         { .width = 960, .height = 540, .colors = 256, .monitor = MONITOR_ACCEPTS },
     };
 
-    CHECK(view_accepts_wide(modes, 2));
+    CHECK(screen_accepts_wide(modes, 2));
     modes[1].monitor = MONITOR_REFUSES;
-    CHECK(!view_accepts_wide(modes, 2));
+    CHECK(!screen_accepts_wide(modes, 2));
     modes[1].monitor = MONITOR_UNKNOWN;
-    CHECK(!view_accepts_wide(modes, 2));
-    CHECK(!view_accepts_wide(modes, 1));
-    CHECK(!view_accepts_wide(modes, 0));
+    CHECK(!screen_accepts_wide(modes, 2));
+    CHECK(!screen_accepts_wide(modes, 1));
+    CHECK(!screen_accepts_wide(modes, 0));
 }
 
 static bool same_picture(const Snapshot *a, const Snapshot *b)

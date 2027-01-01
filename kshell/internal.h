@@ -167,9 +167,6 @@ bool view_read_key(KshellKey *key); /* nor touches the screen: without KEY_NEW_S
  * cable. False, with nothing done, if the driver's text mode doesn't open. */
 bool view_open_crashed(const GraphicsDriver *driver, bool with_cable);
 
-/* Whether kshell sets 960x540 on a screen with these modes and none set; otherwise 800x600. */
-bool view_accepts_wide(const GraphicsMode *modes, unsigned count);
-
 /* As those of the cable. */
 void view_write(KshellColor color, const char *text, size_t size);
 void view_print(KshellColor color, const char *text); /* up to its zero */

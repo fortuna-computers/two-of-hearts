@@ -49,7 +49,7 @@ static void test_pause(void)
 {
     Code *code = load("stuck");
     atomic_int calls = 0;
-    ThreadInfo list[16];
+    static ThreadInfo list[32]; /* the modules have threads too */
     uint64_t used[2] = { 0, 0 };
     Running r;
 
@@ -59,9 +59,9 @@ static void test_pause(void)
     code_pause(r.thread);
     /* Paused, it uses no processor time. */
     for (int i = 0; i < 2; i++) {
-        size_t count = threads_list(list, 16);
+        size_t count = threads_list(list, 32);
 
-        for (size_t j = 0; j < count && j < 16; j++)
+        for (size_t j = 0; j < count && j < 32; j++)
             if (list[j].thread == r.thread)
                 used[i] = list[j].cpu_us;
         thread_sleep(100);

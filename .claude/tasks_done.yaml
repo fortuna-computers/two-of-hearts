@@ -1086,3 +1086,7 @@
   title: The loader connects a program and its libraries
   parent: "8.5"
   done: 2026-12-31
+- id: "14.17"
+  title: "The module `screen`, first part: `/dev/screen/text`, where a program writes characters in the text mode"
+  parent: "14"
+  done: 2026-12-31
