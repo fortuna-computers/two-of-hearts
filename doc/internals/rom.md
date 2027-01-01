@@ -6,6 +6,7 @@ with them is in [Files and folders](folder.md). Programs can open them as [strea
 [databases](database.md#from-a-program), not yet as blocks.
 
 - [Adding a file](#adding-a-file)
+- [The programs](#the-programs)
 - [The script](#the-script)
 - [The image](#the-image)
 - [Reading](#reading)
@@ -22,11 +23,24 @@ and start the emulator again. For the Nano, run `make nano-flash`.
 - `rom/settings` has the defaults of [the settings](settings.md#the-two-layers), a file for each database.
 - A link stays a link, with the same target.
 - What starts with a dot is left out.
-- `/rom/lib`, with the [libraries of programs](c-library.md), isn't in `rom/`: the build makes it, and adds it with `--add`.
+- `/rom/lib`, with the [libraries of programs](c-library.md), and `/rom/bin`, with [the programs](#the-programs), aren't
+  in `rom/`: the build makes them, and adds them with `--add`.
 
 `make` writes the image to `build/pc/rom.img`, beside the emulator, which finds it there.
 `make run ROM=<file>` uses another one. A running emulator keeps the image it started with.
 On the Nano it is in [a partition of the flash](nano.md#the-flash), which has room for 13.9 MB.
+
+## The programs
+
+`/rom/bin` has the system's programs, such as [`play`](../user/play.md), without an ending in their names. Each folder
+of `programs/` is one, `programs/play/`, with all its `.c` files. To add another:
+
+1. Put its files in a new folder.
+2. Name [the libraries](c-library.md#the-libraries) that it uses in the `Makefile`: `LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1`.
+
+They are compiled as [any program](c-library.md#a-program-that-uses-it), with `-Os`, to `build/pc/bin/` and
+`build/nano/bin/`. The board's image has those of `build/nano/bin/small/`, without symbols; the others stay for
+`addr2line`.
 
 ## The script
 

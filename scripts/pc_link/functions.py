@@ -13,6 +13,7 @@ from .nano_link import find_tool
 OS_ELF = ROOT / "build/nano/os/two-of-hearts.elf"
 PROGRAMS = ROOT / "build/nano/programs"
 LIBRARIES = ROOT / "build/nano/lib"  # those of /rom/lib
+ROM_PROGRAMS = ROOT / "build/nano/bin"  # those of /rom/bin
 
 
 def describe_position(addr2line, program, position):
@@ -131,8 +132,8 @@ class NanoFunctions:
     def _describe(self, name, library, position):
         name = re.sub(r"^run-\d+-", "", pathlib.PurePath(name).name)  # of the copy that the tool's run made
         file = PROGRAMS / (library or f"{name}.prog")
-        if library and not file.is_file():
-            file = LIBRARIES / library
+        if not file.is_file():
+            file = LIBRARIES / library if library else ROM_PROGRAMS / name
         return describe_position(find_tool("addr2line"), file, position) if file.is_file() else None
 
     def explain(self, line):

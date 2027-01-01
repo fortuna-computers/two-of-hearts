@@ -131,7 +131,8 @@ typedef struct {
 **The format is found by the first bytes**, never by the name: a WAV, an XM, a MOD or an MP3, asked in this order. An
 MP3 is known by an ID3 tag or by the 11 bits that start a frame, so one with other junk before its first frame is
 refused here, though [`mp3.h`](#mp3h) reads it. Anything else is `ERROR_SOUND_FORMAT`, a `.mid` too, which has no
-samples: a program that wants both tries [`midifile_open`](#midifileh) first. The other errors are those of the
+samples: a program that wants both tries [`midifile_open`](#midifileh) after that error, and not before, since it loads the
+whole file and refuses one over 4 MB. [`play`](../user/play.md) (`programs/play/`) does that. The other errors are those of the
 format's reader, such as `ERROR_IN_USE` for a second MOD.
 
 Since the file may be an MP3, a thread that calls these functions needs [32 KB of stack](#what-it-costs).

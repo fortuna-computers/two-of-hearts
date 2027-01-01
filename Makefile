@@ -164,6 +164,7 @@ LIBRARIES_library-folders := base2h.1 res2h.1
 LIBRARIES_library-process := base2h.1 res2h.1
 LIBRARIES_library-on-signal := base2h.1 res2h.1
 LIBRARIES_library-child   := base2h.1 res2h.1
+LIBRARIES_library-in-terminal := base2h.1 res2h.1
 LIBRARIES_try-folders     := base2h.1 res2h.1
 LIBRARIES_try-process     := base2h.1 res2h.1
 LIBRARIES_library-network := base2h.1 res2h.1
@@ -272,8 +273,38 @@ endef
 $(call all-library-rules,$(BUILD),$(shell uname -m),$(CC),,$(BUILD)/test/programs,-lgcc)
 
 LIBRARIES_BUILT := $(LIBRARY_NAMES:%=$(BUILD)/lib/%)
-# For make-rom.py.
-ADD_LIBRARIES := $(foreach name,$(LIBRARY_NAMES),--add lib/$(name)=$(BUILD)/lib/$(name))
+
+# ---- The programs of /rom/bin: doc/internals/rom.md ----
+
+# Each folder of programs/ is one, and LIBRARIES_<name> says what it uses, as for the test programs.
+PROGRAM_NAMES  := $(patsubst programs/%/,%,$(wildcard programs/*/))
+LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1
+
+ROM_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
+                     -iquote kernel -iquote library
+
+# $(eval $(call rom-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,PROGRAM,AFTER THE FILES)): FOLDER/bin/PROGRAM.
+define rom-program-rules
+$(1)/bin/objects/$(5)/%.o: programs/$(5)/%.c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+	@mkdir -p $$(@D)
+	$(3) $$(ROM_PROGRAM_CFLAGS) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+
+$(1)/bin/$(5): $(patsubst programs/%.c,$(1)/bin/objects/%.o,$(wildcard programs/$(5)/*.c)) $(1)/bin/objects/c-start.o $(LIBRARIES_$(5):%=$(1)/lib/%)
+	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -L$(1)/lib $$(foreach name,$$(LIBRARIES_$(5)),$$(call library-flags,$$(name))) $(6)
+endef
+
+# All of them: $(call all-rom-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,AFTER THE FILES)
+define all-rom-program-rules
+$(eval $(call c-start-rule,$(1),$(2),$(3),$(1)/bin/objects))
+$(foreach program,$(PROGRAM_NAMES),$(eval $(call rom-program-rules,$(1),$(2),$(3),$(4),$(program),$(5))))
+endef
+$(call all-rom-program-rules,$(BUILD),$(shell uname -m),$(CC),,-lgcc)
+
+ROM_PROGRAMS_BUILT := $(PROGRAM_NAMES:%=$(BUILD)/bin/%)
+
+# What the build puts in both images of /rom, for make-rom.py.
+ROM_ADDED := $(foreach name,$(LIBRARY_NAMES),--add lib/$(name)=$(BUILD)/lib/$(name)) \
+             $(foreach name,$(PROGRAM_NAMES),--add bin/$(name)=$(BUILD)/bin/$(name))
 
 # ---- The test programs ----
 
@@ -303,7 +334,10 @@ PC_TESTS := $(patsubst %.c,$(BUILD)/%,test/pc/graphics.c test/pc/text-grid.c tes
               test/pc/kshell-change.c test/pc/kshell-cable.c test/pc/kshell-script.c \
               test/pc/kshell-programs.c test/pc/kshell-keys.c test/pc/kshell-edit.c \
               test/pc/kshell-copy.c test/pc/kshell-date.c test/pc/kshell-network.c \
-              test/pc/kshell-pair.c)
+              test/pc/kshell-pair.c test/pc/play-text.c)
+# The part of the program `play` that needs no system, with the PC's own C library.
+$(BUILD)/test/pc/play-text: $(BUILD)/programs/play/text.o
+$(BUILD)/test/pc/play-text.o $(BUILD)/programs/play/text.o: CFLAGS += -Ilibrary
 # It includes library/c/pages.c, which has musl's lock.h.
 $(BUILD)/test/pc/c-pages.o: CFLAGS += -iquote library/shared -iquote $(MUSL)/src/internal -Dhidden=
 # Not under ThreadSanitizer: they have one thread, and there would take the time of the others.
@@ -379,14 +413,14 @@ $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@echo '#define VERSION "$(VERSION)"' | cmp -s - $@ || echo '#define VERSION "$(VERSION)"' > $@
 
 # The files of /rom. Made every time, but the script writes it only if something changed.
-$(BUILD)/rom.img: $(LIBRARIES_BUILT) FORCE
+$(BUILD)/rom.img: $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) FORCE
 	@mkdir -p $(@D)
-	@scripts/make-rom.py --version '$(VERSION)' $(ADD_LIBRARIES) rom $@
+	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) rom $@
 
 # The tests' own.
-$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(LIBRARIES_BUILT) FORCE
+$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) FORCE
 	@mkdir -p $(@D)
-	@scripts/make-rom.py --version '$(VERSION)' $(ADD_LIBRARIES) --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
+	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
 
 # Written with the image. The test checks that it has the image it was built for.
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
@@ -564,9 +598,10 @@ idf = $(IDF_ENV) && { \
         done; \
         idf.py -C $(1) -B $(NANO)/$(2) -DSDKCONFIG=$(CURDIR)/$(NANO)/$(2)/sdkconfig \
             -DPROTECT_PROGRAMS=$(PROTECT_PROGRAMS) -DROM_LIBRARIES="$(subst $(space),;,$(LIBRARY_NAMES))" \
+            -DROM_PROGRAMS="$(subst $(space),;,$(PROGRAM_NAMES))" \
             -DSDKCONFIG_DEFAULTS="$(subst $(space),;,$(addprefix $(CURDIR)/,$(NANO_OPTIONS)))" $(3); }
 
-nano: $(NANO)/version.h $(NANO)/lib.made
+nano: $(NANO)/version.h $(NANO)/lib.made $(NANO)/bin.made
 	@$(call idf,platform/nano,os,build)
 	@$(IDF_ENV) && scripts/check-modules.sh $(NANO)/os/two-of-hearts.elf
 
@@ -619,6 +654,8 @@ $(eval $(call libraries-used,$(NANO)/programs))
 
 $(call all-library-rules,$(NANO),riscv32,$(NANO_PROGRAM_CC),$(NANO_PROGRAM_LDFLAGS),$(NANO)/programs)
 
+$(call all-rom-program-rules,$(NANO),riscv32,$(NANO_PROGRAM_CC),$(NANO_PROGRAM_LDFLAGS))
+
 # The functions of GCC's library that core.1 has for long double. There they are hidden, so each is under another name
 # here, which library/c/long-double.c calls.
 $(NANO)/lib/core.1: $(LONG_DOUBLE:%=$(NANO)/lib/objects/libgcc/%.o)
@@ -628,16 +665,25 @@ $(NANO)/lib/objects/libgcc/%.o: Makefile library/files.mk
 	riscv32-esp-elf-objcopy --redefine-sym __$*=libgcc__$* $(@D)/$*.hidden $@
 
 # Another make, so that IDF is loaded once for all of them.
-.PHONY: nano-programs nano-libraries
+.PHONY: nano-programs nano-libraries nano-rom-programs
 nano-programs: $(NANO_PROGRAMS)
 
 nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
+
+nano-rom-programs: $(PROGRAM_NAMES:%=$(NANO)/bin/%)
 
 # In lib/small, those for the image of /rom. addr2line needs the others.
 $(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/soundfiles library/shared third_party/minimp3 third_party/micromod third_party/libxm $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
 	@mkdir -p $(NANO)/lib/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-libraries && \
 	    for name in $(LIBRARY_NAMES); do riscv32-esp-elf-strip -g -o $(NANO)/lib/small/$$name $(NANO)/lib/$$name || exit 1; done
+	@touch $@
+
+# The same for the programs of /rom/bin.
+$(NANO)/bin.made: Makefile $(shell find programs -type f) $(wildcard kernel/*.h) $(NANO)/lib.made
+	@mkdir -p $(NANO)/bin/small
+	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-rom-programs && \
+	    for name in $(PROGRAM_NAMES); do riscv32-esp-elf-strip -o $(NANO)/bin/small/$$name $(NANO)/bin/$$name || exit 1; done
 	@touch $@
 
 $(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/sound-files/*.mod test/sound-files/*.xm test/libraries/*.[ch] kernel/*.h library/terminal/*.[ch]) $(TERMINAL_FILES) $(NANO)/lib.made
@@ -705,4 +751,4 @@ nano-test-run:
 clean:
 	rm -rf build
 
--include $(shell find $(BUILD) $(NANO)/test-objects $(NANO)/lib -name '*.d' 2>/dev/null)
+-include $(shell find $(BUILD) $(NANO)/test-objects $(NANO)/lib $(NANO)/bin -name '*.d' 2>/dev/null)

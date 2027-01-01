@@ -511,7 +511,8 @@ source where the Nano wrote only the position at which a program crashed, also i
 in place of each position of [`ps 12`](../user/kshell.md#programs-and-threads). Any other text stays as it is.
 `computer.kshell` doesn't call it; `scripts/pc-link.py` does, for `ps`. For an emulator it reads the file of the program
 or library from `/proc/PID/fd`, where it is open as `/memfd:NAME`, so it is the one that runs. For the Nano the files are
-`NAME.prog` and, of a library, `NAME`, in `build/nano/programs`.
+`NAME.prog` and, of a library, `NAME`, in `build/nano/programs`; those of `/rom/lib` and `/rom/bin` are in `build/nano/lib`
+and `build/nano/bin`.
 
 ## One user
 

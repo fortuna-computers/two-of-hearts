@@ -1306,3 +1306,7 @@
   title: "The terminal's core, `library/terminal/`, with libvterm: text with codes becomes cells, and keys become bytes"
   parent: "7.30"
   done: 2027-01-01
+- id: "11.3"
+  title: "`play`, a shell program that plays WAV, MP3, MOD, XM and `.mid` files"
+  parent: "11"
+  done: 2027-01-01

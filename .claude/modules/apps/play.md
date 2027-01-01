@@ -2,6 +2,21 @@
 
 The program `play`: plays WAV, MP3, MOD, XM and `.mid` files from the shell (11.3). The libraries that read the files: `modules/kernel/audio.md`, and DECISIONS "The libraries for sound files come from Ace of Clubs".
 
+## Code map
+
+What it does: `doc/user/play.md`. How it is built: `doc/internals/rom.md` "The programs".
+
+| File | |
+|---|---|
+| `programs/play/main.c` | The arguments, the files in order, the result |
+| `programs/play/samples.c` | Playing what `audiofile` reads, and the time that is heard |
+| `programs/play/notes.c` | Playing a `.mid` |
+| `programs/play/terminal.c` | The terminal and its settings, the keys and "stop", the line with the time, the messages |
+| `programs/play/text.c` | What needs no system: the lines, the keys, where a jump goes |
+| `test/pc/play-text.c` | The tests of `text.c` |
+| `test/kernel/play.c`, `test/programs/library-in-terminal.c` | What is heard and shown, with a speaker and a pty. Only in the emulator |
+| `test/user/play.py` | Real files of each format, on both |
+
 ## Decisions
 
 - **2026-12-30, `play` works as in Ace of Clubs.** (Andre.) `play song.mp3 other.mid` plays the files in order, with a line about each, the running time, and keys to pause, jump 5 s back or forward, go to the next file and quit. Whatever isn't said here is as in `../ace-of-clubs/doc/user/apps/shell/play.md`: the options, the keys, the lines, the exit status. Why: small, once the libraries exist. The cost: a jump in a `.mid` must find the instruments and the tempo of the new place. Rejected: no keys and no time, only Ctrl-C; a full-screen player with a playlist, which a GUI player would do better.

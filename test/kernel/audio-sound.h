@@ -8,7 +8,9 @@
 #include "test.h"
 
 #define RATE 48000
+#ifndef SAMPLES_MAX
 #define SAMPLES_MAX 48000
+#endif
 #define PI 3.14159265358979
 
 static Synth *synth;

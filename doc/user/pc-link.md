@@ -306,7 +306,8 @@ computers. `kshell "ps 12"` shows the function and the line in its place:
 In a library its name stays at the end, as in `at add, numbers.c:12 of numbers.1`, here and in the log.
 
 - With the emulator, the names are those of the program and libraries that run, and need `addr2line`.
-- With `--nano`, they are those of the program and libraries in `build/nano/programs`, and need ESP-IDF.
+- With `--nano`, they are those of the program and libraries in `build/nano/programs`, `build/nano/lib` and `build/nano/bin`, and need
+  ESP-IDF.
 - The position stays if the program or library isn't found or has no debug information, if there is no `addr2line`, or if the
   emulator runs different programs or libraries of that name.
 - Only in a command that begins with `ps`. Kshell without commands shows the position.
