@@ -604,6 +604,10 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - `block_from_stream` of a stream with a text of its own, whose file was open as a database when it was opened to write, is `ERROR_FILE_OPEN`. Why: the changes in that text belong to the stream, and the block would be another text that could overwrite it. A stream that only reads such a file gives a block. The cost: 7.8.2.6 has one more error to tell programs.
   - `id` and `device` of a name with changes not flushed are `ERROR_NOT_FOUND` until the flush. Why: what isn't flushed is a copy of the values in the listing, which has neither. So are those of the names in `/` and `/dev`. Why: with 0, two of them would look like the same file.
   - Of a removed folder `/tmp` tells only the type and `device`, as a card. Why: programs see one rule.
+- **2027-01-01, Small choices while building the links in `/` (7.35).** (Claude's.) Which ones, and why: `posix.md`.
+  - They are a constant table in `places.c`, not registered by a module. Why: they take no memory, and can't go away.
+  - `/` has a `get` of its own. Why: a listing doesn't tell where a link leads (`bin/to`).
+  - `OPEN_NEW` at one of them is `ERROR_FILE_EXISTS`, also if its target is missing. Why: as the links in `/tmp` and on cards.
 
 ## Open design questions
 
