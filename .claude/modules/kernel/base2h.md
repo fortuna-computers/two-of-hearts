@@ -38,3 +38,5 @@ The two libraries for the programs written for this system (9.1). Not in the ker
   - Variables and current folder have no lock. Why: as in POSIX; a text that was given out couldn't be protected anyway.
   - The current folder keeps the names of the links that led to it, and `..` looks only at the text. Why: as the kernel reads paths.
   - Opening a file as a folder is always `ERROR_FILE_NOT_FOLDER`. Why: the kernel would read the file as a database, and say that its text is bad.
+- **2027-01-01, How our libraries are compiled (9.1.1).** (Claude.) As programs are, so that `make test-memory` checks their accesses to memory, but with `-Os`. Why: each running program has its own copy.
+- **2027-01-01, The names of `kernel/program-types.h` reach the drivers too (9.1.1).** (Claude.) `platform.h` includes it, so that `FOREVER` is written once. A driver can't use its names, such as `Keys` and `NAME_SIZE`, for something else: the two that did were renamed.
