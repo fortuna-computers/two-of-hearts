@@ -638,6 +638,7 @@ Error code_add_memory(Code *code, void *start, size_t size, bool write)
     if (e == OK && PROTECT_PROGRAMS) {
         GivenAreas *areas = &code->given_areas;
 
+        area = area_size(atomic_load(&piece->end) - (uintptr_t)start); /* it may have been given larger before */
         areas->addresses[piece->index] = ((uintptr_t)start | (area - 1) >> 1) >> PMP_SHIFT;
         atomic_signal_fence(memory_order_release);
         set_rule(areas, piece->index,

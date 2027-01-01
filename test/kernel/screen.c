@@ -1,5 +1,5 @@
-/* The module screen: /dev/screen/text and /dev/screen/settings, over a graphics driver of the test, which keeps a
- * grid and counts the calls. */
+/* The module screen: what is in /dev/screen, over a graphics driver of the test, which keeps a grid, a picture and a
+ * palette, and counts the calls. */
 #include "database-values.h"
 
 #include "block.h"
@@ -12,11 +12,31 @@
 
 #define TEXT "/dev/screen/text"
 #define SETTINGS "/dev/screen/settings"
+#define PIXELS "/dev/screen/pixels0"
+#define PALETTE "/dev/screen/palette"
 #define MOST 120 /* cells */
 
 enum { COLUMNS = 20, ROWS = 5, CELLS = COLUMNS * ROWS };
 
 /* ---- The driver. lock covers what its calls change ---- */
+
+enum { WIDTH = 800, HEIGHT = 600, PICTURE_BYTES = WIDTH * HEIGHT };
+
+/* The size of the text goes with each. All fit in PICTURE_BYTES. */
+static const struct {
+    GraphicsMode mode;
+    unsigned columns, rows;
+} fake_list[] = {
+    { { .width = WIDTH, .height = HEIGHT, .colors = 256, .monitor = MONITOR_ACCEPTS }, COLUMNS, ROWS },
+    { { .width = WIDTH, .height = HEIGHT, .colors = 16, .monitor = MONITOR_ACCEPTS }, 0, 0 },
+    { { .width = 720, .height = HEIGHT, .colors = 256, .monitor = MONITOR_ACCEPTS }, 24, 5 },
+    { { .width = 848, .height = 480, .colors = 256, .monitor = MONITOR_UNKNOWN }, 26, 4 },
+    { { .width = 640, .height = 480, .colors = 256, .monitor = MONITOR_REFUSES }, 0, 0 },
+};
+enum { MODES = sizeof fake_list / sizeof fake_list[0] };
+
+static uint8_t *picture; /* for ever */
+static uint16_t colors[256];
 
 typedef struct {
     Lock lock;
@@ -25,6 +45,10 @@ typedef struct {
     TextCell cells[MOST];
     unsigned cursor_column, cursor_row;
     bool cursor_visible;
+    unsigned mode; /* in fake_list; stays through a restart */
+    unsigned pictures;
+    bool no_framebuffer;
+    Error mode_error; /* if not OK, what set_mode says, doing nothing */
     unsigned writes, sent, cursors, opens, closes, modes, refused;
     Error write_error; /* if not OK, what write_text says, doing nothing */
 } Fake;
@@ -33,24 +57,83 @@ static Fake fake = { .columns = COLUMNS, .rows = ROWS, .keeps_picture = true };
 static Error fake_modes(Device *d, GraphicsMode *list, unsigned size, unsigned *count)
 {
     (void)d;
-    (void)list;
-    (void)size;
-    *count = 0;
+    for (unsigned i = 0; i < MODES && i < size; i++)
+        list[i] = fake_list[i].mode;
+    *count = MODES;
     return OK;
 }
 
-static Error fake_set_mode(Device *d, uint16_t width, uint16_t height, uint16_t colors, unsigned pictures,
-                           Framebuffer *out)
+/* With the lock. */
+static Framebuffer fake_framebuffer(void)
+{
+    if (fake.no_framebuffer)
+        return (Framebuffer){ 0 };
+    return (Framebuffer){ .pixels = picture, .bytes_per_line = fake_list[fake.mode].mode.width };
+}
+
+static Error fake_set_mode(Device *d, uint16_t width, uint16_t height, uint16_t colors_wanted,
+                           unsigned pictures, Framebuffer *out)
+{
+    (void)d;
+    unsigned i = 0;
+
+    while (i < MODES && (fake_list[i].mode.width != width || fake_list[i].mode.height != height ||
+                         fake_list[i].mode.colors != colors_wanted))
+        i++;
+    lock(&fake.lock);
+    Error e = fake.mode_error;
+    if (i == MODES || fake_list[i].mode.monitor == MONITOR_REFUSES) {
+        fake.refused++;
+        e = ERROR_BAD_REQUEST;
+    }
+    if (e == OK) {
+        if (fake.mode != i) {
+            fake.columns = fake_list[i].columns;
+            fake.rows = fake_list[i].rows;
+        }
+        fake.mode = i;
+        fake.pictures = pictures;
+        fake.has_mode = true;
+        fake.open = false;
+        fake.modes++;
+        memset(picture, 0, PICTURE_BYTES);
+        *out = fake_framebuffer();
+    }
+    unlock(&fake.lock);
+    return e;
+}
+
+static Error fake_current_mode(Device *d, GraphicsMode *mode, unsigned *pictures, Framebuffer *out)
 {
     (void)d;
     lock(&fake.lock);
-    if (width != 800 || height != 600 || colors != 256 || pictures != 1)
-        fake.refused++;
-    fake.has_mode = true;
-    fake.open = false;
-    fake.modes++;
+    Error e = fake.has_mode ? OK : ERROR_GONE;
+    if (e == OK) {
+        *mode = fake_list[fake.mode].mode;
+        mode->monitor = MONITOR_UNKNOWN;
+        *pictures = fake.pictures;
+        *out = fake_framebuffer();
+    }
     unlock(&fake.lock);
-    *out = (Framebuffer){ 0 };
+    return e;
+}
+
+static Error fake_palette(Device *d, void **memory, size_t *size)
+{
+    (void)d;
+    *memory = colors;
+    *size = sizeof colors;
+    return OK;
+}
+
+static atomic_uint colors_set;
+
+static Error fake_set_palette(Device *d, unsigned first, unsigned count, const Color *from)
+{
+    (void)d;
+    for (unsigned i = 0; i < count; i++)
+        colors[first + i] = (uint16_t)((from[i].red >> 4) << 8 | (from[i].green >> 4) << 4 | from[i].blue >> 4);
+    atomic_fetch_add(&colors_set, count);
     return OK;
 }
 
@@ -129,6 +212,9 @@ static GraphicsDriver driver = {
     .common = { .part = { .name = "fake" }, .type = "graphics", .start = start_fake, .stop = stop_fake },
     .modes = fake_modes,
     .set_mode = fake_set_mode,
+    .current_mode = fake_current_mode,
+    .palette = fake_palette,
+    .set_palette = fake_set_palette,
     .open_text = fake_open_text,
     .write_text = fake_write_text,
     .place_cursor = fake_place_cursor,
@@ -290,13 +376,19 @@ static void test_before(void)
 
     CHECK(type_is(folder, "text", DB_OBJECT) && text_is(folder, "text/type", "block"));
     CHECK(text_is(folder, "settings/type", "database"));
+    CHECK(text_is(folder, "pixels0/type", "block") && text_is(folder, "palette/type", "block"));
     CHECK(type_error(folder, "pixels") == ERROR_NOT_FOUND);
     CHECK(db_close(folder) == OK);
     CHECK(block_open(TEXT, OPEN_READ, &early) == ERROR_GONE && !early);
+    CHECK(block_open(PIXELS, OPEN_READ, &early) == ERROR_GONE && !early);
+    CHECK(block_open(PALETTE, OPEN_READ, &early) == ERROR_GONE && !early);
     CHECK(block_open("/dev/screen/other", OPEN_READ, &early) == ERROR_FILE_NOT_FOUND);
     CHECK(block_open(TEXT "/other", OPEN_READ, &early) == ERROR_FILE_NOT_FOLDER);
 
     CHECK(mode_is(false) && int_of(settings, "text_columns") == 0 && int_of(settings, "text_rows") == 0);
+    CHECK(int_of(settings, "width") == 0 && int_of(settings, "height") == 0 && int_of(settings, "colors") == 256);
+    CHECK(type_is(settings, "modes", DB_LIST) && type_error(settings, "modes/0") == ERROR_NOT_FOUND);
+    CHECK(set_number("width", 800) == ERROR_GONE && set_number("width", 0) == OK);
     CHECK(set_mode(true) == OK && set_number("text_cursor_column", 1000) == OK);
     CHECK(mode_is(true));
 }
@@ -447,7 +539,7 @@ static void test_settings_refused(void)
     CHECK(set_number("text_mode", 1) == ERROR_BAD_REQUEST);
     CHECK(db_set_bool(settings, "text_cursor_row", true) == OK && db_flush(settings) == ERROR_BAD_REQUEST);
     db_undo(settings);
-    Error e = db_set_int(settings, "width", 800);
+    Error e = db_set_int(settings, "depth", 800);
     CHECK((e == OK ? db_flush(settings) : e) == ERROR_NOT_FOUND);
     db_undo(settings);
     e = db_remove(settings, "text_mode");
@@ -638,6 +730,298 @@ static void test_other_size(void)
     CHECK(cells[0].character == ' ');
 }
 
+/* ---- The picture, its colors and its size ---- */
+
+static Block *pixels;
+static uint8_t *drawn; /* what `pixels` has mapped */
+
+static void open_pixels(unsigned width, unsigned height)
+{
+    void *memory = NULL;
+    uint64_t size = 0;
+
+    CHECK(block_open(PIXELS, OPEN_WRITE, &pixels) == OK && block_map(pixels, &memory) == OK);
+    if (!memory)
+        test_end();
+    drawn = memory;
+    CHECK(block_size(pixels, &size) == OK && size == (uint64_t)width * height);
+    CHECK(int_of(settings, "width") == width && int_of(settings, "height") == height);
+}
+
+static bool is_black(const uint8_t *from, size_t size)
+{
+    size_t i = 0;
+
+    while (i < size && from[i] == 0)
+        i++;
+    return i == size;
+}
+
+static bool is_gone(Block *block)
+{
+    uint8_t byte = 0;
+    uint64_t size;
+
+    return block_read(block, 0, &byte, 1, NULL) == ERROR_GONE && block_write(block, 0, &byte, 1, NULL) == ERROR_GONE &&
+           block_flush(block, NULL) == ERROR_GONE && block_size(block, &size) == ERROR_GONE;
+}
+
+static Error set_size(int64_t width, int64_t height)
+{
+    CHECK(db_set_int(settings, "width", width) == OK && db_set_int(settings, "height", height) == OK);
+    Error e = db_flush(settings);
+    if (e != OK)
+        db_undo(settings);
+    return e;
+}
+
+static void test_pixels(void)
+{
+    enum { END = WIDTH * HEIGHT };
+    uint8_t bytes[2] = { 7, 8 }, got[2] = { 0 };
+    size_t count = 9;
+    Block *other;
+
+    open_pixels(WIDTH, HEIGHT);
+    CHECK(drawn == picture && is_black(drawn, END));
+    CHECK(block_open(PIXELS, OPEN_WRITE, &other) == OK);
+    drawn[0] = 5;
+    drawn[END - 1] = 6;
+    CHECK(block_read(other, 0, got, 1, NULL) == OK && got[0] == 5);
+    CHECK(block_read(other, END - 1, got, 2, &count) == OK && count == 1 && got[0] == 6);
+    CHECK(block_read(other, END, got, 2, &count) == OK && count == 0);
+    CHECK(block_write(other, 0, bytes, 2, &count) == OK && count == 2 && drawn[0] == 7 && picture[1] == 8);
+    CHECK(block_write(other, END - 2, bytes, 2, NULL) == OK && picture[END - 1] == 8);
+    CHECK(block_write(other, END - 1, bytes, 2, NULL) == ERROR_BLOCK_MAPPED && picture[END - 1] == 8);
+    CHECK(block_flush(other, NULL) == OK);
+    CHECK(block_resize(other, 10) != OK);
+    CHECK(block_close(pixels) == OK); /* nobody has it mapped: now the module answers */
+    CHECK(block_write(other, END - 1, bytes, 2, NULL) == ERROR_BAD_REQUEST && picture[END - 1] == 8);
+    CHECK(block_write(other, AT_END, bytes, 1, NULL) == ERROR_BAD_REQUEST);
+    CHECK(block_resize(other, 10) == ERROR_NOT_SUPPORTED);
+    CHECK(block_close(other) == OK);
+}
+
+static Block *palette; /* open until the end */
+static uint16_t *its_colors;
+
+static void test_palette(void)
+{
+    uint16_t orange = 0xf80, got = 0;
+    void *memory = NULL;
+    uint64_t size = 0;
+
+    CHECK(atomic_load(&colors_set) == 256);
+    CHECK(block_open(PALETTE, OPEN_WRITE, &palette) == OK && block_map(palette, &memory) == OK);
+    CHECK(block_size(palette, &size) == OK && size == 512 && memory == colors);
+    its_colors = memory;
+    CHECK(its_colors[0] == 0 && its_colors[1] == 0x003 && its_colors[6] == 0x030 && its_colors[36] == 0x300);
+    CHECK(its_colors[215] == 0xfff && its_colors[3 * 36 + 2 * 6 + 4] == 0x96c);
+    CHECK(its_colors[216] == 0x111 && its_colors[220] == 0x777 && its_colors[225] == 0xeee && its_colors[226] == 0);
+    CHECK(block_write(palette, 2 * 255, &orange, 2, NULL) == OK && colors[255] == orange);
+    its_colors[226] = 0x123;
+    CHECK(block_read(palette, 2 * 226, &got, 2, NULL) == OK && got == 0x123);
+    CHECK(block_write(palette, 511, &orange, 2, NULL) == ERROR_BLOCK_MAPPED);
+    CHECK(block_resize(palette, 10) != OK && block_flush(palette, NULL) == OK);
+}
+
+/* With the text mode on, which goes on. */
+static void test_size(void)
+{
+    Stream *changes = NULL, *rows = NULL;
+    TextCell *old_cells = cells;
+    Block *old = pixels, *old_text = text;
+    size_t got;
+
+    open_pixels(WIDTH, HEIGHT);
+    old = pixels;
+    uint8_t *old_drawn = drawn;
+    memset(drawn, 3, WIDTH * HEIGHT);
+    CHECK(mode_is(true) && write_cell(0, cell('a')) == OK);
+    CHECK(db_subscribe(settings, "", &changes) == OK && db_subscribe(settings, "text_columns", &rows) == OK);
+
+    forget_counts();
+    CHECK(set_size(WIDTH, HEIGHT) == OK && now().modes == 0 && drawn[0] == 3); /* the same */
+    CHECK(heard(changes));
+    CHECK(set_size(848, 480) == OK); /* the monitor didn't say */
+    CHECK(now().modes == 1 && now().refused == 0);
+    CHECK(heard(changes) && stream_read(changes, NULL, 0, &got, 0) != OK && heard(rows));
+    CHECK(is_gone(old) && block_map(old, &(void *){ NULL }) == OK); /* it had it: the same pointer */
+    CHECK(old_drawn[0] == 0);
+    old_drawn[PICTURE_BYTES - 1] = 0; /* safe */
+    open_pixels(848, 480);
+    CHECK(is_black(drawn, 848 * 480) && colors[226] == 0x123 && its_colors[255] == 0xf80);
+    CHECK(block_close(old) == OK);
+
+    CHECK(mode_is(true) && fake_is_open() && fake_shows(0, ' ') && int_of(settings, "text_columns") == 26);
+    CHECK(block_flush(old_text, NULL) == ERROR_GONE && old_cells[0].character == 'a');
+    CHECK(block_close(old_text) == OK);
+    open_text();
+    CHECK(stream_close(changes) == OK && stream_close(rows) == OK);
+
+    /* Only one of the two. */
+    CHECK(set_number("width", 720) == ERROR_BAD_REQUEST && int_of(settings, "width") == 848 && !is_gone(pixels));
+    CHECK(set_size(WIDTH, HEIGHT) == OK && is_gone(pixels) && block_close(pixels) == OK);
+    /* With the place of the cursor, which only fits the new text. */
+    CHECK(db_set_int(settings, "width", 720) == OK && db_set_int(settings, "text_cursor_column", 23) == OK);
+    CHECK(db_flush(settings) == OK);
+    CHECK(int_of(settings, "text_cursor_column") == 23 && now().cursor_column == 23 && now().refused == 0);
+    open_pixels(720, HEIGHT);
+}
+
+static void test_size_refused(void)
+{
+    forget_counts();
+    CHECK(set_size(640, 480) == ERROR_NOT_SUPPORTED); /* the monitor refuses it */
+    CHECK(set_size(1, 1) == ERROR_BAD_REQUEST && set_size(-5, 65536 + 600) == ERROR_BAD_REQUEST);
+    CHECK(set_size(((int64_t)1 << 32) + 848, 480) == ERROR_BAD_REQUEST);
+    /* Nor the rest of the flush. */
+    CHECK(db_set_bool(settings, "text_mode", false) == OK && set_size(1, 1) == ERROR_BAD_REQUEST && mode_is(true));
+    CHECK(db_set_int(settings, "width", WIDTH) == OK && set_number("text_rows", 3) == ERROR_NOT_SUPPORTED);
+    CHECK(set_number("colors", 16) == ERROR_NOT_SUPPORTED);
+    CHECK(db_set_bool(settings, "width", true) == OK && db_flush(settings) == ERROR_BAD_REQUEST);
+    db_undo(settings);
+    CHECK(now().modes == 0 && now().refused == 0 && int_of(settings, "width") == 720 && !is_gone(pixels));
+
+    /* A fault of the driver. */
+    lock(&fake.lock);
+    fake.mode_error = ERROR_NO_ANSWER;
+    unlock(&fake.lock);
+    CHECK(set_size(848, 480) == ERROR_NO_ANSWER && logged("fake screen: cannot change the size: ") == 1);
+    lock(&fake.lock);
+    fake.mode_error = OK;
+    unlock(&fake.lock);
+    CHECK(int_of(settings, "width") == 720 && !is_gone(pixels));
+}
+
+static void test_modes(void)
+{
+    static const struct {
+        int width, height;
+        const char *monitor;
+    } expected[] = { { WIDTH, HEIGHT, "accepts" }, { 720, HEIGHT, "accepts" }, { 848, 480, "unknown" },
+                     { 640, 480, "refuses" } };
+    Keys *keys;
+    char name[32], item[8];
+    DbValue value = { 0 };
+    int count = 0;
+
+    CHECK(db_keys_start(settings, "modes", &keys) == OK);
+    while (db_keys_next(keys, item, sizeof item, &value) == OK && count < 4) {
+        CHECK(value.type == DB_OBJECT);
+        snprintf(name, sizeof name, "modes/%d/width", count);
+        CHECK(int_of(settings, name) == expected[count].width);
+        snprintf(name, sizeof name, "modes/%d/height", count);
+        CHECK(int_of(settings, name) == expected[count].height);
+        snprintf(name, sizeof name, "modes/%d/monitor", count);
+        CHECK(text_is(settings, name, expected[count].monitor));
+        count++;
+    }
+    CHECK(db_keys_next(keys, item, sizeof item, &value) == ERROR_KEYS_END);
+    db_keys_end(keys);
+    CHECK(count == 4);
+    CHECK(type_error(settings, "modes/4") == ERROR_NOT_FOUND && type_error(settings, "modes/0/depth") == ERROR_NOT_FOUND);
+    CHECK(type_error(settings, "modesty") == ERROR_NOT_FOUND);
+    CHECK(set_number("modes/0/width", 5) == ERROR_NOT_SUPPORTED);
+    Error e = db_remove(settings, "modes/0");
+    CHECK((e == OK ? db_flush(settings) : e) == ERROR_NOT_SUPPORTED);
+    db_undo(settings);
+}
+
+static void test_picture_borrowed(void)
+{
+    Stream *changes = NULL;
+    Framebuffer unused;
+
+    CHECK(set_mode(false) == OK);
+    drawn[10] = 9;
+    borrow();
+    CHECK(set_size(WIDTH, HEIGHT) == ERROR_IN_USE && int_of(settings, "width") == 720);
+    drawn[11] = 9;
+    CHECK(block_write(pixels, 12, &(uint8_t){ 9 }, 1, NULL) == OK);
+    unsigned closes = fake_closes();
+    devices_return(&borrower.common);
+    WAIT_SOON(fake_closes() > closes);
+    CHECK(!is_gone(pixels) && drawn[10] == 9 && drawn[12] == 9);
+
+    /* It changes the mode. */
+    CHECK(db_subscribe(settings, "height", &changes) == OK);
+    borrow();
+    CHECK(graphics_set_mode(atomic_load(&borrowed), 848, 480, 256, 1, &unused) == OK);
+    devices_return(&borrower.common);
+    CHECK(heard(changes));
+    CHECK(is_gone(pixels) && block_close(pixels) == OK);
+    open_pixels(848, 480);
+
+    /* It loses the picture. */
+    lock(&fake.lock);
+    fake.keeps_picture = false;
+    unlock(&fake.lock);
+    borrow();
+    devices_return(&borrower.common);
+    CHECK(heard(changes));
+    lock(&fake.lock);
+    fake.keeps_picture = true;
+    unlock(&fake.lock);
+    CHECK(is_gone(pixels) && block_close(pixels) == OK);
+    open_pixels(848, 480);
+
+    /* The driver restarts meanwhile, and who borrowed it sets the same mode. */
+    borrow();
+    CHECK(driver_restart(&driver.common) == OK);
+    CHECK(graphics_set_mode(atomic_load(&borrowed), 848, 480, 256, 1, &unused) == OK);
+    CHECK(!is_gone(pixels));
+    devices_return(&borrower.common);
+    CHECK(heard(changes));
+    CHECK(is_gone(pixels) && block_close(pixels) == OK);
+    CHECK(stream_close(changes) == OK);
+    CHECK(set_size(720, HEIGHT) == OK);
+    open_pixels(720, HEIGHT);
+}
+
+static void restart_and_hear(void)
+{
+    Stream *changes = NULL;
+
+    CHECK(db_subscribe(settings, "width", &changes) == OK);
+    CHECK(driver_restart(&driver.common) == OK);
+    CHECK(heard(changes));
+    CHECK(stream_close(changes) == OK);
+}
+
+static void test_picture_restart(void)
+{
+    Database *folder;
+    Block *none;
+
+    drawn[0] = 1;
+    restart_and_hear();
+    CHECK(is_gone(pixels) && block_close(pixels) == OK);
+    open_pixels(720, HEIGHT); /* the size that was chosen */
+    CHECK(drawn[0] == 0 && its_colors[226] == 0x123 && atomic_load(&colors_set) == 256);
+    CHECK(block_write(palette, 2 * 227, &(uint16_t){ 0x456 }, 2, NULL) == OK && colors[227] == 0x456);
+
+    /* A driver with less. */
+    lock(&fake.lock);
+    fake.no_framebuffer = true;
+    unlock(&fake.lock);
+    driver.palette = NULL;
+    restart_and_hear();
+    CHECK(is_gone(pixels) && block_close(pixels) == OK);
+    CHECK(block_open(PIXELS, OPEN_READ, &none) == ERROR_FILE_NOT_FOUND);
+    CHECK(block_open(PALETTE, OPEN_READ, &none) == ERROR_FILE_NOT_FOUND);
+    folder = open_db("/dev/screen", OPEN_READ);
+    CHECK(type_error(folder, "pixels0") == ERROR_NOT_FOUND && type_error(folder, "palette") == ERROR_NOT_FOUND);
+    CHECK(type_is(folder, "text", DB_OBJECT) && db_close(folder) == OK);
+    lock(&fake.lock);
+    fake.no_framebuffer = false;
+    unlock(&fake.lock);
+    driver.palette = fake_palette;
+    restart_and_hear();
+    open_pixels(720, HEIGHT);
+    CHECK(block_close(pixels) == OK && block_close(palette) == OK);
+}
+
 /* The most that the module's thread needed, for SCREEN_STACK_SIZE. */
 static void log_stack(void)
 {
@@ -653,7 +1037,12 @@ void kernel_main(void)
 {
     static Driver *const all[] = { &driver.common, NULL };
 
+    size_t size = PICTURE_BYTES;
+
     lock_init(&fake.lock);
+    picture = mem_alloc_area(&size);
+    if (!picture)
+        test_end();
     resolver_init();
     screen_module_init();
     drivers_start(all);
@@ -679,6 +1068,15 @@ void kernel_main(void)
     fake.refused = 0;
     unlock(&fake.lock);
     test_other_size();
+
+    CHECK(now().refused == 0);
+    test_pixels();
+    test_palette();
+    test_size();
+    test_size_refused();
+    test_modes();
+    test_picture_borrowed();
+    test_picture_restart();
     log_stack();
 
     CHECK(block_close(text) == OK && db_close(settings) == OK);

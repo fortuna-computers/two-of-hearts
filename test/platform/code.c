@@ -212,6 +212,15 @@ static void give_and_take(void)
     CHECK(code_add_memory(touching, area, SIZE, true) == OK && code_owns_memory(area, SIZE, true));
     code_remove_memory(touching, area);
     CHECK(code_owns_memory(area, SIZE, false));
+    /* With other sizes: the largest counts until all are gone. */
+    CHECK(code_add_memory(touching, area, 100, false) == OK && code_owns_memory(area, SIZE, false));
+    code_remove_memory(touching, area);
+    code_remove_memory(touching, area);
+    CHECK(!code_owns_memory(area, 1, false));
+    CHECK(code_add_memory(touching, area, 100, true) == OK && !code_owns_memory(area, SIZE, false));
+    CHECK(code_add_memory(touching, area, SIZE, false) == OK && code_owns_memory(area, SIZE, true));
+    code_remove_memory(touching, area);
+    CHECK(code_owns_memory(area, SIZE, false));
     code_remove_memory(touching, area);
     CHECK(!code_owns_memory(area, 1, false));
     CHECK(code_add_memory(touching, area, SIZE, true) == OK); /* for the program */
@@ -235,6 +244,10 @@ static void test_given_memory(void)
         check_finished(touch(other, TOUCH_READ, (uint32_t *)area), 1);
         CHECK(touch(other, TOUCH_WRITE, (uint32_t *)area).reason == CODE_CRASHED);
         CHECK(touch(touching, TOUCH_RUN, (uint32_t *)area).reason == CODE_CRASHED);
+        /* A smaller size given later doesn't close the rest. */
+        CHECK(code_add_memory(touching, area, 100, false) == OK);
+        check_finished(touch(touching, TOUCH_WRITE, (uint32_t *)(area + 996)), 0);
+        code_remove_memory(touching, area);
         code_remove_memory(touching, area);
         CHECK(touch(touching, TOUCH_WRITE, (uint32_t *)area).reason == CODE_CRASHED);
     }

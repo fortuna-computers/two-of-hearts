@@ -1,4 +1,4 @@
-/* The module screen: /dev/screen, where programs write characters on the monitor.
+/* The module screen: /dev/screen, where programs write characters on the monitor, and draw.
  * Full description: doc/internals/screen.md */
 #ifndef SCREEN_H
 #define SCREEN_H
@@ -19,12 +19,14 @@ extern Lock screen_lock;
 
 /* What the user sees in the settings and in the part. With screen_lock. */
 typedef struct {
+    unsigned width, height; /* 0: no screen has come yet */
     bool text_mode;
-    unsigned columns, rows; /* 0: no screen has come yet */
+    unsigned columns, rows; /* the same */
     unsigned cursor_column, cursor_row; /* inside them, unless they are 0 */
     bool cursor_visible;
     unsigned flushes;
     unsigned cells_sent;
+    unsigned mode_changes; /* by the settings */
 } ScreenState;
 extern ScreenState screen_state;
 
@@ -38,6 +40,14 @@ Error screen_driver_answer(Error e);
 /* Turns the text mode on or off. If it is on, but somebody else ended it, it is opened again. *shown: the whole text
  * and the cursor went to the driver. With screen_lock. */
 Error screen_set_text_mode(bool on, bool *shown);
+
+/* Changes the size of the screen, and then does as when one comes. The same size as now: nothing. *changed: the new size is
+ * there, and an error is then only a fault of the driver in showing the text. Otherwise: ERROR_IN_USE, somebody borrowed
+ * the screen; ERROR_GONE, there is none that works; those of mode_set. With screen_lock. */
+Error screen_set_size(int64_t width, int64_t height, bool *changed);
+
+/* Has the list of modes made again, if the screen can be asked now. Without screen_lock. */
+void screen_ask_modes(void);
 
 /* /dev/screen/settings. */
 extern Resource screen_settings;

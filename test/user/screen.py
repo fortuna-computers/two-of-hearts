@@ -1,4 +1,4 @@
-"""The screen: a program writes characters on the monitor, and they stay when it has ended."""
+"""The screen: a program writes characters on the monitor, or draws, and that stays when it has ended."""
 import struct
 
 from pc_link import WRITE, Ended
@@ -6,6 +6,7 @@ from pc_link.user_test import check, program_file, soon
 
 LINE = "Hello from a program"
 WHITE, DARK_BLUE = 15, 4
+BARS, FIRST_COLOR = 16, 240  # of draw-picture.c
 
 
 def read_line(computer):
@@ -43,3 +44,50 @@ def test_text_of_a_program(computer):
     finally:
         computer.change("screen.text_mode", "no")
         empty_line(computer)
+
+
+def read_block(computer, name):
+    with computer.open_block(f"/dev/screen/{name}") as block:
+        return block.read(0, block.size())
+
+
+def set_size(computer, width, height):
+    with computer.open_database("/dev/screen/settings", WRITE) as settings:
+        settings["width"] = width
+        settings["height"] = height
+
+
+def check_bars(computer, width, height):
+    pixels = read_block(computer, "pixels0")
+    line = bytes(FIRST_COLOR + x * BARS // width for x in range(width))
+    check(len(pixels) == width * height, f"the picture has {len(pixels)} bytes")
+    check(pixels == line * height, f"the bars are in the picture of {width}x{height}")
+    colors = struct.unpack("<256H", read_block(computer, "palette"))[FIRST_COLOR:]
+    check(colors == tuple(i << 8 | (15 - i) << 4 | 8 for i in range(BARS)), f"and their colors: {colors}")
+
+
+def draw(computer, width, height):
+    program = computer.start_program("/tmp/draw-picture.prog", pipes=("output",))
+    program.wait_output("ready\n", soon())
+    check_bars(computer, width, height)
+    program.ask_to_stop()
+    end = program.wait(soon())
+    check(end == Ended("finished", 0), f'"stop" ends it: {end}')
+
+
+def test_picture_of_a_program(computer):
+    """On the board this also shows that a program can map both, with memory protection."""
+    computer.write_file("/tmp/draw-picture.prog", program_file("draw-picture"))
+    palette = read_block(computer, "palette")
+    with computer.open_database("/dev/screen/settings") as settings:
+        width, height = settings["width"], settings["height"]
+    other = (800, 600) if (width, height) != (800, 600) else (848, 480)
+    try:
+        draw(computer, width, height)
+        set_size(computer, *other)
+        check(not any(read_block(computer, "pixels0")), "after a change of size the picture is black")
+        draw(computer, *other)
+    finally:
+        set_size(computer, width, height)
+        with computer.open_block("/dev/screen/palette", WRITE) as block:
+            block.write(0, palette)

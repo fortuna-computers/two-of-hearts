@@ -823,7 +823,8 @@ the Nano for the processor. Whose memory it is doesn't change: `code_unload` for
 
 ### Notes
 
-The same `start` twice counts twice, always with the same size, and needs as many removals. If one of the times had
+The same `start` twice counts twice, and needs as many removals. With two sizes, the program has the larger one until the
+last removal: a [picture of the screen](screen.md#devscreenpixels0) keeps its address when its size changes. If one of the times had
 `write`, the program may write until the last removal.
 
 With memory protection the program can reach what was rounded up too, though `code_owns_memory` refuses it.

@@ -3,8 +3,11 @@
 #include <string.h>
 
 #include "resolver.h"
+#include "screen/mode.h"
 #include "screen/screen.h"
 #include "screen/text.h"
+
+static unsigned colors = 256; /* of every mode that the module uses */
 
 static const struct {
     const char *key;
@@ -12,6 +15,9 @@ static const struct {
     unsigned *number;
     bool read_only;
 } settings[] = {
+    { "width", .number = &screen_state.width },
+    { "height", .number = &screen_state.height },
+    { "colors", .number = &colors, .read_only = true },
     { "text_mode", .boolean = &screen_state.text_mode },
     { "text_columns", .number = &screen_state.columns, .read_only = true },
     { "text_rows", .number = &screen_state.rows, .read_only = true },
@@ -36,11 +42,13 @@ static Error list_settings(Resource *resource, const char *inside, Names *names)
     Error e = OK;
 
     (void)resource;
+    if (mode_has_key(inside))
+        return mode_list_keys(inside, names);
     if (*inside)
         return find_setting(inside) < SETTINGS ? ERROR_WRONG_TYPE : ERROR_NOT_FOUND;
     for (size_t i = 0; i < SETTINGS && e == OK; i++)
         e = names_add(names, settings[i].key, NULL);
-    return e;
+    return e == OK ? names_add(names, MODES_KEY, NULL) : e;
 }
 
 static Error get_setting(Resource *resource, const char *key, DbValue *value)
@@ -48,6 +56,8 @@ static Error get_setting(Resource *resource, const char *key, DbValue *value)
     size_t i = find_setting(key);
 
     (void)resource;
+    if (mode_has_key(key))
+        return mode_get(key, value);
     if (i == SETTINGS)
         return ERROR_NOT_FOUND;
     lock(&screen_lock);
@@ -66,6 +76,8 @@ static Error check_change(const DbChange *change)
 {
     size_t i = find_setting(change->key);
 
+    if (mode_has_key(change->key))
+        return ERROR_NOT_SUPPORTED;
     if (i == SETTINGS)
         return ERROR_NOT_FOUND;
     if (change->action != DB_SET || settings[i].read_only)
@@ -81,7 +93,24 @@ static unsigned nearest(int64_t place, unsigned count)
     return place < 0 ? 0 : (unsigned)(place > most ? most : place);
 }
 
-/* All but text_mode, which *text_mode gets. Whether the cursor has to be placed. With screen_lock. */
+/* The size comes before all the rest, since it can be refused, and the place of the cursor depends on it. *changed as in
+ * screen_set_size. With screen_lock. */
+static Error take_size(const DbChange *changes, bool *changed)
+{
+    int64_t width = screen_state.width, height = screen_state.height;
+
+    for (const DbChange *c = changes; c->action; c++) {
+        const size_t i = find_setting(c->key);
+
+        if (settings[i].number == &screen_state.width)
+            width = c->value.integer;
+        else if (settings[i].number == &screen_state.height)
+            height = c->value.integer;
+    }
+    return screen_set_size(width, height, changed);
+}
+
+/* All but the size, and text_mode, which *text_mode gets. Whether the cursor has to be placed. With screen_lock. */
 static bool take_changes(const DbChange *changes, const DbValue **text_mode)
 {
     bool cursor = false;
@@ -93,6 +122,8 @@ static bool take_changes(const DbChange *changes, const DbValue **text_mode)
             *text_mode = &c->value;
             continue;
         }
+        if (settings[i].number == &screen_state.width || settings[i].number == &screen_state.height)
+            continue;
         cursor = true;
         if (settings[i].boolean)
             *settings[i].boolean = c->value.boolean;
@@ -107,7 +138,7 @@ static bool take_changes(const DbChange *changes, const DbValue **text_mode)
 static Error update_settings(Resource *resource, const DbChange *changes)
 {
     const DbValue *text_mode = NULL;
-    bool shown = false;
+    bool shown = false, new_size;
     Error e = OK;
 
     (void)resource;
@@ -116,13 +147,18 @@ static Error update_settings(Resource *resource, const DbChange *changes)
     if (e != OK)
         return e;
     lock(&screen_lock);
+    const Error size_error = take_size(changes, &new_size);
+    if (size_error != OK && !new_size) {
+        unlock(&screen_lock);
+        return size_error;
+    }
     bool cursor = take_changes(changes, &text_mode);
     if (text_mode)
         e = screen_set_text_mode(text_mode->boolean, &shown);
     if (e == OK && cursor && !shown)
         e = text_show_cursor();
     unlock(&screen_lock);
-    return e;
+    return e == OK ? size_error : e;
 }
 
 Resource screen_settings = { .type = RESOURCE_DATABASE, .list = list_settings, .get = get_setting,

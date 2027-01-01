@@ -25,7 +25,8 @@ typedef struct {
     _Atomic(GivenPiece *) first;
 } GivenList;
 
-/* The same start again counts once more; then it may be written if any of the times said so.
+/* The same start again counts once more; then it may be written if any of the times said so, and has the largest of the
+ * sizes, until the last time is removed: a picture of the screen keeps its address when its size changes.
  * ERROR_NO_MEMORY: also if there are `most` already. */
 Error given_add(GivenList *list, const void *start, size_t size, bool write, int most,
                 GivenPiece **piece);

@@ -37,8 +37,8 @@ Error given_add(GivenList *list, const void *start, size_t size, bool write, int
     GivenPiece *piece = find(list, from);
 
     if (piece) {
-        if (atomic_load(&piece->end) != from + size)
-            kernel_crash("code_add_memory: the memory at %p with another size, %zu", start, size);
+        if (atomic_load(&piece->end) < from + size)
+            atomic_store(&piece->end, from + size);
         if (write)
             atomic_store(&piece->write, true);
     } else {

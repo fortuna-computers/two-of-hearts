@@ -174,7 +174,7 @@ bool code_stack_has(const void *p);
 
 /* From now on the program may read this memory, and write it if so. start is from mem_alloc_area, and
  * size at most what was asked for there. The same start twice counts twice, and can be written if one of
- * them said so. ERROR_NO_MEMORY: also, with memory protection, if no area is left or start isn't as
+ * them said so; with two sizes, the larger one counts for both. ERROR_NO_MEMORY: also, with memory protection, if no area is left or start isn't as
  * mem_alloc_area gives it. Not for a Code whose program has ended. */
 Error code_add_memory(Code *code, void *start, size_t size, bool write);
 void code_remove_memory(Code *code, void *start);

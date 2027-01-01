@@ -1110,3 +1110,7 @@
   title: "Nano: the driver `wifi`"
   parent: "5.10"
   done: 2026-12-31
+- id: "14.9.2"
+  title: "The module `screen`: `/dev/screen/pixels0`, `palette`, and the size in `settings`"
+  parent: "14.9"
+  done: 2026-12-31

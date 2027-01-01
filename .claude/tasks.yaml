@@ -415,11 +415,6 @@
       designed: true
       design: .claude/modules/kernel/video.md
       subtasks:
-        - id: "14.9.2"
-          title: "The module `screen`: `/dev/screen/pixels0`, `palette`, and the size in `settings`"
-          planned: true
-          model: opus
-          needs: ["7.8", "7.10", "14.17", "14.9.1"]
         - id: "14.9.3"
           title: "The module `screen`: two pictures, `/dev/screen/frames` and `/dev/screen/screenshot`"
           planned: true

@@ -1,4 +1,5 @@
-/* The module screen on the emulator's screen, pixel by pixel: the text, and what kshell finds and leaves. */
+/* The module screen on the emulator's screen, pixel by pixel: the text, the picture, and what kshell finds and
+ * leaves. */
 #include <fcntl.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -81,6 +82,51 @@ static bool black_shows(void)
     return black;
 }
 
+/* ---- The picture ---- */
+
+static uint8_t *pixels;
+static const uint16_t *palette;
+static Block *pixels_block;
+static int64_t width, height;
+
+static void open_picture(void)
+{
+    void *memory = NULL;
+
+    CHECK(db_get_int(settings, "width", &width) == OK && db_get_int(settings, "height", &height) == OK);
+    CHECK(block_open("/dev/screen/pixels0", OPEN_WRITE, &pixels_block) == OK);
+    CHECK(block_map(pixels_block, &memory) == OK);
+    pixels = memory;
+}
+
+/* All the colors of the palette, in squares. */
+static void draw(void)
+{
+    for (int64_t y = 0; y < height; y++)
+        for (int64_t x = 0; x < width; x++)
+            pixels[y * width + x] = (uint8_t)(x / 16 % 16 + y / 16 % 16 * 16);
+}
+
+static bool picture_shows(void)
+{
+    Snapshot s;
+    int wrong = 0;
+
+    if (!screen_snapshot(&s))
+        return false;
+    if (s.width == width && s.height == height)
+        for (size_t i = 0; i < (size_t)width * (size_t)height; i++) {
+            const uint16_t color = palette[i % (size_t)width / 16 % 16 + i / (size_t)width / 16 % 16 * 16];
+
+            wrong += !is_color(s.rgb + i * 3, (uint8_t)((color >> 8) * 17), (uint8_t)((color >> 4 & 15) * 17),
+                               (uint8_t)((color & 15) * 17));
+        }
+    else
+        wrong = 1;
+    free(s.rgb);
+    return wrong == 0;
+}
+
 static void put(unsigned place, const char *what)
 {
     for (; *what; what++)
@@ -107,7 +153,7 @@ static bool kshell_has_screen(void)
     lock(&screen_lock);
     d = screen_showing_text();
     unlock(&screen_lock);
-    return !d && !text_shows() && !black_shows();
+    return !d && !text_shows() && !black_shows() && !(pixels && picture_shows());
 }
 
 static void use_kshell(void)
@@ -121,6 +167,39 @@ static void use_kshell(void)
 }
 
 /* ---- */
+
+static void test_picture(void)
+{
+    Block *colors, *old;
+    void *memory = NULL;
+
+    set_text_mode(false);
+    CHECK(block_open("/dev/screen/palette", OPEN_WRITE, &colors) == OK && block_map(colors, &memory) == OK);
+    palette = memory;
+    open_picture();
+    if (!pixels || !palette)
+        return;
+    draw();
+    WAIT_SOON(picture_shows());
+    CHECK(picture_shows());
+    CHECK(block_write(colors, 2 * 17, &(uint16_t){ 0xf80 }, 2, NULL) == OK); /* it shows at the next frame */
+    WAIT_SOON(picture_shows());
+    CHECK(picture_shows() && palette[17] == 0xf80);
+    use_kshell();
+    WAIT_SOON(picture_shows());
+    CHECK(picture_shows());
+
+    old = pixels_block;
+    CHECK(db_set_int(settings, "width", 800) == OK && db_set_int(settings, "height", 600) == OK);
+    CHECK(db_flush(settings) == OK);
+    CHECK(block_flush(old, NULL) == ERROR_GONE && pixels[0] == 0 && pixels[800 * 600 - 1] == 0);
+    open_picture();
+    CHECK(width == 800 && height == 600);
+    draw();
+    WAIT_SOON(picture_shows());
+    CHECK(picture_shows());
+    CHECK(block_close(old) == OK && block_close(pixels_block) == OK && block_close(colors) == OK);
+}
 
 static void failed_here(void)
 {
@@ -175,6 +254,7 @@ void kernel_main(void)
     CHECK(driver_restart(&graphics_driver.common) == OK);
     WAIT_SOON(text_shows());
     CHECK(text_shows());
+    test_picture();
 
     CHECK(block_close(text) == OK && db_close(settings) == OK);
     dup2(real_output, STDOUT_FILENO);
