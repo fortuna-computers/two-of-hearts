@@ -24,6 +24,29 @@ The module `ipc` (tasks 7.6.1, 7.6.2 and 7.33): the names and owners of the stre
 | `test/kernel/pty.c`, `pty-programs.c` | The pty; the second with programs, `test/programs/use-pty.c`: Ctrl-C, and the end of its owner |
 | `test/kernel/ipc-things.h` | What the two share |
 
+## Giving something open to a running program (7.32)
+
+Designed, not built. A program gives a stream, block or database that it has open to another that already runs, by putting it in a `shared` folder. Here a server hands a visitor to a worker, program 20:
+
+```
+server 12                                                worker 20
+  res_give(HANDLE(visitor), "/proc/20/shared/visitor1")
+  writes that path to the worker's stream          ->    reads it
+  closes its own handle                                  stream_open of that path: the same connection
+```
+
+- **The same open thing**, not a copy: one position in a file, and it closes with its last user. The giver keeps its own handle and closes it when it wants. After it is taken, it stays open even if the giver ends, as with what a program inherits.
+- **The first who opens it takes it**, and the name goes away: a second program gets "not found".
+- **Where**: in any `shared`, of the system, a program or a thread; elsewhere "not supported". A name that exists is an error, never replaced. In the receiver's own `shared` the giver may end at once, and what was not taken ends with the receiver. In the giver's, the giver must still run when it is opened.
+- **Never taken**: the name keeps it open. It is closed when the owner of the folder ends or somebody removes the name; in `/shared`, only then or at a restart.
+- **Opened in the wrong way** (a stream as a block, or to write what the giver could only read): an error, and the thing stays for the right program.
+- **Listing** shows the type `given`, and whether it is a stream, block or database, and doesn't take it. Kshell and the PC tool see it there and can't open it.
+- **`res_info`** gives the path that the giver opened, not the one in `shared`.
+- **In `res2h`** it is `res2h_give`, part of the same task.
+- **POSIX** (8.3): for `SCM_RIGHTS` the library puts it in `/shared`, since it doesn't know who will read the message, and sends the path. If that message is never read, the thing stays open until a restart.
+
+For the plan: closing what was never taken may save a file, so it can't happen under `ipc`'s lock; the name of the value that tells stream, block or database; the numbers of the errors; and what opening a pipe's writing end without `OPEN_WRITE` gives.
+
 ## Decisions
 
 - **2026-12-28, A mutex that stands alone is an empty block (7.6).** (Andre.) A program creates `type = "block"`, `size = 0`, opens it with `block_open` and uses `res_lock`. Why: every resource already has a lock, so the kernel needs nothing new, while none of the open calls could open a mutex. The cost: the name "block" doesn't say that it's a mutex; the C library can hide it with a small `mutex_create`. Rejected: `type = "mutex"` with a call `mutex_open` (a fourth type, with no data); no such mutexes.
@@ -80,10 +103,12 @@ The module `ipc` (tasks 7.6.1, 7.6.2 and 7.33): the names and owners of the stre
   - Ctrl-W takes a tab as a space. Without `lines` the echo of Enter is `^M`, since the byte is `\r` and isn't changed.
   - The three things in a pty are freed together, by their last user, and not one by one as streams are. Why: one lock and one piece of memory for the two rings, which each byte typed may touch.
 
-- **2027-01-01, Giving something open to a running program is for our own programs too (7.32).** (Andre.) It is a normal feature, in our own C library and as simple to use as what a program inherits; the POSIX library builds `SCM_RIGHTS` on it. Why: our own servers need it as soon as they have workers that already run, for example to hand over a visitor's connection, and the kernel's part is about the same work. The cost: an interface that is hard to change later. Rejected: one bare call only for the POSIX library. How it is done is still being designed (`tasks/7.32.md`).
+- **2027-01-01, Giving something open to a running program is for our own programs too (7.32).** (Andre.) It is a normal feature, in our own C library and as simple to use as what a program inherits; the POSIX library builds `SCM_RIGHTS` on it. Why: our own servers need it as soon as they have workers that already run, for example to hand over a visitor's connection, and the kernel's part is about the same work. The cost: an interface that is hard to change later. Rejected: one bare call only for the POSIX library.
 
-- **2027-01-01, Something open is given by putting it in a `shared` folder (7.32).** (Andre, Claude's pick.) The giver puts what it has open under a name, such as `/proc/12/shared/visitor1`, and sends that path to the other program, which opens it as anything else and gets the same open thing, position included. Why: programs here already talk by sending paths, so who receives learns nothing new; it shows in `/proc`; and what nobody took follows the rules of `shared`. The cost: in its own `shared`, the giver must still run when the other opens it. Rejected: attached to a message of a stream, as in POSIX (plain bytes can't carry it, the kernel must clean up what is never read, and a stream inside itself would never close); straight to a program by a label (it must be told that something came, and anyone could push things into any program).
+- **2027-01-01, Something open is given by putting it in a `shared` folder (7.32).** (Andre, Claude's pick.) The giver puts what it has open under a name, such as `/proc/12/shared/visitor1`, and sends that path to the other program, which opens it as anything else and gets the same open thing, position included. Why: programs here already talk by sending paths, so who receives learns nothing new; it shows in `/proc`; and what nobody took follows the rules of `shared`. The cost: the program that takes it must be told the path, and what is never taken in `/shared` stays open until a restart. Rejected: attached to a message of a stream, as in POSIX (plain bytes can't carry it, the kernel must clean up what is never read, and a stream inside itself would never close); straight to a program by a label (it must be told that something came, and anyone could push things into any program).
 
 - **2027-01-01, What is given goes to the first who opens it (7.32).** (Andre, Claude's pick.) Opening takes the name away, and a second program gets "not found". Why: the name keeps the thing open, so one that was forgotten would leave a connection that never closes or a pipe that never ends; and two workers can never get the same visitor. The cost: to give one thing to three programs it is put there three times, and it is an exception, since all else in `shared` stays after it is opened. Rejected: a name that stays until somebody removes it.
 
 - **2027-01-01, `res_give(handle, path)` gives something open (7.32).** (Andre, Claude's pick.) A new call, in our C library too as `res2h_give`. It takes a stream, a block or a database; the giver keeps its own handle and closes it when it wants. The other program uses `stream_open` and its sisters. Why: the documents already say that a parent "gives" things to its child. Rejected: `res_share`, which suggests that many programs can open it.
+
+- **2027-01-01, The small choices of giving (7.32).** (Claude's picks, Andre agreed.) Where it can be put, a name that exists, what was never taken, opening it in the wrong way, the type `given`, and the path of `res_info`: in "Giving something open to a running program (7.32)". Kshell and the PC tool can't open what is given. Why: looking around would take it from the program that it is for.

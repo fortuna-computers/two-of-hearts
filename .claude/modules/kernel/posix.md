@@ -203,7 +203,7 @@ Works, with limits:
 - **Memory protection**: threads, `mmap` and pieces of `malloc` share 8 areas (not 12, as this was designed with); about 8 MB of `malloc` takes 7 (OPEN_QUESTIONS "Threads and the 8 areas of memory protection").
 - **Arguments and `env`**: 16 KB for all, which `sysconf(_SC_ARG_MAX)` must say.
 - **`errno` of each thread**: on the Nano the library can set `tp` for its own threads. In the emulator that register belongs to Linux's C library, so there it is found by the address of the stack. Both work (8.7).
-- **Giving something open to a program that already runs** (`SCM_RIGHTS`): not possible yet, only at the start. OpenSSH and tmux use it. To be designed: 7.32 (Andre, 2026-12-31).
+- **Giving something open to a program that already runs** (`SCM_RIGHTS`): designed, not built yet (7.32): the library puts it in `/shared` with `res_give` and sends the path (`ipc.md` "Giving something open to a running program (7.32)"). OpenSSH and tmux use it.
 - **`poll`**: at most 64 streams for each `res_wait`.
 - **Removing a file with the mark `read_only`**: POSIX allows it, so the library takes the mark off first.
 
