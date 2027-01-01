@@ -120,11 +120,6 @@
           title: "`res2h_give`, and `b2h_network_take` for a connection that another program gave"
           planned: true
           needs: ["7.32.1"]
-    - id: "7.34"
-      title: "The memory budget of `make test-small` is 260 KB, half of a Pico 2"
-      designed: true
-      planned: true
-      model: haiku
     - id: "7.16"
       title: "`bluetooth`"
       designed: true

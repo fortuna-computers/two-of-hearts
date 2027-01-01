@@ -725,14 +725,15 @@ make run PROGRAM=hello BUILD=build/pc-memory MEMORY_CHECKS=1
 ### The memory budget
 
 `make test-small` builds the emulator, in `build/pc-small`, with the limits of a small
-microcontroller such as a Pico W: those of `test/small/platform_limits.h`, in place of
+microcontroller such as a Raspberry Pi Pico 2, which has 520 KB: those of `test/small/platform_limits.h`, in place of
 [the emulator's own](platform.md#platform_limitsh). It has two tests.
 
 `test/small/memory.sh` measures the memory of the idle kernel with a FAT32 card mounted, and fails if
-it is more than the number of KB in `test/small/budget.txt`:
+it is more than the number of KB in `test/small/budget.txt`, 260: half of a Pico 2, so that the other half is for what
+isn't counted here:
 
 ```
-memory: 150 KB of 165 (static 43, stacks and heap 107)
+memory: 165 KB of 260 (static 80, stacks and heap 85)
 ```
 
 - `static` is the variables of `kernel/`, `kshell/` and `third_party/`.

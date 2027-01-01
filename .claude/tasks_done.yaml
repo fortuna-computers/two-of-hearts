@@ -1222,3 +1222,7 @@
   title: "`base2h`: Wi-Fi"
   parent: "9.1"
   done: 2027-01-01
+- id: "7.34"
+  title: "The memory budget of `make test-small` is 260 KB, half of a Pico 2"
+  parent: "7"
+  done: 2027-01-01

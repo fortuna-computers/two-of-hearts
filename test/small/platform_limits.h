@@ -1,5 +1,5 @@
 /* How much memory the kernel and kshell may use in the emulator of `make test-small`: about what a
- * small microcontroller, such as a Pico W, could give them.
+ * small microcontroller, such as a Pico 2 with its 520 KB, could give them.
  * Only plain numbers, and no includes. Full description: doc/internals/platform.md */
 #ifndef PLATFORM_LIMITS_H
 #define PLATFORM_LIMITS_H
