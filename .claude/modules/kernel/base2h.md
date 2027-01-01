@@ -46,3 +46,6 @@ Of `base2h`, the program itself (without signals), folders and links are built, 
   - A path is cleaned (`//`, `.`, `..`) before it is cut into folder and name.
   - `res2h_remove` and `res2h_info_at` take only a folder as a folder. Why: the kernel would open a file there as a database, and `remove` would take a value out of the file.
   - A short link with `..` is read from the folder as it really is, which the library finds name by name. Why: the text of the path is wrong when it went through another link.
+- **2027-01-01, Building the first part of `base2h` (9.1.3).** (Claude.)
+  - The folder that a program is started with is cleaned; one that is no full path leaves `/`. Why: the kernel doesn't look at it, and `path_join` needs a clean base.
+  - `gate.c` has an empty weak `library_begin`, which `base2h` replaces. Why: a weak name that nothing defines is harder to link on every processor.
