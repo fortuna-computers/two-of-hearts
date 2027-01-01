@@ -214,6 +214,13 @@ How it works: `doc/internals/audio.md`.
 
 - **2027-01-01, Reading MOD files (10.4).** (Claude's.) `mod_sniff` is in a header of its own, `mod-sniff.h`, so that `mod.h` has only what the library exports. As in Ace, the 4 MB limit is of the module as its header says, not of the file. Measured on the Nano: under 1% of one core.
 
+- **2027-01-01, Reading XM files (10.5).** (Claude's.) Behavior: `doc/developer/soundfiles.md` "xmfile.h".
+  - `xm-repair.c` goes through the file before libxm, and repairs or refuses it. Why: libxm trusts the lengths in a file, and read and wrote outside of its memory with damaged ones; its files stay unchanged. The cost: opening from memory works on a copy for a moment.
+  - After a seek, `xm_change_sample_rate` (`libxm-play.c`) converts the rest of the tick to the new rate. Why: without it, as in Ace, the song went on up to 20 ms off.
+  - Up to 255 channels, as libxm, not only FastTracker's 32. Why: newer programs write them, and they play.
+  - `sqrtf` is the processor's instruction on the three processors, which needs `-fno-math-errno`. `log2f` is called only for S3M, which the reader refuses, but `load.c` needs it to link.
+  - Measured on the Nano: 13% of one core with 8 channels, and 0.39 s to open a song of 213 s.
+
 - **2026-12-30, The settings (7.14.5).** (Claude's.) Behavior: `doc/internals/audio.md`.
   - `rate` and `channels` aren't listed without a speaker. Why: a value that is listed and gives `ERROR_GONE` would make `cat /dev/audio/settings` fail.
   - The volume goes to the driver when it begins to play, and before the next piece after a change. Why: the thread exists only from the first sound on, and it alone changes the driver.
