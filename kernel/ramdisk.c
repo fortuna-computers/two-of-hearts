@@ -553,7 +553,7 @@ static Error check_change(Entry *folder, const FolderChange *c, const DbChange *
 {
     if (!named_is_name(c->name, strlen(c->name)))
         return ERROR_FILE_BAD_NAME;
-    if (c->action == FOLDER_CREATE && !folder_is_of_files(c->type))
+    if (folder_creates_in_memory(c))
         return ERROR_NOT_SUPPORTED;
     if (folder->removed)
         return ERROR_FILE_NOT_FOUND;

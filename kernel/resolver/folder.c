@@ -192,13 +192,18 @@ static Error read_size(const DbValue *value, uint64_t most, uint64_t *to)
 
 /* What was set of something new. */
 typedef struct {
-    bool type, stream_option, size;
+    bool type, stream_option, size, side;
 } Given;
 
 static Error set_type(FolderChange *c, const DbValue *value)
 {
     if (value->type != DB_TEXT)
         return ERROR_BAD_REQUEST;
+    c->pty = strcmp(value->text, "pty") == 0;
+    if (c->pty) {
+        c->type = RESOURCE_FOLDER; /* and so it tells */
+        return OK;
+    }
     for (size_t i = 0; i < sizeof type_names / sizeof type_names[0]; i++)
         if (i != RESOURCE_FILE && strcmp(value->text, type_names[i]) == 0) {
             c->type = (ResourceType)i;
@@ -231,6 +236,17 @@ static Error set_stream_option(MemoryStreamOptions *options, const char *field,
     return e;
 }
 
+static Error read_side(const DbValue *value, int *to)
+{
+    uint64_t side;
+    Error e = read_size(value, PTY_SIDE_MAX, &side);
+
+    if (e != OK || side == 0)
+        return ERROR_BAD_REQUEST;
+    *to = (int)side;
+    return OK;
+}
+
 /* One of the values that only something new can get. */
 static Error set_new_field(FolderChange *c, Given *given, const char *field, const DbValue *value)
 {
@@ -245,6 +261,10 @@ static Error set_new_field(FolderChange *c, Given *given, const char *field, con
     if (strcmp(field, "size") == 0) {
         given->size = true;
         return read_size(value, INT64_MAX, &c->size);
+    }
+    if (strcmp(field, "columns") == 0 || strcmp(field, "rows") == 0) {
+        given->side = true;
+        return read_side(value, *field == 'c' ? &c->columns : &c->rows);
     }
     given->stream_option = true;
     return set_stream_option(&c->stream, field, value);
@@ -281,7 +301,8 @@ static bool is_link_target(const char *text)
 static Error check_new(const FolderChange *c, const Given *given)
 {
     if (!given->type || (given->stream_option && c->type != RESOURCE_STREAM) ||
-        (given->size && c->type != RESOURCE_BLOCK))
+        (given->size && c->type != RESOURCE_BLOCK) || (given->side && !c->pty) ||
+        (c->pty && (c->columns == 0 || c->rows == 0)))
         return ERROR_BAD_REQUEST;
     if (c->type == RESOURCE_LINK)
         return c->target && is_link_target(c->target) ? OK : ERROR_BAD_REQUEST;

@@ -18,11 +18,6 @@ typedef struct {
 
 void signals_init(void);
 
-/* The kernel's own way to send one, in any thread; never waits. "stop" ends a program that hasn't opened its
- * signals. ERROR_GONE: there is no such program. After any other error the message is lost, and the log says
- * so. Without the lock of the list. */
-Error process_tell(int number, const char *message);
-
 /* Tells the parent, if it is still there, how this program ended. */
 void signals_tell_end(int parent, int number, const ProcessEnd *end);
 

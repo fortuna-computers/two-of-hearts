@@ -1,4 +1,4 @@
-/* What programs create to communicate: streams, blocks and databases, by name, in folders. Those of
+/* What programs create to communicate: streams, blocks, databases and ptys, by name, in folders. Those of
  * /shared stay until somebody removes them, or a restart.
  * Full description: doc/internals/ipc.md */
 #ifndef IPC_H

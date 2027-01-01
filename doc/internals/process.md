@@ -664,6 +664,7 @@ answers `ERROR_GONE`, until somebody registers a name in it again.
 - [`process_own_name`](#process_own_name): the name of the one that is running.
 - [`process_current`](#process_current): the number of the one that is running.
 - [`process_end`](#process_end): ends one.
+- [`process_tell`](#process_tell): sends a message to its `signals`.
 - [`process_add_module`](#process_add_module): puts a module of the kernel in `/proc`.
 - [`process_forget_all`](#process_forget_all): closes and ends all that a module had.
 - [`processes_pause`](#processes_pause): pauses all (with `processes_resume`).
@@ -882,6 +883,35 @@ stuck in a loop too. A call to the kernel in progress ends first.
 ### Notes
 
 A program that finishes or crashes by itself at the same moment may still be told as such.
+
+## process_tell
+
+### Synopsis
+
+```c fragment
+Error process_tell(int number, const char *message);
+```
+
+### Description
+
+Sends a message to the program's [`signals`](#signals), from any thread, and never waits. "stop" ends a program that
+hasn't opened them. The kernel's modules use it, such as a [pty](pty.md#input) for Ctrl-C.
+
+### Parameters
+
+- `number`: the program's.
+- `message`: up to 64 bytes.
+
+### Return value
+
+- `OK`
+- `ERROR_GONE`: no program with this number is running.
+- Any other error: the message is lost, and the log says so.
+
+### Notes
+
+The caller must hold no lock: the program may end, and what it created goes away. It can be the program of this very
+thread, which then ends when its call to the kernel does.
 
 ## process_add_module
 

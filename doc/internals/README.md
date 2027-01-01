@@ -124,6 +124,7 @@ The common code above the drivers.
 - [settings.h](settings.md): `/settings`, the defaults and what the user changed, as one database for each program; and how the kernel's modules keep theirs
 - [kernel/bluetooth.h](bluetooth.md#the-start-without-a-keyboard): what a computer without a keyboard says; the driver's `bluetooth.h` is another
 - [ipc.h](ipc.md): the streams, blocks and databases that programs create, in `/shared`
+- [pty.h](pty.md): what is between a terminal and its programs: the echo, editing a line, Ctrl-C and Ctrl-D
 - [memory-stream.h](memory-stream.md): streams that are a queue in memory, pipes included, for the modules that create them
 - [block.h](block.md): reading and writing any part of a file or block, and mapping it into memory
 - [memory-block.h](memory-block.md): blocks in memory, for programs to share

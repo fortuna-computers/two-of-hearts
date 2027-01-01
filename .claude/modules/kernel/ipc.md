@@ -16,10 +16,12 @@ The module `ipc` (tasks 7.6.1 and 7.6.2): the names and owners of the streams, b
 | `kernel/resolver/named.h`, `named.c` | Names, paths and lists of folders in memory, shared with `ramdisk` |
 | `kernel/resolver/folder.h`, `folder.c` | Reading what is to be created, the options of streams and blocks too |
 | `kernel/memory-stream.h`, `kernel/memory-block.h` | The streams and blocks themselves |
+| `kernel/pty.h`, `kernel/pty.c` | The pty: its two streams, the line discipline, its settings. `ipc.c` only makes, finds and removes it |
 | `kernel/process/owned-folder.h`, `.c` | The `shared` of a program or thread, and `process` calling the three functions |
 | `test/kernel/process-shared.c` | Those of programs and threads, with programs: `test/programs/use-shared.c`. Only in the emulator |
 | `test/kernel/ipc.c` | `/shared` through the `db_`, `stream_` and `block_` calls; folders that end, given by a module of the test; threads; the speed of a flush |
 | `test/kernel/ipc-folders.c` | `/shared` as a folder: the options, what it tells, moving |
+| `test/kernel/pty.c`, `pty-programs.c` | The pty; the second with programs, `test/programs/use-pty.c`: Ctrl-C, and the end of its owner |
 | `test/kernel/ipc-things.h` | What the two share |
 
 ## Decisions

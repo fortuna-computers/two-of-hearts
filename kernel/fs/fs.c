@@ -1370,7 +1370,7 @@ static Error one_change(Open *folder, const FolderChange *c, bool check, const D
 {
     bool moves = c->action == FOLDER_MOVE;
 
-    if (c->action == FOLDER_CREATE && !folder_is_of_files(c->type))
+    if (folder_creates_in_memory(c))
         return ERROR_NOT_SUPPORTED;
     if (check && (folder_changes_name(first, now, c->name) ||
                   (moves && folder_changes_name(first, now, c->new_name))))

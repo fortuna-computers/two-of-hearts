@@ -63,6 +63,11 @@ int process_current(void);
  * the kernel. */
 Error process_end(int number);
 
+/* Sends a message to the program's `signals`, in any thread; never waits. "stop" ends a program that hasn't
+ * opened them. ERROR_GONE: there is no such program. After any other error the message is lost, and the log says
+ * so. Call it without locks: it may end the program, and what it created goes away. */
+Error process_tell(int number, const char *message);
+
 /* ---- Modules of the kernel that are a parent like any other: a number, `info` and `signals` in /proc ---- */
 
 /* It has no program and no thread, can't be paused, and never ends. "stop" to it is a message like the others.

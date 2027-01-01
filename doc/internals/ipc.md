@@ -1,7 +1,7 @@
 # ipc.h
 
-What programs create to communicate: streams, blocks and databases, by name (`kernel/ipc.h`). They are used as any
-other [stream](stream.md), [block](block.md) or [database](database.md). Where they are says how long they last:
+What programs create to communicate: streams, blocks, databases and [ptys](pty.md), by name (`kernel/ipc.h`). They are
+used as any other [stream](stream.md), [block](block.md) or [database](database.md). Where they are says how long they last:
 
 | Folder | What is in it stays |
 |---|---|
@@ -35,7 +35,7 @@ db_set_int(shared, "requests/message", 100);
 db_flush(shared);
 ```
 
-The values come right after the object, in any order. Only `type` is required, and `to` in a link:
+The values come right after the object, in any order. Only `type` is required, `to` in a link, and the size of a pty:
 
 | `type` | Value | | If missing |
 |---|---|---|---|
@@ -47,9 +47,11 @@ The values come right after the object, in any order. Only `type` is required, a
 | `"block"` | `size` | bytes, all zeros | 0 |
 | `"database"` | | it starts empty | |
 | `"folder"` | | | |
+| `"pty"` | `columns`, `rows` | the size of the terminal, 1 to 1,000 | both required |
 | `"link"` | `to` | where it leads | |
 
 - What each option of a stream does is in [memory-stream.h](memory-stream.md#the-kinds).
+- A pty is a folder with two streams and a database, made together: see [pty.h](pty.md).
 - A block of size 0 can be a mutex: every resource has a lock, and this one has nothing else.
 - Several things in one flush are all created, or none if one of them is wrong. If the memory ends in the middle,
   those before it stay.
@@ -104,7 +106,8 @@ of a block changes, with `block_resize`.
 - Moving or renaming changes nothing for who has it open.
 - Removing takes away only the name, which is free for another. Who has the thing open goes on, and the last one
   who closes it frees it.
-- A folder that isn't empty can't be removed.
+- A folder that isn't empty can't be removed, except a pty, which goes with what is in it. Inside a pty nothing can be
+  created, moved or removed.
 
 ## Databases
 
@@ -126,6 +129,7 @@ thread. When that goes away, the module `process` calls
 | Pipe | goes on, until its last writer | the same |
 | Block, database | goes on, until its last user | the same |
 | Folder | is empty, and takes no changes | `ERROR_GONE`; who subscribed to it is told |
+| [Pty](pty.md#who-ends-when) | goes on | its streams as a stream, its `settings` as a database |
 
 A stream that was removed by hand before has no owner any more, so it goes on.
 
@@ -146,7 +150,7 @@ The [part](parts.md) `ipc` has these values, for kshell's `show ipc`:
 
 | Value | |
 |---|---|
-| `things` | how many have a name, folders and links too |
+| `things` | how many have a name, folders and links too; a pty is four |
 | `folders` | how many `CreatedFolder`s there are, `/shared` too |
 
 ## Functions
@@ -205,6 +209,6 @@ Registers `/shared`, empty, and the part. [`MODULE`](resolver.md#module) has the
 
 - A `Thing` is one name, with [`Named`](folder.md#resolvernamedh) as its first member. The resource of a folder,
   link or database is in its `Thing`. A stream or block is a resource of its own, which the `Thing` only points
-  to, so its `Thing` goes as soon as the name does.
+  to, so its `Thing` goes as soon as the name does. So are the three in a pty, which are freed together.
 - A `CreatedFolder` counts which of its `Thing`s are open. After its end, the last close frees it.
 - One lock covers all of them. The locks of a stream or block, and that of who waits, are taken inside it.

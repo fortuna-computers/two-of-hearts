@@ -77,7 +77,7 @@ What is open tells the same with [`stream_info`](stream.md#stream_info), `block_
 - **Create** a folder or a link: the name as an empty object, then its values, one after the other:
   `music` = {}, `music/type` = `"link"`, `music/to` = `"/sd2/music"`. A name that exists is
   `ERROR_FILE_EXISTS`. A file is created by [opening](#files-that-are-open) it, so the type `"file"` is
-  `ERROR_NOT_SUPPORTED`. So are `"stream"`, `"block"` and `"database"`, which only [ipc](ipc.md#creating) takes.
+  `ERROR_NOT_SUPPORTED`. So are `"stream"`, `"block"`, `"database"` and `"pty"`, which only [ipc](ipc.md#creating) takes.
 - **Change** the date or a mark. Another value is `ERROR_BAD_REQUEST`, and `executable` of a folder is
   `ERROR_NOT_SUPPORTED`.
 - **Remove** a file, a link or an empty folder.
@@ -202,7 +202,7 @@ Error folder_next_change(const DbChange **changes, FolderChange *change);
 
 Reads the next thing to do, which may take several changes, and moves `*changes` after it. After the last
 one its `action` is `FOLDER_END`. The `type` of something new can be any but a file: a module of files answers
-`ERROR_NOT_SUPPORTED` unless `folder_is_of_files`. A `FolderChange` has more than 1.5 KB, so it isn't for the stack.
+`ERROR_NOT_SUPPORTED` if `folder_creates_in_memory`. A pty has the type of a folder, and `pty` is true. A `FolderChange` has more than 1.5 KB, so it isn't for the stack.
 
 ### folder_changes_name
 

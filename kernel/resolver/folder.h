@@ -5,6 +5,7 @@
 #define FOLDER_H
 
 #include "memory-stream.h"
+#include "pty.h"
 #include "resolver/resource.h"
 
 #define TARGET_SIZE 1024 /* of a link */
@@ -28,10 +29,12 @@ typedef enum { FOLDER_END, FOLDER_CREATE, FOLDER_EDIT, FOLDER_REMOVE, FOLDER_MOV
 typedef struct {
     FolderAction action;
     char name[NAME_SIZE];
-    ResourceType type;  /* CREATE: any but RESOURCE_FILE. See folder_is_of_files */
+    ResourceType type;  /* CREATE: any but RESOURCE_FILE. See folder_creates_in_memory */
     const char *target; /* CREATE of a link; never empty */
     MemoryStreamOptions stream; /* CREATE of a stream. Not checked together */
     uint64_t size;              /* CREATE of a block */
+    bool pty;                   /* CREATE of a pty: type is RESOURCE_FOLDER */
+    int columns, rows;          /* CREATE of a pty. Checked */
     bool set_date, set_executable, set_read_only; /* EDIT, and CREATE too */
     int64_t date;
     bool executable, read_only;
@@ -48,6 +51,12 @@ Error folder_next_change(const DbChange **changes, FolderChange *change);
 static inline bool folder_is_of_files(ResourceType type)
 {
     return type == RESOURCE_FILE || type == RESOURCE_FOLDER || type == RESOURCE_LINK;
+}
+
+/* Does it create what only `ipc` can? */
+static inline bool folder_creates_in_memory(const FolderChange *change)
+{
+    return change->action == FOLDER_CREATE && (change->pty || !folder_is_of_files(change->type));
 }
 
 /* Do the changes from `first` until `end` say anything about this name? Then what is on the disk

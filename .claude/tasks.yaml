@@ -116,11 +116,6 @@
     - id: "7.32"
       title: "A program gives something that it has open, such as a connection, to another that already runs"
       model: opus
-    - id: "7.33"
-      title: "The pty, in `ipc`: a folder with `input`, `output` and `settings`, which does the echo, the editing of a line, Ctrl-C and Ctrl-D"
-      designed: true
-      planned: true
-      model: opus
     - id: "7.15"
       title: "`net`"
       designed: true

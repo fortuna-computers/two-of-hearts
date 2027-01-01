@@ -10,6 +10,7 @@
 #include "part.h"
 #include "platform.h"
 #include "platform_limits.h"
+#include "pty.h"
 #include "resolver.h"
 #include "resolver/db-memory.h"
 #include "resolver/folder.h"
@@ -18,16 +19,17 @@
 
 /* Something that was created, of any type. */
 typedef struct {
-    Named named; /* first. The functions of its resource are only for folders, links and databases */
+    Named named; /* first. The functions of its resource are only for what isn't `given` */
     CreatedFolder *owner;
     int64_t created;
     bool removed; /* freed when nobody has it open */
     bool open;    /* not of a stream or block, which know it themselves */
 
-    Resource *given; /* a stream or block: what `open` gives. Its life isn't that of the Thing */
+    Resource *given; /* a stream, a block, or of a pty: what `open` gives. Its life isn't that of the Thing */
     MemoryStreamOptions stream;
     MemoryDatabase *database;
     char *target; /* a link */
+    Pty *pty;     /* its folder, or what is in it, which is `given` */
 } Thing;
 
 /* Freed when it ended and nothing of it is open. */
@@ -91,30 +93,91 @@ static Error make_contents(Thing *t, const FolderChange *c)
         t->database = db_memory_create(NULL);
         return t->database ? OK : ERROR_NO_MEMORY;
     }
+    if (c->type == RESOURCE_LINK) {
+        t->target = node_text(&(NodeLimit){ .keep_free = MEMORY_KEPT_FREE }, c->target, strlen(c->target));
+        return t->target ? OK : ERROR_NO_MEMORY;
+    }
     return OK;
 }
 
-static Error make_thing(CreatedFolder *owner, const NamedPlace *place, const FolderChange *c)
+static void remove_thing(Thing *t, bool ends);
+
+/* With a name, and not in its folder yet. NULL without memory. */
+static Thing *new_thing(CreatedFolder *owner, const char *name, size_t length, ResourceType type)
 {
     NodeLimit limit = { .keep_free = MEMORY_KEPT_FREE };
     Thing *t = node_memory(&limit, sizeof *t);
 
     if (!t)
-        return ERROR_NO_MEMORY;
+        return NULL;
     *t = (Thing){ .owner = owner, .created = clock_now() };
-    t->named.name = node_text(&limit, place->name, place->length);
-    if (c->target)
-        t->target = node_text(&limit, c->target, strlen(c->target));
-    Error e = t->named.name && (!c->target || t->target) ? make_contents(t, c) : ERROR_NO_MEMORY;
+    t->named.name = node_text(&limit, name, length);
+    if (!t->named.name) {
+        free_thing(t);
+        return NULL;
+    }
+    set_functions(&t->named.resource, type);
+    return t;
+}
+
+static void put_thing(Thing *t, Named *folder)
+{
+    t->named.id = ++last_id;
+    named_put(&t->named, folder);
+    things++;
+}
+
+static Error make_pty(Thing *folder, int columns, int rows)
+{
+    static const char names[][9] = {
+        [PTY_INPUT] = "input", [PTY_OUTPUT] = "output", [PTY_SETTINGS] = "settings",
+    };
+    Error e = pty_create(columns, rows, &folder->pty);
+
+    for (int i = 0; i < PTY_PIECES && e == OK; i++) {
+        Resource *piece = pty_piece(folder->pty, (PtyPiece)i);
+        Thing *t = new_thing(folder->owner, names[i], strlen(names[i]), piece->type);
+
+        if (!t)
+            return ERROR_NO_MEMORY;
+        t->pty = folder->pty;
+        t->given = piece;
+        t->stream.queue = PTY_QUEUE;
+        put_thing(t, &folder->named);
+    }
+    return e;
+}
+
+static Error make_thing(CreatedFolder *owner, const NamedPlace *place, const FolderChange *c)
+{
+    Thing *t = new_thing(owner, place->name, place->length, c->type);
+
+    if (!t)
+        return ERROR_NO_MEMORY;
+    Error e = make_contents(t, c);
     if (e != OK) {
         free_thing(t);
         return e;
     }
-    set_functions(&t->named.resource, c->type);
-    t->named.id = ++last_id;
-    named_put(&t->named, place->folder);
-    things++;
-    return OK;
+    put_thing(t, place->folder);
+    if (c->pty)
+        e = make_pty(t, c->columns, c->rows);
+    if (e != OK)
+        remove_thing(t, false);
+    return e;
+}
+
+/* A stream or block of its own: who has it open keeps it. Those of a pty go with its folder. */
+static void remove_given(Thing *t, bool ends)
+{
+    if (t->pty)
+        return;
+    if (type_of(t) == RESOURCE_BLOCK)
+        memory_block_remove(t->given);
+    else if (ends)
+        memory_stream_end(t->given);
+    else
+        memory_stream_remove(t->given);
 }
 
 /* Its name goes now, and the rest when nobody has it open. ends: with its owner. */
@@ -122,15 +185,17 @@ static void remove_thing(Thing *t, bool ends)
 {
     ResourceType type = type_of(t);
 
+    while (t->named.first) /* only a pty has something in it here */
+        remove_thing(thing_of((Resource *)t->named.first), ends);
+    if (t->pty && type == RESOURCE_FOLDER) {
+        pty_remove(t->pty, ends);
+        t->pty = NULL;
+    }
     named_take(&t->named);
     things--;
     t->removed = true;
-    if (type == RESOURCE_BLOCK)
-        memory_block_remove(t->given);
-    else if (type == RESOURCE_STREAM && ends)
-        memory_stream_end(t->given);
-    else if (type == RESOURCE_STREAM)
-        memory_stream_remove(t->given);
+    if (t->given)
+        remove_given(t, ends);
     if (!t->open)
         free_thing(t);
     else if (ends && type == RESOURCE_FOLDER)
@@ -320,7 +385,7 @@ static Error update_folder(Resource *resource, const DbChange *changes);
 
 static Error check_remove(const Thing *t)
 {
-    return t->named.first ? ERROR_FILE_NOT_EMPTY : OK;
+    return t->named.first && !t->pty ? ERROR_FILE_NOT_EMPTY : OK;
 }
 
 /* May it go there, in the place of what is there? */
@@ -337,6 +402,8 @@ static Error check_place(const Thing *t, const NamedPlace *to, bool replace)
     if (type_of(there) != type_of(t) && type_of(there) != RESOURCE_LINK &&
         type_of(t) != RESOURCE_LINK)
         return ERROR_FILE_EXISTS;
+    if (!there->pty != !t->pty) /* both look like folders */
+        return ERROR_FILE_EXISTS;
     return check_remove(there);
 }
 
@@ -351,6 +418,8 @@ static Error check_request(const Thing *folder, const FolderChange *c)
     /* In /proc, a folder of another program, or one that isn't of this module, has the same Place. */
     if (c->action == FOLDER_MOVE && (c->to->update != update_folder ||
                                      thing_of(c->to)->owner != folder->owner))
+        return ERROR_NOT_SUPPORTED;
+    if (folder->pty || (c->action == FOLDER_MOVE && thing_of(c->to)->pty))
         return ERROR_NOT_SUPPORTED;
     if (folder->removed || (c->action == FOLDER_MOVE && thing_of(c->to)->removed))
         return ERROR_FILE_NOT_FOUND;
@@ -537,6 +606,10 @@ static void set_functions(Resource *resource, ResourceType type)
 /* With the lock. What `open` gives for it. */
 static Resource *use(Thing *t)
 {
+    if (t->given && t->pty) {
+        pty_use(t->given);
+        return t->given;
+    }
     if (type_of(t) == RESOURCE_STREAM) {
         memory_stream_use(t->given);
         return t->given;

@@ -140,6 +140,8 @@ ramdisk             test/kernel/ramdisk.c               skip
 ramdisk-shared      test/kernel/ramdisk-shared.c        skip
 ipc                 test/kernel/ipc.c                   skip
 ipc-folders         test/kernel/ipc-folders.c             skip
+pty                 test/kernel/pty.c                   fresh
+pty-programs        test/kernel/pty-programs.c          fresh
 rom                 test/kernel/rom.c                   skip
 net-address         test/kernel/net-address.c           skip
 net-tcp             test/kernel/net-tcp.c               skip
