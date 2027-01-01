@@ -24,6 +24,9 @@ How it behaves: `doc/user/shell.md`. Each task of 11.10 adds its files.
 | `programs/shell/commands-programs.c` | `ps`, `kill` |
 | `programs/shell/toml.c` | Reading a database into memory, and writing it as TOML |
 | `test/user/shell-database.py`, `test/user/shell-programs.py` | Their tests, on both |
+| `programs/shell/paths.c` | What the commands for files share: full paths, the terminal, asking |
+| `programs/shell/commands-files.c`, `commands-copy.c`, `commands-text.c` | `ls`, `rm`, `mkdir`; `cp`, `mv`; `cat`, `write` |
+| `test/user/shell-files.py` | The tests of the commands for files |
 | `test/pc/shell-words.c` | The tests of `words.c`, without the kernel, with GCC's checks of memory |
 | `test/pc/shell-typing.c` | Bytes to keys and the line, with the shell's sizes, alone |
 | `test/user/shell.py`, `test/programs/shell-child.c` | The rest, on both, and what runs in it. In a pty the test is the terminal |

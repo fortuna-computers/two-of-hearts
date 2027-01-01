@@ -1,7 +1,9 @@
 /* What test/user/shell.py runs in /rom/bin/shell. The first argument is a word that says what it does. */
+#define _GNU_SOURCE /* clock_gettime */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "base2h/base2h.h"
 #include "res2h/res2h.h"
@@ -87,6 +89,35 @@ static int spoil_terminal(void)
     return 0;
 }
 
+static long now_ms(void)
+{
+    struct timespec now;
+
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
+/* Takes nearly all of the CPU, above the others, so that they are slow: 1 ms in 50 is left to them. */
+static int spin(void)
+{
+    const char *shared = b2h_process_shared(); /* /proc/12/shared */
+    char path[200];
+    Database *settings;
+
+    snprintf(path, sizeof path, "%.*s/settings", (int)(strrchr(shared, '/') - shared), shared);
+    if (res2h_db_open(path, OPEN_WRITE, &settings, NULL, 0) != OK)
+        return 1;
+    res2h_db_set_text(settings, "priority", "high");
+    if (res2h_db_close(settings) != OK)
+        return 2;
+    say("spinning\n");
+    for (;;) {
+        for (long end = now_ms() + 49; now_ms() < end;)
+            ;
+        res2h_wait(NULL, 0, 1);
+    }
+}
+
 int main(int count, char **args)
 {
     const char *what = count > 1 ? args[1] : "";
@@ -109,6 +140,8 @@ int main(int count, char **args)
         return never_stop();
     if (strcmp(what, "spoil") == 0)
         return spoil_terminal();
+    if (strcmp(what, "spin") == 0) /* takes what CPU it can, so that others are slow */
+        return spin();
     if (strcmp(what, "wait") == 0) {
         say("waiting\n");
         res2h_wait(NULL, 0, FOREVER);

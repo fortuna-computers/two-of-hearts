@@ -147,6 +147,33 @@ int command_run(const OwnCommand *command, int count, char **args);
 /* Says how it is used, in `error`. Returns RESULT_USAGE. */
 int command_usage(const char *name);
 
+/* Says "command: what: why" in `error`. Returns RESULT_FAILED. */
+int command_fail(const char *command, const char *what, const char *why);
+
+/* ---- paths.c: what the commands for files share ---- */
+
+/* The full path of a word. After false, why was said. */
+bool path_full(const char *command, const char *word, char full[PATH_SIZE]);
+
+/* Also through links. */
+bool path_is_folder(const char *full);
+
+/* Whether the stream is this side, "input" or "output", of the program's terminal. */
+bool stream_is_terminal(Stream *stream, const char *side);
+
+/* Asks in the terminal, and reads one key. Only `y` is true. */
+bool terminal_confirm(const char *question);
+
+/* ---- commands-files.c, commands-copy.c, commands-text.c ---- */
+
+int command_ls(int count, char **args);
+int command_rm(int count, char **args);
+int command_mkdir(int count, char **args);
+int command_cp(int count, char **args);
+int command_mv(int count, char **args);
+int command_cat(int count, char **args);
+int command_write(int count, char **args);
+
 /* ---- commands-basic.c ---- */
 
 int command_cd(int count, char **args);

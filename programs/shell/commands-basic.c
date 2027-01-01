@@ -12,12 +12,6 @@
 
 bool must_exit;
 
-static int fail(const char *command, const char *what, const char *why)
-{
-    fprintf(stderr, "%s: %s: %s\n", command, what, why);
-    return RESULT_FAILED;
-}
-
 int command_cd(int count, char **args)
 {
     const char *home = b2h_program_env("HOME");
@@ -28,7 +22,7 @@ int command_cd(int count, char **args)
 
     Error e = b2h_program_set_folder(path);
 
-    return e == OK ? 0 : fail("cd", path, res2h_error_text(e));
+    return e == OK ? 0 : command_fail("cd", path, res2h_error_text(e));
 }
 
 int command_echo(int count, char **args)
@@ -56,7 +50,7 @@ static int show_env(void)
     char **sorted = malloc(count * sizeof *sorted);
 
     if (!sorted)
-        return fail("env", "the list", res2h_error_text(ERROR_NO_MEMORY));
+        return command_fail("env", "the list", res2h_error_text(ERROR_NO_MEMORY));
     memcpy(sorted, environ, count * sizeof *sorted);
     qsort(sorted, count, sizeof *sorted, compare);
     for (size_t i = 0; i < count; i++)
@@ -77,7 +71,7 @@ int command_env(int count, char **args)
         const char *value = b2h_program_env(args[1]);
 
         if (!value)
-            return fail("env", args[1], "no such variable");
+            return command_fail("env", args[1], "no such variable");
         puts(value);
         return 0;
     }
@@ -85,7 +79,9 @@ int command_env(int count, char **args)
     const char *name = removes ? args[2] : args[1];
     Error e = b2h_program_set_env(name, removes ? NULL : args[2]);
 
-    return e == OK ? 0 : fail("env", name, e == ERROR_BAD_REQUEST ? "not a name for a variable" : res2h_error_text(e));
+    if (e == OK)
+        return 0;
+    return command_fail("env", name, e == ERROR_BAD_REQUEST ? "not a name for a variable" : res2h_error_text(e));
 }
 
 int command_exit(int count, char **args)
@@ -112,7 +108,7 @@ int command_help(int count, char **args)
     if (count == 2) {
         command = command_find(args[1]);
         if (!command)
-            return fail("help", args[1], "no such command");
+            return command_fail("help", args[1], "no such command");
         printf("%s %s\n%s\n", command->name, command->usage, command->help);
         return 0;
     }

@@ -223,11 +223,6 @@
       designed: true
       design: .claude/design.md
       subtasks:
-        - id: "11.10.3"
-          title: "The shell: `ls`, `cp`, `mv`, `rm`, `mkdir`, `cat`, `write`"
-          planned: true
-          model: sonnet
-          needs: ["11.10.1", "9.1.6"]
         - id: "11.10.5"
           title: "The shell: `edit` and `more`"
           planned: true

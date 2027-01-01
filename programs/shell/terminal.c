@@ -23,23 +23,12 @@ static void set_lines(bool lines)
     res2h_db_set_bool(settings, "echo", lines);
 }
 
-/* Whether the input is that of this pty. */
-static bool is_input(const char *folder)
-{
-    Stream *input = b2h_program_input();
-    char path[PATH_SIZE], wanted[PATH_SIZE];
-    Res2hInfo info = { .path = path, .path_size = sizeof path };
-
-    return input && res2h_info(HANDLE(input), &info) == OK &&
-           snprintf(wanted, sizeof wanted, "%s/input", folder) < (int)sizeof wanted && strcmp(path, wanted) == 0;
-}
-
 Error terminal_begin(void)
 {
     const char *folder = b2h_pty_own();
     char path[PATH_SIZE + 16];
 
-    if (!folder || !is_input(folder))
+    if (!folder || !stream_is_terminal(b2h_program_input(), "input"))
         return OK;
     snprintf(path, sizeof path, "%s/settings", folder);
 

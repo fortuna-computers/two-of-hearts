@@ -6,7 +6,9 @@
 #include "shell.h"
 
 static const OwnCommand commands[] = {
+    { "cat", "[-f] [PATH...]", "shows what is in files and streams", command_cat, false },
     { "cd", "[PATH]", "goes to a folder, or home", command_cd, true },
+    { "cp", "[-f] FROM... TO", "copies files and folders", command_cp, false },
     { "dbget", "PATH [KEY]", "shows a database, or a value of it", command_dbget, false },
     { "dbremove", "PATH KEY...", "removes values of a database", command_dbremove, false },
     { "dbset", "PATH KEY VALUE", "changes or creates a value of a database", command_dbset, false },
@@ -15,7 +17,12 @@ static const OwnCommand commands[] = {
     { "exit", "[RESULT]", "ends the shell", command_exit, true },
     { "help", "[NAME]", "lists the commands, or says how one is used", command_help, true },
     { "kill", "NUMBER...", "stops programs", command_kill, false },
+    { "ls", "[PATH...]", "shows what is in a folder", command_ls, false },
+    { "mkdir", "PATH...", "creates folders", command_mkdir, false },
+    { "mv", "[-f] FROM... TO", "moves or renames files and folders", command_mv, false },
     { "ps", "[NUMBER]", "lists the programs, or shows one", command_ps, false },
+    { "rm", "[-f] PATH...", "removes files, links and empty folders", command_rm, false },
+    { "write", "PATH TEXT", "adds a line to a file, or sends a text to a stream", command_write, false },
 };
 
 const OwnCommand *command_at(int position)
@@ -37,6 +44,12 @@ int command_usage(const char *name)
 {
     fprintf(stderr, "usage: %s %s\n", name, command_find(name)->usage);
     return RESULT_USAGE;
+}
+
+int command_fail(const char *command, const char *what, const char *why)
+{
+    fprintf(stderr, "%s: %s: %s\n", command, what, why);
+    return RESULT_FAILED;
 }
 
 int command_run(const OwnCommand *command, int count, char **args)

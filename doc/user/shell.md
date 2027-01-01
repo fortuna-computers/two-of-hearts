@@ -146,8 +146,78 @@ a
 | `kill NUMBER...` | [stops programs](#programs) |
 | `ps [NUMBER]` | lists the programs, or shows one |
 
+And those for [files](#files): `ls`, `cp`, `mv`, `rm`, `mkdir`, `cat` and `write`.
+
 `cd`, `env` and `exit` change the shell only when they are alone in the line. In a pipe, with a file or with `&`, they
-run in a copy of the shell, as `echo` always does: `env > list.txt` works, and `cd music &` changes nothing.
+run in a copy of the shell, as all the others always do: `env > list.txt` works, and `cd music &` changes nothing.
+
+## Files
+
+The commands have the names of [kshell's](kshell.md#files-and-other-resources) and do much the same. When one of
+several paths fails, it says why, as in `rm: old: no such file or folder`, the others go on, and the result is 1.
+
+| | |
+|---|---|
+| `ls [PATH...]` | shows what is in folders, or the line of what isn't one |
+| `cp [-f] FROM... TO` | copies files, and folders with all that is in them |
+| `mv [-f] FROM... TO` | moves or renames them |
+| `rm [-f] PATH...` | removes files, links and empty folders |
+| `mkdir PATH...` | creates folders. The one above must exist |
+| `cat [-f] [PATH...]` | writes what is in files and streams |
+| `write PATH TEXT` | adds a line to a file, or sends a text to a stream |
+
+`-f` is only recognized as the first argument. A file named `-f` is `./-f`.
+
+**Asking.** In a terminal, `cp`, `mv` and `rm` ask some things, and one key answers: only `y` is a yes. When the
+input isn't the terminal, nobody is asked: nothing is replaced without `-f`, and `rm` removes.
+
+### ls
+
+In a terminal, each thing has a line, as in [kshell](kshell.md#files-and-other-resources): its type, size, date, name
+in the color of its type, where a link leads, and the marks `executable` and `read only`. An empty folder says
+`nothing here`. With several paths, each folder has its name above it.
+
+To a pipe or a file it writes only the names, one on each line, without colors. Of a path that isn't a folder, that is
+the path as you typed it.
+
+- A link to a folder shows what is in the folder. Any other link shows itself.
+
+### cp and mv
+
+- If `TO` is a folder, what is copied goes into it, with its own name. With more than one `FROM`, `TO` must be a
+  folder.
+- If something is there already, they ask: `Replace /tmp/notes.txt? y or n`. Without a terminal they say
+  `cp: /tmp/notes.txt exists; cp -f replaces it`. A folder with something in it is never replaced, nor a file by a folder
+  or a folder by a file.
+- `cp` of a link copies what it leads to, and `mv` moves the link.
+- Each `cp` ends with its size, such as `28.6 MB copied`, and each `mv` with `moved`.
+- One that takes more than a second shows how far it is, in a terminal:
+  `cp: 43%, 12.3 of 28.6 MB. Ctrl-C cancels`.
+- **Ctrl-C** leaves nothing of the copy that was being made, and the original is whole.
+
+What is refused, and what a power cut leaves, is in [copy.md](../internals/copy.md).
+
+### rm
+
+It doesn't ask for one path. For more, as with `rm *`, it asks once in a terminal: `Remove 12? y or n`. `-f` doesn't
+ask. A folder must be empty, and what is marked `read only` can't be removed. Of a link, what it leads to stays.
+
+### cat
+
+- Without a path it writes its input.
+- A stream is read until it ends: `cat /dev/log` goes on until Ctrl-C. **What it takes is gone for the program that
+  reads the stream**, unless the stream gives everything to each reader.
+- A database that isn't a file says `a database: use dbget`, and a folder `a folder`.
+- A terminal only gets text. Of a file that isn't, it says `not text; cat -f shows it anyway`. `-f` shows a `?` for
+  each byte that isn't text. In a stream or the input they always show as `?`, and without `-f` a line says so at the
+  end. Anything else, such as a pipe or a file, gets all the bytes.
+- In a terminal, each message of a stream ends its line, and an empty file says `empty`.
+
+### write
+
+`write notes.txt "buy bread"` adds the line at the end of the file, which is created if it isn't there. To a stream it
+sends exactly the text, without a line end, as one message. The text is one argument: with spaces, between quotes. It
+says how much it wrote: `10 bytes written`.
 
 ## Databases
 
@@ -226,6 +296,8 @@ by force, which `kill` says, and what it didn't save is lost. A part of the kern
 
 ```sh
 echo *.mp3 > list.txt
+ls /sd/music | cat
+cp -f *.txt /sd/backup
 play intro.wav 2> errors.txt &
 /rom/bin/shell -c "env | /sd/bin/count"
 ```
