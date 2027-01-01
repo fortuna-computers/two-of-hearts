@@ -254,7 +254,8 @@ static void test_verify(void)
 
     /* 1000 in many, and all the others, with the libraries and the programs. */
     CHECK(read_value("files") == TREE_CONTENTS + MANY + MORE + 12 + count_files("programs") +
-                                     count_files("sounds") + count_files("lib") + count_files("bin"));
+                                     count_files("sounds") + count_files("lib") + count_files("lib/iconv") +
+                                     count_files("bin"));
     snprintf(expected, sizeof expected, "%u files, all good", (unsigned)read_value("files"));
     CHECK(part_action_run(part, part_action_find(part, "verify"), NULL, 0, answer,
                           sizeof answer) == OK);

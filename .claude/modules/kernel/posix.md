@@ -23,6 +23,8 @@ How it works: `doc/internals/c-library.md`.
 | `third_party/musl/src/fenv/` | In `core.1`: the marks and the rounding of each processor, which `math.1` asks |
 | `library/c/clock.c`, `locale.c`, `entropy.c` | In `core.1`: the clocks and sleeping, the one locale, and `getrandom` |
 | `library/c/adapted/__tz.c` | The zone, from `TZ` or the setting, without files of zones |
+| `third_party/musl/src/regex/`, `text.1_FILES` in `library/files.mk` | `text.1`: regular expressions, and the wide characters in `src/stdio`, `src/string` and `src/ctype` |
+| `library/c/adapted/iconv.c`, `library/c/iconv-tables.h`, `iconv-tables.c`, `scripts/make-iconv-tables.c` | `iconv`, which maps its Asian tables, and what makes their files |
 | `test/pc/c17-functions.txt`, `c-library-names.sh` | The functions of standard C, and which task brings those that are left |
 | `library/c/long-double.c` | On the Nano: `long double` to `double` and back, from GCC's library |
 | `library/c/adapted/vfprintf.c`, `vfscanf.c`, `floatscan.c`, `floatscan.h`, `strtod.c` | `printf`, `scanf` and `strtod`, in `double` |
@@ -31,7 +33,7 @@ How it works: `doc/internals/c-library.md`.
 | `library/c/adapted/` | Also musl's files that we changed: `exit.c`, `_Exit.c`, `features.h` (`hidden` does nothing), `locale_impl.h` (always UTF-8), `glue.h` and `malloc.c` (`mallocng` on our pages), `riscv32/` (`setjmp` with registers of 32 bits) |
 | `library/shared/gate.h`, `gate.c`, `calls.h`, `mark.c` | Compiled into each library: `library_entry`, the way into the kernel, its calls as functions, and the mark |
 | `Makefile`, "The libraries of /rom/lib" | The rules for both platforms; `LIBRARIES_<name>` says which test programs use them |
-| `test/programs/c-strings.c`, `c-ends.c`, `c-calculations.c`, `c-memory.c`, `c-descriptors.c`, `c-files.c`, `c-answer.c`, `c-children.h`, `c-arithmetic.c` and its table `c-arithmetic.py`, `c-math.c` and its table `c-math.py`, `test/kernel/c-math.c`, `test/kernel/c-library.c`, `test/pc/c-pages.c`, `test/user/c-library.py`, `test/pc/c-library.sh` | The tests |
+| `test/programs/c-strings.c`, `c-ends.c`, `c-calculations.c`, `c-memory.c`, `c-descriptors.c`, `c-files.c`, `c-answer.c`, `c-children.h`, `c-arithmetic.c` and its table `c-arithmetic.py`, `c-math.c` and its table `c-math.py`, `test/kernel/c-math.c`, `c-text.c` and its table `c-text.py`, `test/kernel/c-text.c`, `test/kernel/c-library.c`, `test/pc/c-pages.c`, `test/user/c-library.py`, `test/pc/c-library.sh` | The tests |
 
 ## The check (2026-12-22)
 

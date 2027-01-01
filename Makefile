@@ -92,11 +92,13 @@ LIBRARY_CFLAGS := -std=c99 -nostdinc -ffreestanding -fexcess-precision=standard 
 musl-headers = -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic -I$(1)/lib/include -I$(MUSL)/include
 # What depends on the file, $<: others' code isn't written for our warnings, only ours sees the kernel's headers
 # (and mallocng and stdio, through our glue.h and getc.h), GCC would turn the loop inside memcpy into a call to memcpy, and what strtol shares
-# with scanf stays inside, since core.1 has it too, for files.
+# with scanf stays inside res2h.1, since core.1 has it too, for files and for text.1. Beside that code is musl's own
+# stdio_impl.h, which would be found before ours.
 library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wall -Wextra -Werror) \
                      $(if $(filter library/% $(MUSL)/src/malloc/mallocng/% $(MUSL)/src/stdio/%,$<),-iquote library/shared -iquote kernel) \
                      $(if $(filter %/memcpy.c %/memmove.c %/memset.c %/memcmp.c,$<),-fno-tree-loop-distribute-patterns) \
-                     $(if $(filter %/intscan.c %/shgetc.c %/no-files.c,$<),-fvisibility=hidden)
+                     $(if $(filter $(MUSL)/src/internal/%,$<),-include library/c/adapted/stdio_impl.h) \
+                     $(if $(findstring /res2h.1/,$@),$(if $(filter %/intscan.c %/shgetc.c %/no-files.c,$<),-fvisibility=hidden))
 # Our own libraries above musl are compiled as programs are, also with MEMORY_CHECKS. They export only what their
 # headers say, and get only musl's public headers.
 OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
@@ -153,6 +155,7 @@ LIBRARIES_c-decimals     := core.1 base2h.1 res2h.1
 LIBRARIES_c-time         := core.1 base2h.1 res2h.1
 LIBRARIES_c-assert       := core.1 base2h.1 res2h.1
 LIBRARIES_c-math         := math.1 core.1 base2h.1 res2h.1
+LIBRARIES_c-text         := text.1 core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
@@ -227,7 +230,7 @@ $(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.
 $(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.o: C_PROGRAM_CFLAGS += -fno-math-errno
 
 # What these compare with, such as: test/programs/c-arithmetic.py writes c-arithmetic.h.
-C_TABLES := c-arithmetic c-printf c-decimals c-math c-time
+C_TABLES := c-arithmetic c-printf c-decimals c-math c-time c-text
 $(C_TABLES:%=$(BUILD)/test/%.h): $(BUILD)/test/%.h: test/programs/%.py
 	@mkdir -p $(@D)
 	python3 $< > $@
@@ -305,6 +308,17 @@ ROM_PROGRAMS_BUILT := $(PROGRAM_NAMES:%=$(BUILD)/bin/%)
 # What the build puts in both images of /rom, for make-rom.py.
 ROM_ADDED := $(foreach name,$(LIBRARY_NAMES),--add lib/$(name)=$(BUILD)/lib/$(name)) \
              $(foreach name,$(PROGRAM_NAMES),--add bin/$(name)=$(BUILD)/bin/$(name))
+
+# The tables of iconv, the same for both platforms.
+TABLES_BUILT := $(ICONV_TABLES:%=$(BUILD)/iconv/%)
+$(BUILD)/make-iconv-tables: scripts/make-iconv-tables.c library/c/iconv-tables.h $(wildcard $(MUSL)/src/locale/*.h)
+	@mkdir -p $(@D)
+	$(CC) -Wall -Wextra -Werror -o $@ $<
+$(TABLES_BUILT): $(BUILD)/iconv/%: $(BUILD)/make-iconv-tables
+	@mkdir -p $(@D)
+	$< $* > $@
+# $(call add-tables,NAMES), for make-rom.py.
+add-tables = $(foreach name,$(1),--add lib/iconv/$(name)=$(BUILD)/iconv/$(name))
 
 # ---- The test programs ----
 
@@ -413,14 +427,15 @@ $(BUILD)/version.h $(NANO)/version.h: FORCE
 	@echo '#define VERSION "$(VERSION)"' | cmp -s - $@ || echo '#define VERSION "$(VERSION)"' > $@
 
 # The files of /rom. Made every time, but the script writes it only if something changed.
-$(BUILD)/rom.img: $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) FORCE
+$(BUILD)/rom.img: $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
 	@mkdir -p $(@D)
-	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) rom $@
+	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) $(call add-tables,$(ICONV_TABLES)) rom $@
 
-# The tests' own.
-$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) FORCE
+# The tests' own. iconv doesn't find hkscs, until test/kernel/c-text.c puts it on the card.
+$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
 	@mkdir -p $(@D)
-	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
+	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) $(call add-tables,$(filter-out hkscs,$(ICONV_TABLES))) \
+	    --add lib/hkscs=$(BUILD)/iconv/hkscs --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
 
 # Written with the image. The test checks that it has the image it was built for.
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
@@ -590,6 +605,11 @@ NANO_OPTIONS := bringup/sdkconfig.common platform/nano/sdkconfig.defaults
 # protection: programs can then touch all of the memory.
 PROTECT_PROGRAMS := $(if $(filter 0,$(PROTECTION)),0,1)
 
+# What the image of /rom has besides the folder rom: PATH=FILE, as make-rom.py takes it.
+NANO_ROM_FILES := $(foreach name,$(LIBRARY_NAMES),lib/$(name)=$(CURDIR)/$(NANO)/lib/small/$(name)) \
+                  $(foreach name,$(PROGRAM_NAMES),bin/$(name)=$(CURDIR)/$(NANO)/bin/small/$(name)) \
+                  $(foreach name,$(ICONV_TABLES),lib/iconv/$(name)=$(CURDIR)/$(BUILD)/iconv/$(name))
+
 # $(call idf,PROJECT,FOLDER,ACTIONS): IDF's build tool. IDF keeps the options it has already
 # written, so they are deleted when ours are newer.
 idf = $(IDF_ENV) && { \
@@ -597,11 +617,10 @@ idf = $(IDF_ENV) && { \
             [ $$file -ot $(NANO)/$(2)/sdkconfig ] || rm -f $(NANO)/$(2)/sdkconfig; \
         done; \
         idf.py -C $(1) -B $(NANO)/$(2) -DSDKCONFIG=$(CURDIR)/$(NANO)/$(2)/sdkconfig \
-            -DPROTECT_PROGRAMS=$(PROTECT_PROGRAMS) -DROM_LIBRARIES="$(subst $(space),;,$(LIBRARY_NAMES))" \
-            -DROM_PROGRAMS="$(subst $(space),;,$(PROGRAM_NAMES))" \
+            -DPROTECT_PROGRAMS=$(PROTECT_PROGRAMS) -DROM_FILES="$(subst $(space),;,$(NANO_ROM_FILES))" \
             -DSDKCONFIG_DEFAULTS="$(subst $(space),;,$(addprefix $(CURDIR)/,$(NANO_OPTIONS)))" $(3); }
 
-nano: $(NANO)/version.h $(NANO)/lib.made $(NANO)/bin.made
+nano: $(NANO)/version.h $(NANO)/lib.made $(NANO)/bin.made $(TABLES_BUILT)
 	@$(call idf,platform/nano,os,build)
 	@$(IDF_ENV) && scripts/check-modules.sh $(NANO)/os/two-of-hearts.elf
 

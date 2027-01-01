@@ -39,7 +39,8 @@ hidden char *__gettextdomain(void);
 #define C_LOCALE ((locale_t)&__c_locale)
 #define UTF8_LOCALE ((locale_t)&__c_dot_utf8_locale)
 
-#define CURRENT_LOCALE UTF8_LOCALE
+/* A variable of its own each time: some functions put another locale there for a while, and then this one again. */
+#define CURRENT_LOCALE (*(locale_t [1]){ UTF8_LOCALE })
 
 #define CURRENT_UTF8 1
 

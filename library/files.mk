@@ -3,7 +3,7 @@
 # How they are built: doc/internals/c-library.md.
 
 # NAME_NEEDS: the other libraries that it calls, which come before it here.
-LIBRARY_NAMES := res2h.1 base2h.1 core.1 math.1 soundfiles.1
+LIBRARY_NAMES := res2h.1 base2h.1 core.1 math.1 text.1 soundfiles.1
 
 MUSL := third_party/musl
 COMPILER_RT := third_party/compiler-rt
@@ -147,3 +147,22 @@ math.1_FILES_aarch64 := $(call math-files,aarch64,ceil.c ceilf.c fabsf.c floor.c
         fma.c fmaf.c fmax.c fmaxf.c fmin.c fminf.c llrint.c llrintf.c llround.c llroundf.c lrint.c lrintf.c \
         lround.c lroundf.c nearbyint.c nearbyintf.c rint.c rintf.c round.c roundf.c sqrt.c sqrtf.c trunc.c \
         truncf.c)
+
+# Regular expressions, wide characters and iconv.
+text.1_NEEDS := core.1 res2h.1
+text.1_FILES := $(LIBRARY_SHARED) library/c/iconv-tables.c \
+    $(addprefix library/c/adapted/,iconv.c open_wmemstream.c wcstod.c) \
+    $(addprefix $(MUSL)/src/regex/,fnmatch.c regcomp.c regerror.c regexec.c tre-mem.c) \
+    $(addprefix $(MUSL)/src/locale/,iconv_close.c wcscoll.c wcsxfrm.c) \
+    $(addprefix $(MUSL)/src/stdio/,fgetwc.c fgetws.c fputwc.c fputws.c fwide.c fwprintf.c fwscanf.c getwc.c \
+        getwchar.c putwc.c putwchar.c swprintf.c swscanf.c ungetwc.c vfwprintf.c vfwscanf.c vswprintf.c vswscanf.c \
+        vwprintf.c vwscanf.c wprintf.c wscanf.c) \
+    $(addprefix $(MUSL)/src/string/,wcpcpy.c wcpncpy.c wcscasecmp.c wcscasecmp_l.c wcscat.c wcschr.c wcscspn.c \
+        wcsdup.c wcsncasecmp.c wcsncasecmp_l.c wcsncat.c wcsncmp.c wcspbrk.c wcsrchr.c wcsspn.c wcsstr.c wcstok.c \
+        wcswcs.c wmemcmp.c wmemmove.c) \
+    $(addprefix $(MUSL)/src/ctype/,iswalnum.c iswalpha.c iswblank.c iswcntrl.c iswctype.c iswdigit.c iswgraph.c \
+        iswlower.c iswprint.c iswpunct.c iswspace.c iswupper.c iswxdigit.c towctrans.c wcswidth.c wctrans.c \
+        wcwidth.c) \
+    $(MUSL)/src/stdlib/wcstol.c $(MUSL)/src/time/wcsftime.c
+# The files of /rom/lib/iconv, which text.1 maps when it needs them (library/c/iconv-tables.h).
+ICONV_TABLES := jis0208 revjis gb18030 big5 hkscs ksc

@@ -1,5 +1,6 @@
 /* musl's src/internal/stdio_impl.h. Changed: without syscall.h; who waits for a lock is never woken, but
- * tries again; the list of a thread's locks isn't there, which is for threads that end with one (8.3); __ofl_head. */
+ * tries again; the list of a thread's locks isn't there, which is for threads that end with one (8.3); __ofl_head;
+ * __overflow and __uflow not protected, since text.1 calls those of core.1. */
 #ifndef _STDIO_IMPL_H
 #define _STDIO_IMPL_H
 
@@ -69,9 +70,6 @@ hidden int __towrite(FILE *);
 hidden void __stdio_exit(void);
 hidden void __stdio_exit_needed(void);
 
-#if defined(__PIC__) && (100*__GNUC__+__GNUC_MINOR__ >= 303)
-__attribute__((visibility("protected")))
-#endif
 int __overflow(FILE *, int), __uflow(FILE *);
 
 hidden int __fseeko(FILE *, off_t, int);

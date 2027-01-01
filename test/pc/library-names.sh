@@ -81,6 +81,21 @@ different=$(diff <(grep -vE '__inline|define|nexttoward|^\s' third_party/musl/in
 different=$(comm -12 <(exported '' "$BUILD/lib/math.1") <(exported '' "$BUILD/lib/core.1") | grep -vxF library_entry)
 [ -z "$different" ] || fail "in both core.1 and math.1: $different"
 
+# All of regex.h, fnmatch.h, iconv.h and wctype.h in text.1.
+for header in regex fnmatch iconv wctype; do
+    different=$(comm -23 <(grep -oP '\b\w+(?=\s*\()' "third_party/musl/include/$header.h" | grep -vE '^(__|FNM_|defined$)' | sort -u) \
+        <(exported '' "$BUILD/lib/text.1"))
+    [ -z "$different" ] || fail "text.1 lacks of $header.h: $different"
+done
+# The same of wchar.h, in any of the three that have a part of it.
+different=$(comm -23 <(grep -oP '^(int|size_t|wchar_t|wint_t|float|double|long|unsigned long|long long|unsigned long long|FILE)\b.*?\K\w+(?=\s*\()' \
+    third_party/musl/include/wchar.h | sort -u) \
+    <({ exported '' "$BUILD/lib/text.1"; exported '' "$BUILD/lib/core.1"; exported '' "$BUILD/lib/res2h.1"; } | sort -u))
+[ -z "$different" ] || fail "the libraries lack of wchar.h: $different"
+different=$(comm -12 <(exported '' "$BUILD/lib/text.1") <({ exported '' "$BUILD/lib/core.1"; exported '' "$BUILD/lib/res2h.1"; } | sort -u) |
+    grep -vxF library_entry)
+[ -z "$different" ] || fail "in text.1 and in another: $different"
+
 # Names of musl, each in the library where others count on it.
 check_names() {
     local library=$1 name
@@ -95,6 +110,7 @@ check_names core.1 strtod strtof strtold atof ecvt fcvt gcvt frexp scalbn fmod c
     asctime_r ctime_r gmtime_r localtime_r timegm strptime strftime_l tzset tzname timezone daylight \
     nl_langinfo nl_langinfo_l strcoll_l strxfrm_l strtod_l strtof_l strtold_l \
     feclearexcept feraiseexcept fetestexcept fegetround fesetround fegetenv fesetenv __flt_rounds
+check_names text.1 open_wmemstream wcstoimax wcstoumax iswalpha_l towupper_l wcscasecmp_l wcsftime_l
 check_names math.1 signgam __signgam __lgamma_r __rem_pio2_large __rsqrt_tab # the last four for rare-math.1
 for name in abort __assert_fail; do
     exported '' "$BUILD/lib/core.1" | grep -qxF "$name" && fail "core.1 has $name, which is in res2h.1"

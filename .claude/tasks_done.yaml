@@ -1310,3 +1310,7 @@
   title: "`play`, a shell program that plays WAV, MP3, MOD, XM and `.mid` files"
   parent: "11"
   done: 2027-01-01
+- id: "8.2.7"
+  title: "`text.1`: regular expressions, wide characters and `iconv`, with the Asian tables in files"
+  parent: "8.2"
+  done: 2027-01-01

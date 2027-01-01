@@ -19,18 +19,19 @@ Everything here is the authors', at its place in musl: don't edit it. The files 
 | `tools/mkalltypes.sed` | Makes `bits/alltypes.h` |
 
 Left out: what is changed, in `library/c/adapted/`, such as `glue.h` and `malloc.c` of `src/malloc/mallocng`, and `getc.h`,
-`putc.h` and 24 more files of `src/stdio`, and `floatscan.c`, `strtod.c` and `__tz.c`: the others there would find the unchanged headers first; the assembly of `src/string` for x86-64 and AArch64, since the emulator then runs the same code as the Nano; in `src/math`, what has to do with `long double`, and the files for one processor that say nothing else than the general ones;
+`putc.h` and 24 more files of `src/stdio`, and `floatscan.c`, `strtod.c`, `wcstod.c`, `iconv.c`, `open_wmemstream.c` and `__tz.c`: the others there would find the unchanged headers first; the assembly of `src/string` for x86-64 and AArch64, since the emulator then runs the same code as the Nano; in `src/math`, what has to do with `long double`, and the files for one processor that say nothing else than the general ones;
 the start of programs (`crt`), the loader of Linux (`ldso`), and musl's own `configure` and `Makefile`.
 
 ## Security fixes
 
 https://musl.libc.org, "Advisories", lists what affects 1.2.5 (seen 2027-01-01). Each is applied to musl's file by
-whoever brings it. So `src/stdlib/qsort.c` is the only file here that differs from 1.2.5:
+whoever brings it. So `src/stdlib/qsort.c` and `src/regex/regcomp.c` are the only files here that differ from 1.2.5, and
+`src/locale/gb18030utf.h` the only one that it doesn't have:
 
 | | File | |
 |---|---|---|
 | CVE-2026-40200 | `qsort`, with 32 bits | Applied: the three patches of https://www.openwall.com/lists/musl/2026/04/10/3 |
-| CVE-2026-107891 | `regcomp`, two patches | The file isn't here |
-| CVE-2026-6042 | `iconv` | The file isn't here |
-| CVE-2025-26519 | `iconv`, two patches | The file isn't here |
+| CVE-2026-107891 | `regcomp`, two patches | Applied: https://www.openwall.com/lists/musl/2026/10/21/1/1 and https://www.openwall.com/lists/musl/2026/12/29/1/1 |
+| CVE-2026-6042 | `iconv` | Applied in `library/c/adapted/iconv.c`, with the new `gb18030utf.h`: https://www.openwall.com/lists/musl/2026/04/03/2/1 |
+| CVE-2025-26519 | `iconv`, two patches | Applied in the same file: https://www.openwall.com/lists/musl/2025/02/13/1/1 and https://www.openwall.com/lists/musl/2025/02/13/1/2 |
 | OVE-20261229-0001 | `if_nameindex`, `getifaddrs` | The files aren't here |
