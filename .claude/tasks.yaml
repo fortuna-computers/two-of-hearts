@@ -207,6 +207,10 @@
           planned: true
           model: sonnet
           needs: ["9.1.12"]
+        - id: "9.1.15"
+          title: "`base2h`: a function that says that a program started with the kernel's call is a child too, for `waitpid` of the POSIX library"
+          designed: true
+          design: .claude/modules/kernel/posix.md
     - id: "9.3"
       title: "C compiler"
     - id: "9.4"
