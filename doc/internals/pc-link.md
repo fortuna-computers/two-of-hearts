@@ -123,7 +123,10 @@ depends on the side:
   may come before it.
 - The board's side drops it, because there text is keys for kshell.
 
-After that, what arrives is text again.
+After that, what arrives is text again. But on the board's side, after a piece that was too long,
+all up to the next zero is dropped, and that zero may be the start of a packet. Lost bytes may
+have joined two packets, and then this is the rest of the second, where a byte `1c` would open
+kshell. If that zero was lost too, 100 ms of silence end the dropping.
 
 One lost byte costs at most one packet. If it is the zero that ends a packet, and another
 packet comes right behind, the first one is good, and the second is taken for text: its first
@@ -630,7 +633,7 @@ where it is while the reader is used.
   arrived, during the two calls below. What they get is only valid during the call. The data
   isn't aligned. A stretch may be a part of a line, or of a character.
 - `saves_text`: whether the text after a broken packet is handed over: `true` for the PC's
-  side.
+  side. With `false`, what follows a piece that was too long is dropped too, up to the next zero.
 - `context`: given to both.
 
 The field `damaged` of the reader counts the broken packets.
@@ -655,8 +658,8 @@ void packet_reader_quiet(PacketReader *r, uint64_t now_us);
 ```
 
 Tells the reader that nothing more had arrived by `now_us`. Only here is a piece given up for
-silence, 100 ms (`PACKET_QUIET_US`) after the last bytes. Until it is called, text that follows a lone zero is not
-handed over.
+silence, 100 ms (`PACKET_QUIET_US`) after the last bytes, and only here does silence end the dropping after a piece
+that was too long. Until it is called, text that follows a lone zero is not handed over.
 
 ## connection.h
 

@@ -424,6 +424,68 @@ static void test_long_report(void)
     mem_free(all);
 }
 
+/* Two packets of the largest size, which a loss joined: the zeros between them are gone. The rest of
+ * the second has bytes 1c, Ctrl-\. The third is whole. */
+static void put_joined(void)
+{
+    clear();
+    fill(NO_ZEROS, PACKET_DATA_MAX);
+    want(0, 7, 0, 0, b->data, PACKET_DATA_MAX);
+    want(1, 7, 1, 0, b->data, PACKET_DATA_MAX);
+    want(2, 4, 2, 0, "whole", 5);
+    put_packet(&b->wanted[0]);
+    b->line_size -= 1;
+    size_t second = b->line_size;
+    put_packet(&b->wanted[1]);
+    b->line_size--;
+    memmove(b->line + second, b->line + second + 1, b->line_size - second);
+}
+
+static void test_joined(void)
+{
+    static const size_t at_once[] = { SIZE_MAX / 2, 1, 7 };
+
+    put_joined();
+    CHECK(b->line_size > PACKET_SIZE_MAX);
+    CHECK(memchr(b->line + PACKET_SIZE_MAX, 0x1c, b->line_size - PACKET_SIZE_MAX) != NULL);
+    for (size_t i = 0; i < sizeof at_once / sizeof at_once[0]; i++) {
+        put_joined();
+        put_packet(&b->wanted[2]);
+        restart(&dropper);
+        read_line(at_once[i]);
+        CHECK(got("c", "") && b->reader.damaged == 1);
+        packet_reader_add(&b->reader, "keys", 4, 0);
+        CHECK(got("c-", "keys"));
+
+        /* The PC's side hands the rest over. */
+        restart(&saver);
+        read_line(at_once[i]);
+        CHECK(strcmp(b->order, "-c") == 0 && memchr(b->text, 0x1c, b->text_size) != NULL);
+    }
+
+    /* The zero that ends the second is lost too: silence ends the dropping. */
+    put_joined();
+    b->line_size--;
+    restart(&dropper);
+    read_line(1);
+    packet_reader_add(&b->reader, "\x1c", 1, 0);
+    packet_reader_quiet(&b->reader, 99 * MS);
+    packet_reader_add(&b->reader, "\x1c", 1, 99 * MS);
+    CHECK(got("", ""));
+    packet_reader_quiet(&b->reader, 199 * MS);
+    packet_reader_add(&b->reader, "\x1c", 1, 200 * MS);
+    CHECK(got("-", "\x1c") && b->reader.damaged == 1);
+
+    /* A piece that was given up for silence drops nothing of what comes after it. */
+    clear();
+    put_half();
+    restart(&dropper);
+    read_line(1);
+    packet_reader_quiet(&b->reader, 100 * MS);
+    packet_reader_add(&b->reader, "\x1c", 1, 101 * MS);
+    CHECK(got("-", "\x1c"));
+}
+
 static void test_quiet(void)
 {
     /* A pause that nobody saw as silence. */
@@ -505,6 +567,7 @@ void kernel_main(void)
         test_lost_zeros();
         test_half();
         test_long_report();
+        test_joined();
         test_quiet();
         test_wrong();
         mem_free(b);

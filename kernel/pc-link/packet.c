@@ -191,17 +191,22 @@ void packet_reader_add(PacketReader *r, const void *bytes, size_t size, uint64_t
         const uint8_t *zero = memchr(next, 0, (size_t)(end - next));
         size_t length = (size_t)((zero ? zero : end) - next);
 
-        if (!r->in_piece) {
+        if (r->dropping) {
+            r->dropping = zero == NULL;
+            r->in_piece = zero != NULL; /* it may be the start of a packet */
+        } else if (!r->in_piece) {
             hand_text(r, next, length);
             r->in_piece = zero != NULL;
         } else {
             size_t room = sizeof r->piece - r->size;
 
-            if (length >= room) { /* the rest, zero included, is seen again as text */
+            if (length >= room) { /* the rest, zero included, is seen again: as text, or dropped */
                 memcpy(r->piece + r->size, next, room);
                 r->size += room;
                 next += room;
                 give_up_piece(r);
+                /* Lost bytes may have joined two packets: then it is the rest of the second. */
+                r->dropping = !r->user->saves_text;
                 continue;
             }
             memcpy(r->piece + r->size, next, length);
@@ -215,6 +220,9 @@ void packet_reader_add(PacketReader *r, const void *bytes, size_t size, uint64_t
 
 void packet_reader_quiet(PacketReader *r, uint64_t now_us)
 {
-    if (r->in_piece && now_us >= r->last_us + PACKET_QUIET_US)
+    if (now_us < r->last_us + PACKET_QUIET_US)
+        return;
+    if (r->in_piece)
         give_up_piece(r);
+    r->dropping = false; /* its zero was lost too */
 }

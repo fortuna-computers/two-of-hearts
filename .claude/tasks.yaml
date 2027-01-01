@@ -51,14 +51,6 @@
           title: "The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector"
           designed: true
           needs_user: "Andre must be there: to choose between the ML2032 cell and the DS3231 module and buy it, to connect it to the board, and to cut the power for real and turn it on again, which no script can do"
-- id: "3"
-  title: PC link and test tools
-  subtasks:
-    - id: "3.11"
-      title: "The board drops the rest of a packet after a piece that was given up, so kshell doesn't open by itself"
-      designed: true
-      planned: true
-      model: opus
 - id: "5"
   title: Kernel drivers (ESP32-P4) and interfaces
   subtasks:

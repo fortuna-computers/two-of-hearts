@@ -1115,3 +1115,10 @@
   title: "A `/dev` that Andre starts goes first for the board, ahead of the queue's sessions"
   parent: "2"
   done: 2026-12-31
+- id: "3.11"
+  title: "The board drops the rest of a packet after a piece that was given up, so kshell doesn't open by itself"
+  parent: "3"
+  done: 2026-12-31
+- id: "3"
+  title: PC link and test tools
+  done: 2026-12-31
