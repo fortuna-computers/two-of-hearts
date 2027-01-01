@@ -28,3 +28,8 @@ Nothing is built yet, except `library/beep.c`. 9.1.1 begins the map, and each ta
 - **2026-12-31, How `base2h` reads `signals`, from planning (9.1.4).** (Claude, in the plan; not discussed.)
   - One thread at a time reads the stream; the others that wait are woken by it, each through a stream of its own. Why: a message that one thread takes for another must not be missed.
   - Once a function was given to `b2h_signal_on`, only that interruption reads. Then `b2h_signal_read` is `ERROR_BAD_REQUEST`. Why: a function that interrupts can't share a lock, nor ask for memory.
+- **2026-12-31, `getenv`, `setenv` and `environ` are in `base2h.1` (9.1.3).** (Andre, Claude's pick.) With `putenv`, `unsetenv` and `clearenv`, all musl's code; `b2h_program_env` and `b2h_program_set_env` are a thin layer on them. Why: ported programs use these names, and some replace `environ` itself, so both ways must see one list; `base2h` is built before `core.1` and can't take them from it. The cost: `base2h.1` exports a few names without `b2h_`, as `res2h.1` does with `strlen`. Rejected: only `environ` here and the functions in `core.1`, two pieces of code that change one list and must agree on who frees what.
+- **2026-12-31, The program and its folders, from planning (9.1.3).** (Claude, in the plan; not discussed.)
+  - Variables and current folder have no lock. Why: as in POSIX; a text that was given out couldn't be protected anyway.
+  - The current folder keeps the names of the links that led to it, and `..` looks only at the text. Why: as the kernel reads paths.
+  - Opening a file as a folder is always `ERROR_FILE_NOT_FOLDER`. Why: the kernel would read the file as a database, and say that its text is bad.
