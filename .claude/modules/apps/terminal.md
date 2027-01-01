@@ -1,6 +1,6 @@
 # `terminal`: shows a program and gives it the keys
 
-What it is and why: `design.md` "Terminal". Three tasks: the core (7.30.1, built), the program (7.30.2), and the last 1,000 lines with the mouse (7.30.3).
+What it is and why: `design.md` "Terminal". Three tasks: the core (7.30.1, built), the program (7.30.2, built), and the last 1,000 lines with the mouse (7.30.3).
 
 ## Code map
 
@@ -34,4 +34,10 @@ Those of the whole terminal are in `design.md` "Terminal".
   - Without memory, `terminal_create` comes back from inside libvterm with `longjmp`, and a resize takes all that it needs before it begins. Why: libvterm never looks whether it got memory.
   - A 24-bit color becomes one of 16 to 255. Why: the first 16 are different in each terminal.
   - Bold is bright also for the ink of who chose no color, and hidden text is spaces.
+- **2027-01-01, Small choices of the program (7.30.2).** (Claude's, not discussed.)
+  - The text mode goes on only after the program started. Why: one that can't start leaves the screen as it was, and only an error.
+  - After the program's end at most 4 KB are read, what the pty holds. Why: what it left running may write for ever, and the terminal would never end.
+  - What a key sends goes to the pty in one write. Why: a program that reads each key would otherwise find half of an arrow.
+  - Without memory for another size, the terminal goes on with the old one. Why: the program in it isn't lost.
+- **The program on the Nano** (2027-01-01, 135x36): 1 MB of lines takes 6.8 s, drawn 38 times per second; 744 KB of memory with the core.
 - **Measured on the Nano** (2027-01-01, 135x36): 448 KB of memory; 236 KB/s of plain lines, 180 of colored ones, 1,091 without scrolling; 2.1 ms to read all the cells. Scrolling costs most: libvterm moves all of its screen for each line.
