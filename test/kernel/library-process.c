@@ -18,7 +18,7 @@ void kernel_main(void)
     for (int i = 0; i < 2; i++) { /* the second time, all has been there once */
         size_t before = settled_memory();
 
-        for (const char *letter = "e\0m\0p\0i\0s\0u\0r\0d\0"; *letter; letter += 2)
+        for (const char *letter = "e\0m\0a\0p\0i\0s\0u\0r\0d\0A\0"; *letter; letter += 2)
             check_works(letter, "1", NULL);
         if (i > 0)
             check_memory(before);

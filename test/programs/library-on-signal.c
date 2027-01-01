@@ -53,7 +53,7 @@ static void only_once(const B2hSignal *signal)
         wrong = __LINE__;
 }
 
-static volatile int inside, started_inside;
+static volatile int inside, started_inside, added_inside;
 
 /* No limit counts here, or it would never return. */
 static void wait_inside(const B2hSignal *signal)
@@ -73,6 +73,10 @@ static void wait_inside(const B2hSignal *signal)
     if (b2h_process_start(CHILD, args, NULL, NULL, NULL, &number) != OK)
         wrong = __LINE__;
     started_inside = number;
+    if (start_untold("r", "4", &number) != OK || b2h_process_add_child(number) != OK ||
+        b2h_process_add_child(number) != ERROR_BAD_REQUEST)
+        wrong = __LINE__;
+    added_inside = number;
 }
 
 /* ---- Help ---- */
@@ -204,6 +208,7 @@ static int wait_in_function(void)
     NEED(b2h_signal_on(wait_inside) == OK && send_soon("stop", &sender) == OK);
     calculate_until(&stops, 1);
     NEED(wrong == 0 && ended_at_last(sender, B2H_FINISHED, 0) && ended_at_last(started_inside, B2H_FINISHED, 6));
+    NEED(ended_at_last(added_inside, B2H_FINISHED, 4));
     NEED(b2h_process_end(sleeper) == OK && ended_at_last(sleeper, B2H_STOPPED, 0));
     return wrong;
 }

@@ -57,8 +57,6 @@ static int ends(void)
 /* More than the entries kept ready, started without the library too. */
 static int many(void)
 {
-    const char *args[] = { "library-child", "r", "9", NULL };
-    const ProcessDescription other = { .path = CHILD, .args = args };
     enum { COUNT = 20 };
     int numbers[COUNT], unknown;
 
@@ -66,11 +64,66 @@ static int many(void)
         NEED(start("r", "3", &numbers[i]) == OK);
     for (int i = COUNT - 1; i >= 0; i--)
         NEED(ended(numbers[i], B2H_FINISHED, 3));
-    NEED(process_start(&other, &unknown) == OK);
+    NEED(start_untold("r", "9", &unknown) == OK);
     for (int i = 0; b2h_process_wait(unknown, NULL, 0) == ERROR_NOT_FOUND; i++) {
         NEED(i < SOON / 5);
         sleep_ms(5);
     }
+    NEED(b2h_process_wait(0, NULL, 0) == ERROR_NOT_FOUND);
+    return 0;
+}
+
+/* Until it isn't in /proc: its end was sent before that. */
+static bool is_gone(int number)
+{
+    Error e = OK;
+
+    for (int i = 0; i < SOON / 5 && e == OK; i++) {
+        e = b2h_process_continue(number);
+        if (e == OK)
+            sleep_ms(5);
+    }
+    return e == ERROR_FILE_NOT_FOUND || e == ERROR_GONE;
+}
+
+static bool any_ended(int number, B2hEndHow how, int result)
+{
+    B2hEnd end;
+
+    return b2h_process_wait(0, &end, SOON) == OK && end.number == number && end.how == how && end.result == result;
+}
+
+static bool change_is(int number, B2hChangeType type)
+{
+    B2hChange change;
+
+    return b2h_process_wait_change(0, &change, SOON) == OK && change.type == type && change.end.number == number;
+}
+
+/* Started without the library, which is then told. */
+static int adding(void)
+{
+    int a, b;
+
+    NEED(b2h_process_add_child(0) == ERROR_BAD_REQUEST && b2h_process_add_child(-1) == ERROR_BAD_REQUEST);
+    NEED(start("w", NULL, &a) == OK && b2h_process_add_child(a) == ERROR_BAD_REQUEST);
+    NEED(b2h_process_end(a) == OK && ended(a, B2H_STOPPED, 0));
+
+    /* Told before its end. */
+    NEED(start_untold("w", NULL, &a) == OK && b2h_process_wait(0, NULL, 0) == ERROR_NOT_FOUND);
+    NEED(b2h_process_add_child(a) == OK && b2h_process_add_child(a) == ERROR_BAD_REQUEST);
+    NEED(b2h_process_wait(0, NULL, 0) == ERROR_TIME_LIMIT && b2h_process_wait(a, NULL, 0) == ERROR_TIME_LIMIT);
+    NEED(b2h_process_pause(a) == OK && change_is(a, B2H_CHILD_PAUSED));
+    NEED(b2h_process_continue(a) == OK && change_is(a, B2H_CHILD_CONTINUED));
+    NEED(b2h_process_end(a) == OK && any_ended(a, B2H_STOPPED, 0));
+    NEED(start_untold("r", "8", &a) == OK && b2h_process_add_child(a) == OK && ended(a, B2H_FINISHED, 8));
+    NEED(b2h_process_wait(a, NULL, 0) == ERROR_NOT_FOUND);
+
+    /* Told after it, which keeps its place before one that ended later. */
+    NEED(start_untold("r", "7", &a) == OK && is_gone(a) && b2h_process_wait(0, NULL, 0) == ERROR_NOT_FOUND);
+    NEED(start("r", "6", &b) == OK && is_gone(b) && b2h_process_wait(NOBODY, NULL, 0) == ERROR_NOT_FOUND);
+    NEED(b2h_process_add_child(a) == OK && b2h_process_add_child(a) == ERROR_BAD_REQUEST);
+    NEED(any_ended(a, B2H_FINISHED, 7) && any_ended(b, B2H_FINISHED, 6));
     NEED(b2h_process_wait(0, NULL, 0) == ERROR_NOT_FOUND);
     return 0;
 }
@@ -119,13 +172,6 @@ static bool next_is(B2hSignalType type, int number)
     B2hSignal s;
 
     return b2h_signal_read(&s, SOON) == OK && s.type == type && s.child.number == number && s.sender == 0;
-}
-
-static bool change_is(int number, B2hChangeType type)
-{
-    B2hChange change;
-
-    return b2h_process_wait_change(0, &change, SOON) == OK && change.type == type && change.end.number == number;
 }
 
 static int stopping(void)
@@ -244,18 +290,23 @@ static void wait_in_thread(void *data)
 }
 
 /* The memory of a thread that has just ended may take a moment to come back. */
-static bool wait_apart(Waiting *w)
+static bool start_apart(void (*run)(void *), void *data)
 {
     int number;
 
     for (int i = 0; i < 100; i++) {
-        Error e = thread_start("waits", wait_in_thread, w, 16384, &number);
+        Error e = thread_start("apart", run, data, 16384, &number);
 
         if (e != ERROR_NO_MEMORY)
             return e == OK;
         sleep_ms(5);
     }
     return false;
+}
+
+static bool wait_apart(Waiting *w)
+{
+    return start_apart(wait_in_thread, w);
 }
 
 static bool all_done(int count)
@@ -313,6 +364,80 @@ static int different_waits(void)
     return 0;
 }
 
+#define ADDED 20
+
+typedef struct {
+    int numbers[ADDED];
+    int line; /* of the first error */
+} Several;
+
+static int add_several(int *numbers)
+{
+    for (int i = 0; i < ADDED; i++) {
+        NEED(start_untold("r", "2", &numbers[i]) == OK);
+        if (i % 2) { /* the one that waits has read its end; also of the last, after which nothing else wakes it */
+            NEED(is_gone(numbers[i]));
+            sleep_ms(5);
+        }
+        NEED(b2h_process_add_child(numbers[i]) == OK);
+    }
+    return 0;
+}
+
+/* Without a limit: a wait that nobody wakes would find the end when its limit comes. */
+static int take_several(int *numbers)
+{
+    for (int i = 0; i < ADDED; i++) {
+        B2hEnd end;
+
+        NEED(b2h_process_wait(0, &end, FOREVER) == OK && end.how == B2H_FINISHED && end.result == 2);
+        numbers[i] = end.number;
+    }
+    return 0;
+}
+
+static void add_in_thread(void *data)
+{
+    Several *s = data;
+
+    s->line = add_several(s->numbers);
+    __atomic_add_fetch(&done, 1, __ATOMIC_SEQ_CST);
+}
+
+static void take_in_thread(void *data)
+{
+    Several *s = data;
+
+    s->line = take_several(s->numbers);
+    __atomic_add_fetch(&done, 1, __ATOMIC_SEQ_CST);
+}
+
+/* One thread waits for any child while another starts and adds them: each end comes once. */
+static int adding_apart(void)
+{
+    int sleeper; /* so that there is always a child */
+
+    NEED(start("w", NULL, &sleeper) == OK);
+    for (int main_adds = 0; main_adds < 2; main_adds++) {
+        Several here = { 0 }, apart = { 0 };
+
+        __atomic_store_n(&done, 0, __ATOMIC_SEQ_CST);
+        NEED(start_apart(main_adds ? take_in_thread : add_in_thread, &apart));
+        here.line = main_adds ? add_several(here.numbers) : take_several(here.numbers);
+        NEED(all_done(1) && here.line == 0 && apart.line == 0);
+        for (int i = 0; i < ADDED; i++) {
+            int times = 0;
+
+            for (int j = 0; j < ADDED; j++)
+                times += here.numbers[i] == apart.numbers[j];
+            NEED(times == 1);
+        }
+        NEED(b2h_process_wait(0, NULL, 0) == ERROR_TIME_LIMIT);
+    }
+    NEED(b2h_process_end(sleeper) == OK && ended(sleeper, B2H_STOPPED, 0));
+    return 0;
+}
+
 /* ---- */
 
 /* This program's own `shared`: the library leaves no names there. */
@@ -337,6 +462,8 @@ static int run(char letter, int times)
     switch (letter) {
     case 'e': return ends();
     case 'm': return many();
+    case 'a': return adding();
+    case 'A': return adding_apart();
     case 'p': return pipes();
     case 'i': return inherits();
     case 's': return stopping();

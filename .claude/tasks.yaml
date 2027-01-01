@@ -215,17 +215,6 @@
 - id: "9"
   title: C compiler and SDK
   subtasks:
-    - id: "9.1"
-      title: "Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler; and under it the resource library, which opens anything by its path"
-      designed: true
-      design: .claude/design.md
-      subtasks:
-        - id: "9.1.15"
-          title: "`base2h`: a function that says that a program started with the kernel's call is a child too, for `waitpid` of the POSIX library"
-          designed: true
-          planned: true
-          model: opus
-          design: .claude/modules/kernel/posix.md
     - id: "9.3"
       title: "C compiler"
     - id: "9.4"

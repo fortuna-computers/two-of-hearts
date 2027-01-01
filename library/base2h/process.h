@@ -44,6 +44,10 @@ Error b2h_process_wait(int number, B2hEnd *end, uint32_t limit_ms);
 /* The same, and also until it is paused or continued. */
 Error b2h_process_wait_change(int number, B2hChange *change, uint32_t limit_ms);
 
+/* A program that this one started with the kernel's call is from now on a child for the two functions above. Call it
+ * right after the start, once. ERROR_BAD_REQUEST: under 1, or it is a child already. ERROR_NO_MEMORY. */
+Error b2h_process_add_child(int number);
+
 Error b2h_process_stop(int number);     /* asks, as b2h_signal_send of "stop" */
 Error b2h_process_end(int number);      /* by force; it may still be ending on return */
 Error b2h_process_pause(int number);    /* OK also if it is paused already */

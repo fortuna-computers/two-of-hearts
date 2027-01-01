@@ -19,6 +19,7 @@ folder in [`/proc`](../internals/process.md#in-proc). Any thread may use these f
 - [b2h_process_start](#b2h_process_start)
 - [b2h_pipe_create](#b2h_pipe_create)
 - [b2h_process_wait](#b2h_process_wait), [b2h_process_wait_change](#b2h_process_wait_change)
+- [b2h_process_add_child](#b2h_process_add_child)
 - [b2h_process_stop, _end](#b2h_process_stop-_end)
 - [b2h_process_pause, _continue](#b2h_process_pause-_continue)
 
@@ -71,7 +72,8 @@ end open any more, and the program that created the pipe counts too. See the [ex
 
 ## Waiting for the children
 
-The programs that this one started are its children. Each end is given once, to one thread, whether it comes before or
+The programs that this one started with `b2h_process_start` are its children, and those that it
+[added](#b2h_process_add_child). Each end is given once, to one thread, whether it comes before or
 during the wait. So a child that nobody waits for leaves a few bytes in this program until it ends.
 
 - **"stop" while it waits ends this program**, as it does to one that doesn't wait, so Ctrl-C works. It is not so once the
@@ -141,6 +143,36 @@ Error b2h_process_wait_change(int number, B2hChange *change,
 
 As `b2h_process_wait`, but also returns when a child was paused or continued, by whomever. In `end`, `number` is always
 filled in, and the rest only if it ended. If several things happened to one child since the last time, only the last is given.
+
+## b2h_process_add_child
+
+### Synopsis
+
+```c fragment
+Error b2h_process_add_child(int number);
+```
+
+### Description
+
+Makes a child of a program that this one started with the [kernel's own call](../internals/process.md#process_start_from), so
+that the two functions above wait for it as for any other. Call it once, right after the start. It may have ended
+already: its end isn't lost.
+
+It is for libraries that start programs in their own way. What `b2h_process_start` started is a child already.
+
+### Return value
+
+- `OK`
+- `ERROR_BAD_REQUEST`: a number under 1, or it is a child already.
+- `ERROR_NO_MEMORY`
+
+### Notes
+
+- Until it is added, a wait for any child passes over it. A wait for its own number gives its end, and then it must not
+  be added any more.
+- Of the programs that end before they are added, the library has room for 16 at once; the end of a further one may be lost,
+  which the log says.
+- It doesn't check that this program started it. The end of another program never comes.
 
 ## b2h_process_stop, _end
 

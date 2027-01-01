@@ -1266,3 +1266,11 @@
   title: "PC tool: screenshots, from `/dev/screen/screenshot`"
   parent: "14"
   done: 2027-01-01
+- id: "9.1.15"
+  title: "`base2h`: a function that says that a program started with the kernel's call is a child too, for `waitpid` of the POSIX library"
+  parent: "9.1"
+  done: 2027-01-01
+- id: "9.1"
+  title: "Our own C library, for the programs written for this system: what `unistd.h` and its companions do in POSIX, but simpler; and under it the resource library, which opens anything by its path"
+  parent: "9"
+  done: 2027-01-01

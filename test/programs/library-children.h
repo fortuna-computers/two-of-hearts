@@ -53,6 +53,15 @@ static inline Error start(const char *letter, const char *more, int *number)
     return start_with(letter, more, NULL, NULL, NULL, number);
 }
 
+/* With the kernel's call, so the library isn't told. */
+static inline Error start_untold(const char *letter, const char *more, int *number)
+{
+    const char *args[] = { "library-child", letter, more, NULL };
+    const ProcessDescription program = { .path = CHILD, .args = args };
+
+    return process_start(&program, number);
+}
+
 static inline bool ended(int number, B2hEndHow how, int result)
 {
     B2hEnd end;

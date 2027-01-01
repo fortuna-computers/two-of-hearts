@@ -81,7 +81,8 @@ static bool queue_take(B2hSignal *signal)
 
 struct Child {
     Child *next;
-    bool news; /* `last` wasn't given yet */
+    bool known; /* false: the program hasn't said that it is a child, and this is its end */
+    bool news;  /* `last` wasn't given yet */
     B2hChange last;
 };
 
@@ -158,9 +159,26 @@ static void add_last(Child *child)
 
 void child_started(Child *child, int number)
 {
+    child->known = true;
     child->news = false;
     child->last = (B2hChange){ .end.number = number };
     add_last(child);
+}
+
+static Child *find_child(int number)
+{
+    for (Child *c = children; c; c = c->next)
+        if (c->last.end.number == number)
+            return c;
+    return NULL;
+}
+
+static bool any_unknown(void)
+{
+    for (const Child *c = children; c; c = c->next)
+        if (!c->known)
+            return true;
+    return false;
 }
 
 static Child *remove_child(int number)
@@ -188,6 +206,7 @@ static void child_changed(const B2hChange *change)
             log_line("the end of a program that this one started is lost: no memory", NULL);
             return;
         }
+        child->known = false;
     }
     child->news = true;
     child->last = *change;
@@ -339,9 +358,9 @@ static Error wait_more(bool in_main, uint32_t limit_ms)
     Waiter *waiter = NULL;
     Error e;
 
-    /* The main thread alone never needs a stream to be woken. Another one that reads does: b2h_signal_on may take the
-     * reading away from it. */
-    if (!reads || !in_main) {
+    /* The main thread that reads needs no stream to be woken, unless another thread may still add a child whose end it
+     * has read. Another thread that reads does: b2h_signal_on may take the reading away from it. */
+    if (!reads || !in_main || any_unknown()) {
         waiter = waiter_begin(&signals);
         if (!waiter) {
             library_unlock();
@@ -425,7 +444,8 @@ static Error look_child(void *data)
     Error e = ERROR_NOT_FOUND;
 
     for (Child *c = children; c; c = c->next) {
-        if (wanted->number != 0 && wanted->number != c->last.end.number)
+        /* One that isn't known is left for the thread that started it, which is about to say so. */
+        if (wanted->number == 0 ? !c->known : wanted->number != c->last.end.number)
             continue;
         e = ERROR_TIME_LIMIT;
         if (!c->news || (c->last.type != B2H_CHILD_ENDED && !wanted->changes))
@@ -456,6 +476,31 @@ Error b2h_process_wait_change(int number, B2hChange *change, uint32_t limit_ms)
 
     if (e == OK && change)
         *change = wanted.found;
+    return e;
+}
+
+Error b2h_process_add_child(int number)
+{
+    Error e = OK;
+
+    if (number < 1)
+        return ERROR_BAD_REQUEST;
+    children_prepare();
+    library_lock();
+
+    Child *child = find_child(number);
+
+    if (child && child->known) {
+        e = ERROR_BAD_REQUEST;
+    } else if (child) {
+        child->known = true;
+        waiters_wake(&signals); /* who waits for any child can have its end now */
+    } else if ((child = child_new())) {
+        child_started(child, number);
+    } else {
+        e = ERROR_NO_MEMORY;
+    }
+    library_unlock();
     return e;
 }
 
