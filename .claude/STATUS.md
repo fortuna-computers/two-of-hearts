@@ -21,7 +21,6 @@ Short on purpose: it is read at the start of every session. It says where the pr
 
 ## Watch out
 - **A fresh checkout doesn't build** (seen 2027-01-01): 10.4's `.mod` files of `test/sound-files/` aren't in git, since `.gitignore` has `*.mod*` (OPEN_QUESTIONS).
-- **`make test-small` has 921 bytes left** of its 165 KB, until 7.34 (small, ready for `/dev`) makes the budget 260 KB, as Andre decided.
 - On the Nano kshell sometimes opens by itself about 1 s after the start, and a user test that runs alone then hangs: `scripts/pc-link.py --nano kshell exit`, or a reset, frees it (OPEN_QUESTIONS).
 - `user/programs` hangs now and then on the board: run it again (OPEN_QUESTIONS).
 - `screen` fails in most runs of `make test-threads` (OPEN_QUESTIONS).
