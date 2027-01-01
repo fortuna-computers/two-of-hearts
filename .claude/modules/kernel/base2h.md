@@ -24,6 +24,8 @@ Of `base2h`, the program itself, starting programs, folders, links, the keyboard
   - The handles are `b2h_bluetooth_search_handle` and `b2h_bluetooth_pair_handle`. The second may be ready for a change that isn't a new step. Why: named as the others; a subscription tells of any change of the entry.
   - An address that isn't one is `ERROR_BAD_REQUEST`. Why: the library makes a key of it, so it checks it first.
   - Wi-Fi and Bluetooth share the wait for a subscription's messages (`changes.c`).
+- **2027-01-01, Adding a child, what the plan didn't say (9.1.15).** (Claude.)
+  - The main thread that reads `signals` takes a stream to be woken by while it has read the end of a program that isn't added yet. Why: another thread may add that program, and the main one would sleep on. Otherwise it takes none, so a program with one thread pays nothing.
 - **2027-01-01, Taking what was given, what the plan didn't say (7.32.2).** (Claude.)
   - `b2h_network_take` asks for memory before it opens the path. Why: with none, what was given stays.
   - A connection whose entry has a name too long for the path of its `settings` is `ERROR_WRONG_TYPE`. Why: it can't be used, as one whose path doesn't fit.
