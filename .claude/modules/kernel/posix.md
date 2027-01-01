@@ -360,6 +360,13 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `abort` does what `a_crash` does, without calling it. Why: the log then says `in abort`; it has only the innermost function.
   - The functions of `libgcc.a` for `long double` get other names in the `Makefile` (`LONG_DOUBLE`), and `library/c/long-double.c` exports them. Why: there they are hidden, and the linker can't export them as they are. For 8.2.6 too.
   - `core.1` also has `wmemchr` and `wmemset`. Why: `wcsnlen` and `wcsncpy` call them.
+- **2027-01-01, Time and the locale, as built (8.2.4).** (Claude.)
+  - The clocks are read through `base2h`. Why: it already keeps `/dev/clock` open for all threads, so no lock is needed.
+  - Summer time without its dates has those of the United States, as in glibc. Why: musl's code makes it all year.
+  - A time zone that the kernel refuses is UTC in programs too. Why: both must show the same time.
+  - `clock_nanosleep` until a date looks at the clock each second. Why: the date may be set meanwhile.
+  - `uselocale` gives the one locale, never `LC_GLOBAL_LOCALE`. Why: its result is then right for every function that takes one.
+  - What standard C has is listed in `test/pc/c17-functions.txt`, from N1570 (C11): C17 added no function.
 - **2027-01-01, Small choices of `math.1` (8.2.5).** (Claude.)
   - The processor's file of `fenv.h` is in `core.1`. Why: `lrint`, `nearbyint` and `fmaf` ask it for the marks and the rounding, and 8.2.4 planned `fenv.h` there.
   - Of the files for one processor, only those that differ from the general ones are brought.
