@@ -29,7 +29,7 @@ The module `ipc` (tasks 7.6.1, 7.6.2 and 7.33): the names and owners of the stre
 
 ## Giving something open to a running program (7.32)
 
-Built in the kernel (7.32.1; `doc/internals/ipc.md`); our libraries are 7.32.2. A program gives a stream, block or database that it has open to another that already runs, by putting it in a `shared` folder. Here a server hands a visitor to a worker, program 20:
+Built, in the kernel and in our libraries (`doc/internals/ipc.md`). A program gives a stream, block or database that it has open to another that already runs, by putting it in a `shared` folder. Here a server hands a visitor to a worker, program 20:
 
 ```
 server 12                                                worker 20
