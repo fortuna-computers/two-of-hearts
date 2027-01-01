@@ -46,3 +46,4 @@ How it behaves: `doc/internals/init.md`.
     - If it can't be created or used (a read-only or full card, a file with the name), the folder is `/sd`, then `/`, and the reason goes only to the log. Why: the computer still works.
     - `HOME` is `/home` also without a card. Why: programs that already run find it once a card with a home is in.
     - The new home is empty.
+- **2027-01-01, The home folder, as built (11.9.3).** (Claude's, not discussed.) An error of creating `/sd/home` is logged only if it isn't there afterwards. Why: a read-only card answers "read-only", not "exists", also for a folder that is there.
