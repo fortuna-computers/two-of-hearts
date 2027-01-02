@@ -59,3 +59,8 @@ Our changes in sbase:
   - Ctrl-C, "stop" and `SIGHUP` remove the half-written file. Why: it would look like a good one, and block the next try.
   - `-f` passes on what isn't compressed only with `-c`, as GNU's. Why: Ace's `gunzip -f` would rename any file that ends with `.gz`.
   - zlib's checksum has one small table in place of five (`Z_TESTW=0`), and only what `gzip` uses of zlib is linked. Why: the flash: 4.5 KB less, and no slower on the Nano.
+- **2027-01-02, Our own small tools, as built (8.4.3).** (Claude.) Sizes: `reports/8.4.3.md`.
+  - `file` finds the mark of our programs and libraries through the ELF table of segments, beyond the 4 KB that it looks at. Why: the Nano's linker writes it after the code. Only the board showed that, so its smoke test has a line for it.
+  - `stat` shows all that the folder tells of a thing, in its order. Why: a new value then shows by itself.
+  - `base64 -d` refuses a text that ends without its `=`, after writing what it had decoded. Why: it may have been cut.
+  - A reader that had enough, as `head`, gives the result 1, without a message. Why: not all was written, and nobody needs to hear of it.
