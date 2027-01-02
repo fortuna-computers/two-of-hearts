@@ -1447,3 +1447,7 @@
   title: "Emulator: the game mode, 320x240 at 2x, and the game rectangle, for a game in a window"
   parent: "14"
   done: 2027-01-02
+- id: "3.12"
+  title: "Run the full battery and analyze how the board's tests can stay under 5 minutes: which stay, which go to the emulator only"
+  parent: "3"
+  done: 2027-01-02

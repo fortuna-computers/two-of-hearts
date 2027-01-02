@@ -54,11 +54,33 @@
 - id: "3"
   title: PC link and test tools
   subtasks:
-    - id: "3.12"
-      title: "Run the full battery and analyze how the board's tests can stay under 5 minutes: which stay, which go to the emulator only"
+    - id: "3.13"
+      title: "Tests run on the board only with a mark, `board` or `by-name` in `test/tests.txt`, `@on_board` or `@by_name` in `test/user/`, and a run over the limit names its slowest tests (`.claude/reports/3.12.md`, \"How new tests don't make it grow back\")"
       designed: true
       planned: true
       model: opus
+      needs_user: "Andre approves or changes the proposal of `.claude/reports/3.12.md` first"
+    - id: "3.14"
+      title: "Step 1 of `.claude/reports/3.12.md`: the tests of plain logic leave the board, with smoke tests in their place"
+      designed: true
+      planned: true
+      model: opus
+      needs: ["3.13"]
+      needs_user: "Andre approves or changes the proposal of `.claude/reports/3.12.md` first"
+    - id: "3.15"
+      title: "Step 2 of `.claude/reports/3.12.md`: crash cases and measurements run only by name, and tests of drivers get shorter"
+      designed: true
+      planned: true
+      model: opus
+      needs: ["3.14"]
+      needs_user: "Andre approves or changes the proposal of `.claude/reports/3.12.md` first"
+    - id: "3.16"
+      title: "Steps 3 and 4 of `.claude/reports/3.12.md`: what else leaves the board, and a battery that measures the rest, with Wi-Fi"
+      designed: true
+      planned: true
+      model: opus
+      needs: ["3.15"]
+      needs_user: "Andre approves or changes the proposal of `.claude/reports/3.12.md` first"
 - id: "5"
   title: Kernel drivers (ESP32-P4) and interfaces
   subtasks:
