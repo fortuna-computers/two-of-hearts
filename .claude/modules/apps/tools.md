@@ -16,3 +16,9 @@ What they do: `doc/user/tools.md`. How they are built and tested: `doc/internals
 | `test/tools-linux.c` | Linked into the tools that the PC runs: UTF-8, as here |
 
 ## Decisions
+
+- **2027-01-02, sbase, as built (8.4.1).** (Claude.) Sizes and times: `reports/8.4.1.md`.
+  - The lines of a table run as one script on each side. Why: a start from the PC takes ten times as long as one from `sh`: 12 s in place of 57. The cost: a line that ends the script, such as one with `exit`, can't be in a table.
+  - The tools for the PC's Linux call `setlocale`, in `test/tools-linux.c`. Why: here text is always UTF-8, and glibc without it takes each byte for a character. Rejected: a list of lines that differ, which would test less.
+  - `text.1` and `math.1` are linked with `--as-needed`, as `core.1`. Why: a tool then loads only what it uses.
+  - What sbase itself does badly stays (OPEN_QUESTIONS), but for `od -t x1`. Why: fewer changes to make again with a new version.
