@@ -23,6 +23,7 @@ SRAM = (768 - 128) * KB  # without the part that the L2 cache takes (design.md "
 SRAM_AT, PSRAM_AT = (0x4FF00000, 0x4FFC0000), (0x48000000, 0x4C000000)
 
 TESTING_S = 300     # DECISIONS "The whole battery in under 5 minutes"
+SRAM_FREE = 256 * KB  # DECISIONS "At least 256 KB of SRAM free"; only reported, here
 BUFFER_PERCENT = 90  # of its time, for a buffer of the video; test/nano/graphics.c
 STACK_PERCENT = 90   # kshell/check.c
 OWNER = "audit"      # in the board's lock
@@ -46,7 +47,9 @@ def add(what, used, limit=None, show=size, of=None, at_least=False):
     """limit: one that was decided. of: only how much there is. at_least: it is the least, not the most."""
     if limit is None:
         state = "no limit set"
-    elif (used < limit) if at_least else (used > limit):
+    elif at_least and used < limit:
+        state = "UNDER"
+    elif not at_least and used > limit:
         state = "OVER"
     else:
         part = 100 * limit / used if at_least else 100 * used / limit
@@ -149,7 +152,7 @@ def board():
     add("PSRAM: used, running", PSRAM - free, of=PSRAM)
     add("PSRAM: free, running", free, MB, at_least=True)
     if found := re.search(r"(\d+) KB of the internal memory are free", parts.get("log", "")):
-        add("SRAM: free, with video", int(found[1]) * KB, of=SRAM)
+        add("SRAM: free, with video", int(found[1]) * KB, SRAM_FREE, at_least=True)
     else:
         unknown("SRAM: free, with video", "the log no longer has the line; it is from the first use of the screen")
     # Only the kernel's threads, as check does: the priority of a program has two words, "program normal".
@@ -204,7 +207,7 @@ def main():
     for note in notes:
         print("-", note)
     states = [row[4] for row in rows]
-    sys.exit(1 if "OVER" in states else 2 if "NOT MEASURED" in states else 0)
+    sys.exit(1 if "OVER" in states or "UNDER" in states else 2 if "NOT MEASURED" in states else 0)
 
 
 if __name__ == "__main__":
