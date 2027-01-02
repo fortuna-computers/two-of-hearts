@@ -447,3 +447,10 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `setpgid` to another group takes a child out of `foreground`. Why: Ctrl-C is for the group in front.
   - A missing library is `ENOENT` in `errno`, as in Linux.
   - `posix-programs` is a test of its own. Why: with `posix` it passed the board's limit of 30 s.
+- **2027-01-01, Signals of `posix.1`, as built (8.3.1.4).** (Claude.) Times: `reports/8.3.1.4.md`.
+  - A signal's function waits while the main thread has a lock of the libraries, and runs when it is given back (`library/c/locks.h`). Why: functions call `write`, `waitpid` and even `malloc`, and would wait forever for a lock of their own thread. The cost: each lock asks for the thread's number, only in programs that listen to signals.
+  - No function runs while a new program is prepared, nor in the lines of `vfork`'s child, whose changes to signals are undone. Why: it would work on the new program's descriptors.
+  - A blocking wait for a child inside a function is `EDEADLK`. Why: nothing comes until the function returns, and with `EINTR` programs would try forever.
+  - `SIGTTIN` and `SIGTTOU` pause with `kill`, as `SIGTSTP`; `SIGCONT` to a program that isn't paused goes as its name. Why: a program that doesn't listen must pause, and a function for `SIGCONT` must run.
+  - `kill(-1)` is `EPERM`. Why: no program should end all others by a mistake.
+  - `sleep` goes on after a signal that is ignored or blocked. Why: as Linux; otherwise each child that ends would end it.
