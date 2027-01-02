@@ -119,6 +119,11 @@
       designed: true
       design: .claude/modules/kernel/system.md
       model: opus
+    - id: "7.39"
+      title: "Nano: `heap` of kshell also shows the free SRAM, now and at the lowest since the start, and `/audit` checks it"
+      designed: true
+      planned: true
+      conflicts_with: ["7.38"]
     - id: "7.16"
       title: "`bluetooth`"
       designed: true
