@@ -460,3 +460,17 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - A child that joins the group in front, at its start or by `setpgid`, is added to `foreground`. Why: otherwise Ctrl-C misses the programs of a pipeline that start after `tcsetpgrp`.
   - In the lines of `vfork`'s child, `tcsetpgrp` with its own new group is `EPERM`. Why: it has no number yet, and `getpid` is the parent's, which would be put in front.
   - `/dev/tty` opened for both is two streams in one record. A new program gets only one for each number: to write for 1 and 2, to read for the others. Why: the kernel hands over one stream for each label.
+- **2027-01-01, A new size of the terminal is the message `resized` (8.3.2).** (Andre, Claude's pick.) The kernel's pty sends it to the programs in `foreground`, as "stop" at Ctrl-C, and the library makes `SIGWINCH` of it. Why: it is the way that Ctrl-C already has, it also reaches a program that calculates, and our own programs can use it. Only to those that read their signals, or it would fill a queue that nobody reads. The cost: one more message of the kernel. Rejected: the library subscribing to the size and looking at it in each wait for a key, slower and late; nothing, with a wrong screen until the program asks again.
+- **2027-01-01, One search gives all the values of a name (8.3.2).** (Andre, Claude's pick.) The list of the values of one name (`db_keys_start` on `song.mp3`) looks for it once, and also has `id` and `device`; the list of a whole folder still hasn't, since on a card that means opening each file. Why: `stat` took 34 ms on a card, and `ls -l` of 100 files 4.2 s. There is no new call. Rejected: the kernel remembering the last name that it found, easy to get wrong when something changes; leaving it slow.
+- **2027-01-01, The second slice of the POSIX library, from planning (8.3.2).** (Claude's picks, Andre agreed.)
+  - Six tasks: the single search, `resized`, files, names, users and the system, waiting. Locks of files, named pipes and `mmap` are 8.3.3's. Why: vi and the usual tools work without them.
+  - A file has one date, when it was changed. That of reading is accepted and forgotten.
+  - `chown` to `user` works and changes nothing; to another it is `EPERM`.
+  - Free space: the card's from its `settings`, and 0 for `/rom`. For `/tmp` Andre agreed to the free memory, but the kernel tells it to no program: 0 until OPEN_QUESTIONS "How does a program hear how much memory is free?" is answered.
+  - `nice`: above 0 is `low`, 0 `normal`, below 0 `high`. A child gets its parent's.
+  - `umask` and the ignored signals go to the children in a variable, which the library hides from the program. Why: the kernel hands over nothing by itself, and without this `nohup` can't work.
+  - `alarm` starts a thread at its first use. Why: the kernel has no timers for programs.
+  - `poll` takes at most 64 that can wait, and a file is always ready.
+  - `stat` and `access` find `/dev/tty`, since scripts ask for it.
+  - `uname` has the name of `/net/settings`, and `syslog` writes in our log.
+  - Not discussed (Claude, in the plans): `wordexp` is left out, since musl's needs `fork`; `select` doesn't change the time that it was given; `RLIMIT_AS` is `memory_limit`.
