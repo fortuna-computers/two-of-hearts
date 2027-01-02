@@ -43,42 +43,42 @@
           title: Bluetooth LE mouse, when Andre has one
           designed: true
           planned: true
-          needs_user: "Andre must be there, when he has a Bluetooth LE mouse: to put it in pairing mode, and to move it, click and turn its wheel while the test shows what arrives"
+          needs_user: "Andre must be there, with a Bluetooth LE mouse, to pair and use it"
     - id: "2.9"
       title: The clock and its battery
       subtasks:
         - id: "2.9.2"
-          title: "The time survives power-off: with an ML2032 on the battery connector, or a DS3231 module on the Qwiic connector"
+          title: "The time survives power-off, with a battery or a clock module"
           designed: true
-          needs_user: "Andre must be there: to choose between the ML2032 cell and the DS3231 module and buy it, to connect it to the board, and to cut the power for real and turn it on again, which no script can do"
+          needs_user: "Andre must be there: to choose and buy the part, connect it, and cut the power"
 - id: "3"
   title: PC link and test tools
   subtasks:
     - id: "3.13"
-      title: "Tests run on the board only with a mark, `board` or `by-name` in `test/tests.txt`, `@on_board` or `@by_name` in `test/user/`, and a run over the limit names its slowest tests (`.claude/reports/3.12.md`, \"How new tests don't make it grow back\")"
+      title: "Tests run on the board only when marked for it, and a slow run names its slowest tests"
       designed: true
       planned: true
       model: opus
     - id: "3.14"
-      title: "Step 1 of `.claude/reports/3.12.md`: the tests of plain logic leave the board, with smoke tests in their place"
+      title: "The tests of plain logic leave the board, with smoke tests in their place"
       designed: true
       planned: true
       model: opus
       needs: ["3.13"]
     - id: "3.15"
-      title: "Step 2 of `.claude/reports/3.12.md`: crash cases and measurements run only by name, and tests of drivers get shorter"
+      title: "Crash cases and measurements run on the board only by name, and driver tests get shorter"
       designed: true
       planned: true
       model: opus
       needs: ["3.14"]
     - id: "3.16"
-      title: "Steps 3 and 4 of `.claude/reports/3.12.md`, with the four `wifi` tests only by name: what else leaves the board, a command that runs every test of the board, and a battery that measures the rest, with Wi-Fi"
+      title: "The board's battery gets under its limit, and one command still runs every test"
       designed: true
       planned: true
       model: opus
       needs: ["3.15"]
     - id: "3.17"
-      title: "The PC's test suites use all the cores: more tests at once, the long ones first, and the files of `test/user` in parts"
+      title: "The PC's test suites use all the cores"
       designed: true
       planned: true
       model: opus
@@ -95,7 +95,7 @@
           planned: true
           model: opus
           needs: ["5.8.5"]
-          skipped: "Implemented, waits for your check: pair a Bluetooth LE mouse with the Nano, then move it, click and turn its wheel, also after it was off and after restarts. Does a Bluetooth **LE** mouse work on the Nano: movement, buttons and wheel the right way round, back by itself after it was off and after restarts, and together with the RK302? You need such a mouse and the RK302 next to the board. Nothing shows on the monitor: the test prints everything in the PC's terminal.\n\nEither start `/dev 5.8.6` and let it guide you, or do it by hand in the branch `skipped/5.8.6`, from the project's folder.\n\n**1. Save this as `/tmp/by-hand.py`:**\n\n```python\nimport sys, threading, time\nsys.path.insert(0, \"scripts\")\nfrom pc_link import board_tests\nname = sys.argv[1]\nwith board_tests.start_board(\"/dev/ttyACM0\") as board:\n    board_tests.send_test(board, name)\n    def show():\n        n = len(board.log)\n        while True:\n            time.sleep(0.3)\n            end = len(board.log)\n            time.sleep(0.1)\n            while n < end:\n                print(board.log[n], flush=True); n += 1\n    threading.Thread(target=show, daemon=True).start()\n    board_tests.start_test(board, name, seconds=1800)\n    time.sleep(0.5)\n    print(\"PASSED\")\n```\n\n**2. Run these.** The `make` line puts this kernel on the board, so it must come before the script:\n\n```\nscripts/board-lock.sh take \"dev 5.8.6\" 55\nexport BOARD_OWNER=\"dev 5.8.6\"\nmake nano-test TESTS=bt-mouse\n. ~/esp/esp-idf/export.sh\npython3 /tmp/by-hand.py bt-mouse:watch | tee /tmp/bt-mouse.log\n```\n\n**3. Do what the lines with `>>>` say.** First put the mouse in pairing mode, close to the board: it pairs. Then you should see:\n\n1. **Movement, buttons and wheel (30 s).** Right, left, up and down are printed as you move. Button 1 is left, 2 is right. The wheel says `up` when you turn it away from you.\n2. **Off and on.** Switch the mouse off: it goes. Switch it on and move it: it is back by itself, and its movements are printed for 10 s.\n3. **Restarts.** `bt_mouse`, `bt` and `c6` are restarted, one after the other. Each time it says `it is back`, and the movements come again.\n4. **With the RK302.** Put it in pairing mode when asked. For 30 s type and move the mouse together: both must be printed.\n5. **The end.** The last instruction is `The end`, and then `PASSED`. Anything else is a failure.\n\n**4. Say whether the movement seems steady.** After each part the test prints how often movements came and the longest wait. Trying it with the Wi-Fi in use must wait for 5.10.4.\n\n**5. Afterwards:** `make nano-flash` puts the OS back, then `scripts/board-lock.sh release \"dev 5.8.6\"`.\n\nPlease keep `/tmp/bt-mouse.log`, whether it works or not: `/dev 5.8.6` writes its numbers in the documents."
+          skipped: "Implemented, waits for your check: pair a Bluetooth LE mouse and use it. Steps in `.claude/reports/5.8.6.md`"
     - id: "5.10"
       title: Network and Wi-Fi on the Nano
       subtasks:
@@ -105,12 +105,12 @@
           planned: true
           model: opus
           needs: ["2.8.2", "5.10.3"]
-          needs_user: "Andre must be there, from the start: to plug and unplug the network cable and press BOOT, which share a pin. The first try, about 10 times, decides how the driver is written, and the final test repeats it"
+          needs_user: "Andre must be there from the start: to plug and unplug the cable and press BOOT"
 - id: "7"
   title: Kernel modules
   subtasks:
     - id: "7.28"
-      title: "Media keys (volume and others): from the drivers of keyboards, USB and Bluetooth, to `/dev/keyboard/events`"
+      title: "Media keys (volume and others), from the keyboards to `/dev/keyboard/events`"
       designed: true
       model: opus
       needs: ["5.7.3", "5.8.5", "7.12.2"]
@@ -124,7 +124,7 @@
       model: opus
       needs: ["7.39"]
     - id: "7.39"
-      title: "Nano: `heap` of kshell also shows the free SRAM, now and at the lowest since the start, and `/audit` checks it"
+      title: "Nano: `heap` and `/audit` show the free SRAM, now and at the lowest"
       designed: true
       planned: true
       conflicts_with: ["7.38"]
@@ -134,21 +134,21 @@
       design: .claude/modules/kernel/bluetooth.md
       subtasks:
         - id: "7.16.5"
-          title: "The same on the Nano, with the RK302: paired after BOOT without any keyboard, held close and 1 m away; back after a restart, awake and asleep; forgotten"
+          title: "Nano: the RK302 pairs without any other keyboard, comes back, and can be forgotten"
           planned: true
           model: opus
           needs: ["5.8.5", "7.16.4"]
-          needs_user: "Andre must be there: to press BOOT, to put the RK302 in pairing mode, to hold it close and then 1 m away (it settles how strong \"close\" is), and to switch it off and on, let it sleep and wake it with a key"
+          needs_user: "Andre must be there: to press BOOT, and to pair, move and switch off the RK302"
 - id: "8"
   title: POSIX layer
   subtasks:
     - id: "8.3"
-      title: "The POSIX library for ported software, `posix.1`: our own functions on `base2h`, `res2h` and the kernel's calls, behind musl's headers"
+      title: "The POSIX library for ported software, `posix.1`"
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
         - id: "8.3.3"
-          title: "`posix.1`: threads and sockets, and what is left but the rare functions: also locks of files, named pipes, `mmap`, `timer_create`"
+          title: "`posix.1`: threads, sockets and the rest, but the rare functions"
           subtasks:
             - id: "8.3.3.6"
               title: "`posix.1`: open files through a local socket (`SCM_RIGHTS`)"
@@ -215,11 +215,11 @@
   title: Program libraries
   subtasks:
     - id: "10.8"
-      title: "The game library: one way to draw for games, straight into the framebuffer or through `copy` (`.claude/modules/kernel/video.md`)"
+      title: "The game library: one way to draw for games"
       model: opus
       needs: ["14.9"]
     - id: "10.9"
-      title: "The higher library, above `base2h`: a whole file in one call, line by line, safe writing, playing a sound file without waiting"
+      title: "The higher library, above `base2h`: common work in one call"
       model: opus
       needs: ["9.1"]
 - id: "11"
@@ -254,12 +254,12 @@
       designed: true
       subtasks:
         - id: "11.13.1"
-          title: "`sh` gets what the system's shell needs: the screen and the mouse put back after a program, a prompt in a row of its own, \"stop\" for all that it started, and `help`"
+          title: "`sh` gets what the system's shell needs"
           planned: true
           model: opus
           needs: ["11.12"]
         - id: "11.13.2"
-          title: "`sh` is the shell that the computer starts into, and our own shell is deleted, with the git tag `own-shell`"
+          title: "The computer starts into `sh`, and our own shell is deleted"
           planned: true
           model: opus
           needs: ["8.4", "11.13.1"]
@@ -277,7 +277,7 @@
       designed: true
       planned: true
       model: opus
-      skipped: "Implemented, waits for your check: look at the 4 pages of the game on the monitor (border, colors, flicker, the new 640x480 signal). The measurements pass. What is left is what only your eyes can tell. Start `/dev 14.6` with the monitor on: the session prepares the board. By hand, from the folder `bringup`, that is `make flash T=vga-game MODE=look`, then `make log T=vga-game MODE=look WAIT=600`. This build skips the 7 minutes of measuring.\n\n1. Press BOOT on the board to go from page to page. The log on the PC says which one shows: (1) 640x480, full screen; (2) 960x540, full screen; (3) 960x540, in a window; (4) 800x600, in a window.\n2. On each page: is the game's white border complete on all four sides, are the ramps of red, green, blue and gray right, and does the orange block move with no flicker, jump or tremble?\n3. On page 1: does the monitor take the signal and say 640x480? It is the first time that it gets this one.\n4. On pages 3 and 4: do the gray window and the moving pointer stay in front of the game, with no wrong edge around the pointer? Magenta must never show.\n\nAt the end, `make nano-flash` in the main folder puts the OS back.\n\nWhat did you see on each page?"
+      skipped: "Implemented, waits for your check: look at the game's 4 pages on the monitor. Steps in `.claude/reports/14.6.md`"
     - id: "14.7"
       title: "Nano: `graphics` gets paced copies and the game mode"
       model: opus
@@ -292,7 +292,7 @@
           title: "A test program with a bar that moves, with one picture and with two, for Andre to see the difference"
           planned: true
           needs: ["14.9.3"]
-          skipped: "Implemented, waits for your check: look at the moving bar on the monitor with 1 and with 2 pictures. Start `/dev 14.9.4`, with the monitor on. The session prepares the build and the board. By hand, that is `make nano-tests nano-flash build/pc/libpc-link.so`.\n\n1. Run `scripts/pc-link.py --nano run build/nano/programs/moving-bar.prog 1` and watch the bar for 10 seconds, then press Ctrl-C. A white bar goes left and right over a gray grid on dark blue. With one picture it may look cut, or flicker, at some heights.\n2. Run the same command with `2` at the end. The bar must be whole and steady.\n\nWhat did you see in each?"
+          skipped: "Implemented, waits for your check: look at the moving bar on the monitor. Steps in `.claude/reports/14.9.4.md`"
     - id: "14.10"
       title: "The module `screen`: the windows"
       model: opus
@@ -302,4 +302,4 @@
       designed: true
       planned: true
       needs: ["14.10"]
-      needs_user: "It waits for the window manager, which isn't designed: its kernel part is 14.10, the rest has no task yet (section 12)"
+      needs_user: "It waits for the window manager, which isn't designed"
