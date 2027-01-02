@@ -1,4 +1,4 @@
-/* posix.1: sending and receiving. */
+/* posix.1: sending and receiving, of TCP. What programs call is also for UDP (socket-udp.c). */
 #include "sockets.h"
 
 #include <fcntl.h>
@@ -167,8 +167,11 @@ static ssize_t receive_all(Socket *socket, char *to, size_t size, size_t least, 
 }
 
 /* flags: MSG_. */
-static ssize_t receive(Socket *socket, void *to, size_t size, int flags, bool tries_once)
+static ssize_t receive(Socket *socket, void *to, size_t size, int flags, bool tries_once, Beside *beside)
 {
+    *beside = (Beside){ 0 };
+    if (socket->type == SOCK_DGRAM)
+        return udp_receive(socket, to, size, flags, tries_once, beside);
     if (flags & NOT_HERE)
         return failed(EOPNOTSUPP);
 
@@ -197,7 +200,12 @@ static ssize_t receive(Socket *socket, void *to, size_t size, int flags, bool tr
 
 ssize_t socket_read(DescriptorRecord *record, int flags, void *to, size_t size)
 {
-    return receive((Socket *)record, to, size, 0, flags & O_NONBLOCK);
+    Socket *socket = (Socket *)record;
+    Beside beside;
+
+    if (size == 0 && socket->type == SOCK_DGRAM) /* as in Linux: recv would take a message */
+        return 0;
+    return receive(socket, to, size, 0, flags & O_NONBLOCK, &beside);
 }
 
 /* ---- Sending ---- */
@@ -252,8 +260,12 @@ static ssize_t send_all(Socket *socket, const char *from, size_t size, int flags
     return done > 0 ? (ssize_t)done : failed_to_send(socket, e, flags);
 }
 
-static ssize_t send_bytes(Socket *socket, const void *from, size_t size, int flags, bool tries_once)
+/* address: of a connection it isn't looked at, as in Linux. */
+static ssize_t send_bytes(Socket *socket, const void *from, size_t size, int flags, bool tries_once,
+                          const struct sockaddr *address, socklen_t address_size)
 {
+    if (socket->type == SOCK_DGRAM)
+        return udp_send(socket, from, size, flags, tries_once, address, address_size);
     if (flags & NOT_HERE)
         return failed(EOPNOTSUPP);
 
@@ -273,12 +285,12 @@ static ssize_t send_bytes(Socket *socket, const void *from, size_t size, int fla
 
 ssize_t socket_write(DescriptorRecord *record, int flags, const void *from, size_t size)
 {
-    return send_bytes((Socket *)record, from, size, 0, flags & O_NONBLOCK);
+    return send_bytes((Socket *)record, from, size, 0, flags & O_NONBLOCK, NULL, 0);
 }
 
 /* ---- What programs call ---- */
 
-static ssize_t receive_by_number(int number, void *to, size_t size, int flags)
+static ssize_t receive_by_number(int number, void *to, size_t size, int flags, Beside *beside)
 {
     int opened;
     Socket *socket = socket_hold(number, &opened);
@@ -286,13 +298,14 @@ static ssize_t receive_by_number(int number, void *to, size_t size, int flags)
     if (!socket)
         return -1;
 
-    const ssize_t result = receive(socket, to, size, flags, opened & O_NONBLOCK);
+    const ssize_t result = receive(socket, to, size, flags, opened & O_NONBLOCK, beside);
 
     socket_release(socket);
     return result;
 }
 
-static ssize_t send_by_number(int number, const void *from, size_t size, int flags)
+static ssize_t send_by_number(int number, const void *from, size_t size, int flags, const struct sockaddr *address,
+                              socklen_t address_size)
 {
     int opened;
     Socket *socket = socket_hold(number, &opened);
@@ -300,7 +313,7 @@ static ssize_t send_by_number(int number, const void *from, size_t size, int fla
     if (!socket)
         return -1;
 
-    const ssize_t result = send_bytes(socket, from, size, flags, opened & O_NONBLOCK);
+    const ssize_t result = send_bytes(socket, from, size, flags, opened & O_NONBLOCK, address, address_size);
 
     socket_release(socket);
     return result;
@@ -308,34 +321,44 @@ static ssize_t send_by_number(int number, const void *from, size_t size, int fla
 
 PUBLIC ssize_t recv(int number, void *to, size_t size, int flags)
 {
+    Beside beside;
+
     cancel_point_begin();
-    return cancel_point_end(receive_by_number(number, to, size, flags));
+    return cancel_point_end(receive_by_number(number, to, size, flags, &beside));
 }
 
-/* Of a connection the sender isn't told, as in Linux. */
+/* 0, or -1 and errno. Of a connection the sender isn't told, as in Linux. */
+static int give_sender(const Beside *beside, struct sockaddr *sender, socklen_t *size)
+{
+    if (beside->has_sender)
+        return address_give(&beside->sender, sender, size);
+    *size = 0;
+    return 0;
+}
+
 PUBLIC ssize_t recvfrom(int number, void *restrict to, size_t size, int flags, struct sockaddr *restrict sender,
                         socklen_t *restrict sender_size)
 {
-    const ssize_t got = recv(number, to, size, flags);
+    Beside beside;
 
-    if (got >= 0 && sender && sender_size)
-        *sender_size = 0;
-    return got;
+    cancel_point_begin();
+
+    const ssize_t got = receive_by_number(number, to, size, flags, &beside);
+    const bool fails = got >= 0 && sender && sender_size && give_sender(&beside, sender, sender_size) < 0;
+
+    return cancel_point_end(fails ? -1 : got);
+}
+
+PUBLIC ssize_t sendto(int number, const void *from, size_t size, int flags, const struct sockaddr *address,
+                      socklen_t address_size)
+{
+    cancel_point_begin();
+    return cancel_point_end(send_by_number(number, from, size, flags, address, address_size));
 }
 
 PUBLIC ssize_t send(int number, const void *from, size_t size, int flags)
 {
-    cancel_point_begin();
-    return cancel_point_end(send_by_number(number, from, size, flags));
-}
-
-/* Of a connection the address isn't looked at, as in Linux. */
-PUBLIC ssize_t sendto(int number, const void *from, size_t size, int flags, const struct sockaddr *address,
-                      socklen_t address_size)
-{
-    (void)address;
-    (void)address_size;
-    return send(number, from, size, flags);
+    return sendto(number, from, size, flags, NULL, 0);
 }
 
 /* As parts_size, with the error that these two have. */
@@ -357,16 +380,20 @@ static ssize_t receive_message(int number, struct msghdr *message, int flags)
     if (total > 0 && !all)
         return -1;
 
-    const ssize_t got = receive_by_number(number, all, (size_t)total, flags);
+    Beside beside;
+    const ssize_t got = receive_by_number(number, all, (size_t)total, flags, &beside);
 
-    if (got > 0)
-        parts_fill(message->msg_iov, all, (size_t)got);
+    if (got > 0) /* with MSG_TRUNC it may be more than there is room for */
+        parts_fill(message->msg_iov, all, (size_t)(got < total ? got : total));
     free(all);
-    if (got >= 0) {
+    if (got < 0)
+        return -1;
+    message->msg_controllen = 0; /* nothing else goes beside the bytes */
+    message->msg_flags = beside.flags;
+    if (!message->msg_name)
         message->msg_namelen = 0;
-        message->msg_controllen = 0; /* nothing goes beside the bytes */
-        message->msg_flags = 0;
-    }
+    else if (give_sender(&beside, message->msg_name, &message->msg_namelen) < 0)
+        return -1;
     return got;
 }
 
@@ -388,7 +415,8 @@ static ssize_t send_message(int number, const struct msghdr *message, int flags)
     if (total > 0 && !all)
         return -1;
 
-    const ssize_t sent = send_by_number(number, all, (size_t)total, flags);
+    const ssize_t sent = send_by_number(number, all, (size_t)total, flags,
+                                        message->msg_namelen > 0 ? message->msg_name : NULL, message->msg_namelen);
 
     free(all);
     return sent;

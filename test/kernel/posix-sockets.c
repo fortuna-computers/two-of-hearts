@@ -1,4 +1,4 @@
-/* Sockets in posix.1, by a program that compares them with Linux (test/programs/posix-compare.h): over 127.0.0.1, with
+/* Sockets in posix.1, of TCP and of UDP, by two programs that compare them with Linux (test/programs/posix-compare.h): over 127.0.0.1, with
  * the platform's own network. Memory isn't compared: the Nano's TCP keeps that of closed connections for a while. */
 #include "c-library-tests.h"
 #include "network-common.h"
@@ -13,6 +13,9 @@ void kernel_main(void)
     check_works(NULL, NULL, NULL); /* what is compared */
     check_works("o", NULL, NULL);
     check_works("M", NULL, NULL); /* how fast, in the log */
+    use_from_tmp("posix-udp");
+    check_works(NULL, NULL, NULL);
+    check_works("o", NULL, NULL);
     drivers_stop();
     test_end();
 }

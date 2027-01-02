@@ -1,4 +1,5 @@
-/* posix.1: servers and connections of TCP, each an entry in /net/tcp/connections. */
+/* posix.1: servers and connections of TCP, each an entry in /net/tcp/connections. bind, connect and shutdown are also
+ * those of UDP, whose own part is in socket-udp.c. */
 #include "sockets.h"
 
 #include <arpa/inet.h>
@@ -15,8 +16,8 @@ static int entry_errno(Error e)
 
 /* ---- Servers ---- */
 
-/* At the address of `here`. The kernel takes visitors from now on, before listen. With the lock. */
-static int start_server(Socket *socket, const struct sockaddr_in *here)
+/* Of TCP the kernel takes visitors from now on, before listen. */
+int socket_start_server(Socket *socket, const struct sockaddr_in *here)
 {
     char from[NETWORK_ADDRESS_SIZE];
 
@@ -49,9 +50,11 @@ PUBLIC int bind(int number, const struct sockaddr *address, socklen_t size)
         __lock(socket->lock);
         result = socket->closed                                               ? failed(EBADF)
                  : socket->state != SOCKET_NEW || socket->here.sin_port != 0 ? failed(EINVAL)
-                                                                             : start_server(socket, &here);
-        if (result == 0)
+                                                                             : socket_start_server(socket, &here);
+        if (result == 0) {
             socket->state = SOCKET_BOUND;
+            socket->chose_port = true;
+        }
         __unlock(socket->lock);
     }
     socket_release(socket);
@@ -63,9 +66,11 @@ static int start_listening(Socket *socket)
 {
     if (socket->closed)
         return failed(EBADF);
+    if (socket->type == SOCK_DGRAM)
+        return failed(EOPNOTSUPP);
     if (socket->state == SOCKET_CONNECTING || socket->state == SOCKET_CONNECTED)
         return failed(EINVAL);
-    if (socket->state == SOCKET_NEW && start_server(socket, &(struct sockaddr_in){ .sin_family = AF_INET,
+    if (socket->state == SOCKET_NEW && socket_start_server(socket, &(struct sockaddr_in){ .sin_family = AF_INET,
                                                             .sin_port = socket->here.sin_port,
                                                             .sin_addr = socket->here.sin_addr }) < 0)
         return -1;
@@ -94,7 +99,7 @@ PUBLIC int listen(int number, int most)
 /* NULL, and *e: ERROR_FILE_NOT_FOUND or ERROR_IN_USE if it is gone, or if another program took it. */
 static Socket *open_visitor(const Socket *server, const char *folder, const char *address, Error *e)
 {
-    Socket *visitor = socket_make();
+    Socket *visitor = socket_make(SOCK_STREAM);
     char path[NETWORK_PATH_SIZE];
 
     *e = ERROR_NO_MEMORY;
@@ -174,6 +179,10 @@ static int accept_visitor(int number, struct sockaddr *restrict address, socklen
 
     if (!server)
         return -1;
+    if (server->type == SOCK_DGRAM) {
+        socket_release(server);
+        return failed(EOPNOTSUPP);
+    }
 
     Socket *visitor = next_visitor(server, server_flags & O_NONBLOCK);
     struct sockaddr_in there;
@@ -242,14 +251,22 @@ int socket_take_error(Socket *socket)
     return error;
 }
 
+struct sockaddr_in socket_destination(const struct sockaddr_in *given)
+{
+    struct sockaddr_in there = { .sin_family = AF_INET, .sin_port = given->sin_port, .sin_addr = given->sin_addr };
+
+    if (there.sin_addr.s_addr == htonl(INADDR_ANY))
+        there.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    return there;
+}
+
 /* With the lock. */
-static int start_connection(Socket *socket, struct sockaddr_in there)
+static int start_connection(Socket *socket, const struct sockaddr_in *given)
 {
     char from[NETWORK_ADDRESS_SIZE], to[NETWORK_ADDRESS_SIZE];
+    const struct sockaddr_in there = socket_destination(given);
     const bool is_bound = socket->here.sin_port != 0;
 
-    if (there.sin_addr.s_addr == htonl(INADDR_ANY)) /* this computer, as in Linux */
-        there.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     if (there.sin_port == 0) /* nobody can be there, and the kernel doesn't take it */
         return failed(ECONNREFUSED);
     address_to_text(&there, to);
@@ -281,7 +298,7 @@ static int begin_connect(Socket *socket, const struct sockaddr_in *there)
         return failed(error);
     switch (socket->state) {
     case SOCKET_NEW:
-    case SOCKET_BOUND: return start_connection(socket, *there) < 0 ? -1 : 1;
+    case SOCKET_BOUND: return start_connection(socket, there) < 0 ? -1 : 1;
     case SOCKET_CONNECTING: return 1;
     case SOCKET_CONNECTED:
         if (!socket->connect_unfinished)
@@ -340,10 +357,16 @@ static int connect_socket(Socket *socket, const struct sockaddr *address, sockle
 {
     struct sockaddr_in there;
 
-    if (size >= sizeof address->sa_family && address->sa_family == AF_UNSPEC)
-        return disconnect(socket);
+    if (size >= sizeof address->sa_family && address->sa_family == AF_UNSPEC) {
+        if (socket->type != SOCK_DGRAM)
+            return disconnect(socket);
+        udp_disconnect(socket);
+        return 0;
+    }
     if (address_take(address, size, &there) < 0)
         return -1;
+    if (socket->type == SOCK_DGRAM)
+        return udp_connect(socket, &there);
     __lock(socket->lock);
 
     const bool is_first = !socket->connect_unfinished;
@@ -384,7 +407,8 @@ static int end_connection(Socket *socket, bool receiving, bool sending)
     Error e = OK;
 
     if (sending && !socket->sending_ended) {
-        e = socket_change(socket, "sending", false);
+        if (socket->type == SOCK_STREAM) /* of UDP nobody is told */
+            e = socket_change(socket, "sending", false);
         if (e == ERROR_GONE || e == ERROR_FILE_NOT_FOUND) /* somebody has removed it */
             return failed(ENOTCONN);
         socket->sending_ended = e == OK;

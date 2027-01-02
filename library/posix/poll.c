@@ -26,40 +26,66 @@ typedef struct {
     struct {
         struct pollfd *of;
         short bits; /* what it says when it is ready */
+        bool looks; /* of UDP after connect: what came may be another's, which doesn't count */
     } sides[WAIT_MOST];
     int count;
 } Sides;
 
 /* false: too many. */
-static bool add_side(Sides *sides, struct pollfd *of, Stream *stream, WaitFor wanted, int bits)
+static bool add_side(Sides *sides, struct pollfd *of, Stream *stream, WaitFor wanted, int bits,
+                     bool looks)
 {
     if (sides->count == WAIT_MOST)
         return false;
     sides->waits[sides->count] = (Wait){ .handle = HANDLE(stream), .wanted = wanted };
     sides->sides[sides->count].of = of;
     sides->sides[sides->count].bits = (short)bits;
+    sides->sides[sides->count].looks = looks;
     sides->count++;
     return true;
 }
 
-/* What the kernel doesn't know of a socket. false: it isn't one. *revents: what is ready already. *never: what it never
- * is. */
-static bool look_at_socket(const struct pollfd *of, short *revents, int *never)
+/* What the kernel doesn't know of a socket. */
+typedef struct {
+    short ready;    /* already */
+    int never;      /* what it never is */
+    bool looks;     /* as in Sides */
+    Stream *writer; /* of UDP, where there was no room. NULL: the socket's own */
+} SocketSide;
+
+/* A port of its own first, or nothing would come. A message is sent at once, unless the last one had no room. */
+static void look_at_udp(Socket *socket, int events, SocketSide *side)
+{
+    __lock(socket->lock);
+
+    const bool fails = udp_begin(socket) < 0; /* as the call will */
+
+    side->writer = socket->messages.full;
+    side->looks = socket->state == SOCKET_CONNECTED;
+    __unlock(socket->lock);
+    if (fails || !side->writer)
+        side->ready |= events & WRITE_BITS;
+    if (fails || (events & READ_BITS && udp_has_message(socket)))
+        side->ready |= events & READ_BITS;
+}
+
+/* false: it isn't one. */
+static bool look_at_socket(const struct pollfd *of, SocketSide *side)
 {
     Socket *socket = socket_hold(of->fd, NULL);
 
     if (!socket)
         return false;
-    *revents = 0;
-    *never = 0;
+    if (socket->type == SOCK_DGRAM)
+        look_at_udp(socket, of->events, side);
     if (!socket_stream(socket)) /* nothing would wait */
-        *revents = of->events & (READ_BITS | WRITE_BITS);
-    else if (socket->state == SOCKET_BOUND || socket->state == SOCKET_LISTENING)
-        *never = WRITE_BITS;
+        side->ready = of->events & (READ_BITS | WRITE_BITS);
+    else if (socket->type == SOCK_STREAM && (socket->state == SOCKET_BOUND || socket->state == SOCKET_LISTENING))
+        side->never = WRITE_BITS;
     if (socket->receiving_ended || socket_has_ahead(socket))
-        *revents |= of->events & READ_BITS;
+        side->ready |= of->events & READ_BITS;
     if (socket->sending_ended)
-        *revents |= of->events & WRITE_BITS;
+        side->ready |= of->events & WRITE_BITS;
     socket_release(socket);
     return true;
 }
@@ -67,18 +93,17 @@ static bool look_at_socket(const struct pollfd *of, short *revents, int *never)
 /* What is known without waiting goes in revents, and the rest in sides. false: too many. */
 static bool add_number(Sides *sides, struct pollfd *of)
 {
-    short known = 0;
-    int never = 0;
+    SocketSide side = { 0 };
 
     of->revents = 0;
     if (of->fd < 0)
         return true;
 
-    const bool is_socket = look_at_socket(of, &known, &never); /* first: it may change the flags */
-    const int flags = descriptor_flags(of->fd), way = flags & O_ACCMODE;
-    const int asked = of->events & ~known & ~never, to_read = asked & READ_BITS, to_write = asked & WRITE_BITS;
+    const bool is_socket = look_at_socket(of, &side); /* first: it may change the flags */
+    const int known = side.ready, flags = descriptor_flags(of->fd), way = flags & O_ACCMODE;
+    const int asked = of->events & ~known & ~side.never, to_read = asked & READ_BITS, to_write = asked & WRITE_BITS;
 
-    of->revents = known;
+    of->revents = (short)known;
     if (is_socket && !to_read && !to_write)
         return true;
 
@@ -97,12 +122,12 @@ static bool add_number(Sides *sides, struct pollfd *of)
         return true;
     }
     /* The side that it wasn't opened for would be ready at once, with an error. */
-    if (to_read && way != O_WRONLY && !add_side(sides, of, stream, WAIT_READ, to_read))
+    if (to_read && way != O_WRONLY && !add_side(sides, of, stream, WAIT_READ, to_read, side.looks))
         return false;
     if (to_write && way != O_RDONLY) {
-        Stream *writer = descriptor_stream_to_write(of->fd);
+        Stream *writer = side.writer ? side.writer : descriptor_stream_to_write(of->fd);
 
-        return !writer || add_side(sides, of, writer, WAIT_WRITE, to_write);
+        return !writer || add_side(sides, of, writer, WAIT_WRITE, to_write, false);
     }
     return true;
 }
@@ -201,6 +226,21 @@ static Error wait_for_sides(Sides *sides, int64_t end_us, bool has_mask, unsigne
     }
 }
 
+/* After a wait, what is ready. Of a side that must be looked at, maybe nothing. */
+static void tell_ready(const Sides *sides)
+{
+    for (int i = 0; i < sides->count; i++) {
+        SocketSide side = { 0 };
+
+        if (!sides->waits[i].ready)
+            continue;
+        if (sides->sides[i].looks &&
+            look_at_socket(&(struct pollfd){ .fd = sides->sides[i].of->fd, .events = READ_BITS }, &side) && !side.ready)
+            continue;
+        sides->sides[i].of->revents |= sides->sides[i].bits;
+    }
+}
+
 static int poll_until(struct pollfd *all, nfds_t count, int64_t end_us, bool has_mask, unsigned runs_before)
 {
     Sides sides;
@@ -219,10 +259,10 @@ static int poll_until(struct pollfd *all, nfds_t count, int64_t end_us, bool has
             end_us = 0;
         }
         e = wait_for_sides(&sides, end_us, has_mask, runs_before);
-        for (int i = 0; e == OK && i < sides.count; i++)
-            if (sides.waits[i].ready)
-                sides.sides[i].of->revents |= sides.sides[i].bits;
-    } while (e == ERROR_GONE); /* its number is free now: look again */
+        if (e == OK)
+            tell_ready(&sides);
+        /* ERROR_GONE: its number is free now. OK: what came didn't count. Look again. */
+    } while (e == ERROR_GONE || (e == OK && count_ready(all, count) == 0));
 
     const int ready = count_ready(all, count);
 

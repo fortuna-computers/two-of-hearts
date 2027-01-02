@@ -98,20 +98,19 @@ Error network_entry_create(const char *all, const NetworkEntry *wanted, unsigned
     return e;
 }
 
-bool network_entry_folder(const char *path, char folder[NETWORK_PATH_SIZE])
+bool network_entry_folder(const char *all, const char *path, char folder[NETWORK_PATH_SIZE])
 {
-    static const char all[] = TCP "/", data[] = "/data";
-    size_t length = strlen(path);
+    static const char data[] = "/data";
+    const size_t length = strlen(path), start = strlen(all) + 1; /* of its name */
 
-    if (length < sizeof all - 1 + sizeof data || strncmp(path, all, sizeof all - 1) != 0 ||
+    if (length < start + sizeof data || strncmp(path, all, start - 1) != 0 || path[start - 1] != '/' ||
         strcmp(path + length - (sizeof data - 1), data) != 0)
         return false;
 
     size_t folder_length = length - (sizeof data - 1);
-    const char *name = path + sizeof all - 1;
 
     /* Its `settings` must fit too. */
-    if (folder_length + sizeof "/settings" > NETWORK_PATH_SIZE || memchr(name, '/', folder_length - (sizeof all - 1)))
+    if (folder_length + sizeof "/settings" > NETWORK_PATH_SIZE || memchr(path + start, '/', folder_length - start))
         return false;
     memcpy(folder, path, folder_length);
     folder[folder_length] = '\0';

@@ -1463,3 +1463,7 @@
   title: "`posix.1`: TCP sockets"
   parent: "8.3.3"
   done: 2027-01-02
+- id: "8.3.3.4"
+  title: "`posix.1`: UDP, and the names of the network"
+  parent: "8.3.3"
+  done: 2027-01-02

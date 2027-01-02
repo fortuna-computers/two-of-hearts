@@ -27,21 +27,49 @@ typedef struct {
 
 extern const SocketOptions socket_options_at_first;
 
+/* ---- Messages of UDP: socket-udp.c ---- */
+
+enum { ANSWERS_MOST = 4 };
+
+/* A stream that sends from the socket's port to one address. */
+typedef struct {
+    Stream *stream; /* NULL: none */
+    struct sockaddr_in to;
+} Answer;
+
+typedef struct {
+    Answer answers[ANSWERS_MOST]; /* the last used first */
+    Stream *full;                 /* of these, the one that had no room the last time. NULL: none */
+    bool has_message;             /* read already, by MSG_PEEK or poll */
+    char *message;
+    size_t size;
+    struct sockaddr_in sender;
+} Messages;
+
+/* What a receive tells beside the bytes. Of a connection nothing. */
+typedef struct {
+    bool has_sender;
+    struct sockaddr_in sender;
+    int flags; /* MSG_TRUNC */
+} Beside;
+
 /* ---- The record: socket.c ---- */
 
 typedef enum {
     SOCKET_NEW, /* also after a connection that failed */
-    SOCKET_BOUND,
+    SOCKET_BOUND, /* of UDP, also one that got a port by itself */
     SOCKET_LISTENING,
     SOCKET_CONNECTING,
-    SOCKET_CONNECTED, /* also when it is over */
+    SOCKET_CONNECTED, /* also when it is over. Of UDP: it has an address to send to */
 } SocketState;
 
 typedef struct {
     DescriptorRecord record; /* first. Its stream is a server's since SOCKET_BOUND, and then a connection's */
     volatile int lock[1];    /* of what follows, and of changing the stream. Never held in a call that waits */
+    int type;                /* SOCK_STREAM or SOCK_DGRAM */
     SocketState state;
     bool closed;
+    bool chose_port;         /* of UDP: by bind, so that it stays when connect is undone */
     bool connect_unfinished; /* a connect has returned before the end, so another one is to tell how it went */
     bool receiving_ended, sending_ended; /* by shutdown */
     bool error_told;                     /* of a connection that is over, which is done once */
@@ -53,10 +81,11 @@ typedef struct {
     char *ahead; /* what MSG_PEEK has read; NULL: nothing */
     size_t ahead_from, ahead_end;
     SocketOptions options;
+    Messages messages; /* only of UDP */
 } Socket;
 
 /* A new one, without a stream. NULL, and errno. */
-Socket *socket_make(void);
+Socket *socket_make(int type);
 
 /* Gives it a number. After an error it is gone. */
 int socket_give_number(Socket *socket, int flags);
@@ -97,11 +126,38 @@ bool socket_goes_on(Error e, const SocketLimit *limit);
 
 /* ---- TCP: socket-tcp.c ---- */
 
+/* The kernel's server at this address, which `here` then has, with the real port. Of UDP too. 0, or -1 and errno. With
+ * the lock. */
+int socket_start_server(Socket *socket, const struct sockaddr_in *here);
+
+/* The address to send to: 0.0.0.0 is this computer, as in Linux. */
+struct sockaddr_in socket_destination(const struct sockaddr_in *given);
+
 /* Learns whether it is connected by now. If it failed it is SOCKET_NEW, and has its `error`. With the lock. */
 void socket_look(Socket *socket);
 
 /* The same, and then the error, or 0: the caller tells it. */
 int socket_take_error(Socket *socket);
+
+/* ---- UDP: socket-udp.c ---- */
+
+/* Gives it a port if it has none. 0, or -1 and errno. With the lock. */
+int udp_begin(Socket *socket);
+
+/* address NULL: that of connect. */
+ssize_t udp_send(Socket *socket, const void *from, size_t size, int flags, bool tries_once,
+                 const struct sockaddr *address, socklen_t address_size);
+ssize_t udp_receive(Socket *socket, void *to, size_t size, int flags, bool tries_once, Beside *beside);
+
+int udp_connect(Socket *socket, const struct sockaddr_in *there);
+void udp_disconnect(Socket *socket);
+
+/* Whether a message waits that is for this socket. Those of others, after connect, are thrown away. */
+bool udp_has_message(Socket *socket);
+
+/* These two with the lock. */
+void udp_close_answers(Socket *socket);
+void udp_forget_message(Socket *socket);
 
 /* ---- Addresses: socket-address.c ---- */
 

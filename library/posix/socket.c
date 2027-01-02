@@ -24,6 +24,7 @@ static void free_socket(DescriptorRecord *record)
     Socket *socket = (Socket *)record;
 
     free(socket->ahead);
+    udp_forget_message(socket);
     free(socket);
 }
 
@@ -34,13 +35,14 @@ static const DescriptorActions actions = {
     .free = free_socket,
 };
 
-Socket *socket_make(void)
+Socket *socket_make(int type)
 {
     Socket *socket = calloc(1, sizeof *socket);
 
     if (!socket)
         return NULL;
     socket->record = (DescriptorRecord){ .actions = &actions, .users = 1 };
+    socket->type = type;
     socket->here.sin_family = socket->there.sin_family = AF_INET;
     socket->options = socket_options_at_first;
     return socket;
@@ -80,6 +82,7 @@ void socket_drop_stream(Socket *socket)
 {
     Stream *old = __atomic_exchange_n(&socket->record.stream, NULL, __ATOMIC_ACQ_REL);
 
+    udp_close_answers(socket);
     if (old)
         res2h_stream_close(old);
 }
@@ -90,7 +93,7 @@ Error socket_create_entry(Socket *socket, const NetworkEntry *wanted, unsigned h
 
     socket_drop_stream(socket);
 
-    const Error e = network_entry_create(TCP, wanted, how, socket->folder, &stream);
+    const Error e = network_entry_create(socket->type == SOCK_DGRAM ? UDP : TCP, wanted, how, socket->folder, &stream);
 
     __atomic_store_n(&socket->record.stream, stream, __ATOMIC_RELEASE); /* NULL after an error */
     return e;
@@ -105,24 +108,31 @@ PUBLIC int socket(int domain, int type, int protocol)
         return failed(EAFNOSUPPORT);
     if (type < SOCK_STREAM || type > SOCK_PACKET)
         return failed(EINVAL);
-    if (type != SOCK_STREAM || (protocol != 0 && protocol != IPPROTO_TCP))
+    if ((type != SOCK_STREAM && type != SOCK_DGRAM) ||
+        (protocol != 0 && protocol != (type == SOCK_STREAM ? IPPROTO_TCP : IPPROTO_UDP)))
         return failed(EPROTONOSUPPORT);
 
-    Socket *socket = socket_make();
+    Socket *socket = socket_make(type);
 
     return socket ? socket_give_number(socket, flags) : -1;
 }
 
 /* ---- From the parent ---- */
 
+/* SOCK_STREAM or SOCK_DGRAM; 0: it isn't one. */
+static int type_of_path(const char *path, char folder[NETWORK_PATH_SIZE])
+{
+    return network_entry_folder(TCP, path, folder) ? SOCK_STREAM : network_entry_folder(UDP, path, folder) ? SOCK_DGRAM : 0;
+}
+
 bool is_socket_path(const char *path)
 {
     char folder[NETWORK_PATH_SIZE];
 
-    return !*path || network_entry_folder(path, folder); /* "": a socket without a stream */
+    return !*path || type_of_path(path, folder) != 0; /* "": a socket without a stream */
 }
 
-/* What is known only by `settings`. */
+/* What is known only by `settings`. Of UDP only a server becomes a socket, and its address of connect isn't known. */
 static void fill_from_settings(Socket *socket)
 {
     char text[NETWORK_ADDRESS_SIZE];
@@ -133,7 +143,7 @@ static void fill_from_settings(Socket *socket)
     if (socket_open_settings(socket->folder, OPEN_READ, &settings) != OK)
         return; /* somebody has removed it, so it is over */
     if (res2h_db_get_text(settings, "state", text, sizeof text, NULL) == OK)
-        socket->state = strcmp(text, "serving") == 0      ? SOCKET_LISTENING
+        socket->state = strcmp(text, "serving") == 0      ? (socket->type == SOCK_DGRAM ? SOCKET_BOUND : SOCKET_LISTENING)
                         : strcmp(text, "connecting") == 0 ? SOCKET_CONNECTING
                                                           : SOCKET_CONNECTED;
     if (res2h_db_get_text(settings, "from", text, sizeof text, NULL) == OK)
@@ -155,15 +165,25 @@ bool socket_of_stream(Stream *stream, DescriptorRecord **record)
 
     *record = NULL;
     /* A path that doesn't fit is an error, and none of these. */
-    if (res2h_info(HANDLE(stream), &info) != OK || !network_entry_folder(path, folder))
+    if (res2h_info(HANDLE(stream), &info) != OK)
         return true;
 
-    Socket *socket = socket_make();
+    const int type = type_of_path(path, folder);
+
+    if (type == 0)
+        return true;
+
+    Socket *socket = socket_make(type);
 
     if (!socket)
         return false;
     strcpy(socket->folder, folder);
     fill_from_settings(socket);
+    if (type == SOCK_DGRAM && socket->state != SOCKET_BOUND) { /* our own programs' way to send: a plain stream */
+        free_socket(&socket->record);
+        return true;
+    }
+    socket->chose_port = true;
     socket->record.stream = stream;
     *record = &socket->record;
     return true;

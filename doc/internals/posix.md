@@ -18,6 +18,9 @@ in parts: this page says what is there now.
 - [Alarms](#alarms)
 - [Threads](#threads)
 - [Sockets](#sockets)
+- [Messages: UDP](#messages-udp)
+- [Names of the network](#names-of-the-network)
+- [Interfaces](#interfaces)
 - [The terminal](#the-terminal)
 - [A program that uses it](#a-program-that-uses-it)
 - [What differs from Linux](#what-differs-from-linux)
@@ -42,8 +45,10 @@ in parts: this page says what is there now.
 | `threads.h` | all of C11's, on the functions of `pthread.h`. Here and not in the C library |
 | `poll.h` | `poll`, `ppoll` |
 | `sys/select.h` | `select`, `pselect` |
-| `sys/socket.h` | [TCP over IPv4](#sockets): `socket`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `sendmsg`, `recvmsg`, `shutdown`, `getsockname`, `getpeername`, `getsockopt`, `setsockopt`, `sockatmark` |
+| `sys/socket.h` | [TCP and UDP over IPv4](#sockets): `socket`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `sendmsg`, `recvmsg`, `shutdown`, `getsockname`, `getpeername`, `getsockopt`, `setsockopt`, `sockatmark` |
 | `arpa/inet.h`, `netinet/in.h` | all of them: `inet_pton`, `inet_ntop`, `inet_addr`, `inet_aton`, `inet_ntoa`, `htons` and the like |
+| `netdb.h` | [all of it](#names-of-the-network): `getaddrinfo`, `getnameinfo`, `gethostbyname`, `getservbyname`, `getprotobyname` and their companions. Of networks (`getnetbyname`) and in `gethostent` there is never anything |
+| `net/if.h`, `ifaddrs.h` | [all of it](#interfaces): `if_nametoindex`, `if_indextoname`, `if_nameindex`, `if_freenameindex`; `getifaddrs`, `freeifaddrs` |
 | `termios.h` | all of it |
 | `sys/ioctl.h` | `ioctl`, only for [terminals](#the-terminal) |
 | `setjmp.h` | `sigsetjmp`, `siglongjmp`; the rest is in the C library |
@@ -66,7 +71,7 @@ The headers are musl's, and have all of POSIX: a program that calls anything els
 which function is missing. What is standard C is in the [C library](c-library.md), and so are `tmpfile`, `tmpnam` and `tempnam`.
 `fnmatch` is in [`text.1`](c-library.md#regular-expressions). `wordexp` isn't there.
 
-On the Nano it takes 112 KB of a program's memory, and its file has 142 KB.
+On the Nano it takes 123 KB of a program's memory, and its file has 155 KB.
 
 ## Descriptors
 
@@ -507,14 +512,14 @@ Times:
 
 ## Sockets
 
-`socket` with `AF_INET` and `SOCK_STREAM` is TCP. Under it is an entry in [`/net/tcp/connections`](net.md#the-connections-that-there-are),
+`socket` with `AF_INET` and `SOCK_STREAM` is TCP, and with `SOCK_DGRAM` [UDP](#messages-udp). Under it is an entry in [`/net/tcp/connections`](net.md#the-connections-that-there-are),
 which `bind`, `listen` or `connect` creates. `read`, `write`, `poll`, `dup2` and `close` take a socket as any number.
 
 | | |
 |---|---|
 | `AF_INET6` | `EAFNOSUPPORT` |
 | `SOCK_RAW` | `EPROTONOSUPPORT` |
-| `AF_UNIX`, `SOCK_DGRAM` | not there yet: an error too |
+| `AF_UNIX` | not there yet: an error too |
 
 **A server.** `bind` creates it at once, so it says `EADDRINUSE`, and `getsockname` then knows the port, also after port 0.
 
@@ -567,6 +572,56 @@ always gives 0. `recvmsg` and `sendmsg` move only bytes, and nothing beside them
 - A socket that has no entry yet isn't handed over.
 
 On the Nano, 2 MB between two threads over 127.0.0.1 go at 7.5 MB/s, where [`b2h_network`](../developer/b2h-network.md) moves 7.9.
+
+## Messages: UDP
+
+`socket` with `SOCK_DGRAM`. Under it is a server in [`/net/udp/connections`](net.md#udp), which `bind` creates, or else the first
+call that needs it, with any free port. All that is said above holds too, but for what follows.
+
+- **Each message is whole.** One that is longer than the reader's memory is cut, and the rest is lost: `recvmsg` then has
+  `MSG_TRUNC` in `msg_flags`, and with the flag `MSG_TRUNC` a receive gives the whole length. An empty message gives 0, which isn't
+  the end. `read` of 0 bytes doesn't take one.
+- **At most 65,507 bytes**; more is `EMSGSIZE`. Over 1,472 it travels in pieces, which the Nano
+  [can't join](nano.md) when they come from another computer.
+- **`connect`** only remembers the address, and can be repeated. What others send is thrown away, also what came before it, and `poll` doesn't tell of it.
+  To `AF_UNSPEC` it is undone, and a port that `bind` didn't give goes too. `sendto` may still name another address.
+- **`getsockname`** after `connect` gives this computer's address on the way there, from [the interfaces](#interfaces).
+- **Sending** without an address is `EDESTADDRREQ`. To 255.255.255.255, everybody on the local network, needs no
+  `SO_BROADCAST`. If there is no room it waits, and `ENOBUFS` says that the driver had no memory. Nobody tells whether a message arrived.
+- `listen` and `accept` are `EOPNOTSUPP`, and the options of TCP `ENOPROTOOPT`. Groups, `IP_ADD_MEMBERSHIP`, aren't there: `ENOPROTOOPT`.
+- **`shutdown`** is only after `connect`, and only for this side. Sending then is `EPIPE`, without a signal.
+- **A child** gets the port, but not the address of `connect`.
+- Each takes 64 KB of the kernel's memory while it has a port, and is one of the 32 of the computer.
+
+The library keeps the streams to the last 4 addresses open, so the next message to one of them costs no open.
+
+## Names of the network
+
+`getaddrinfo` asks [`/net/names`](net.md#names), each time again. An address in numbers, and `localhost`, ask nobody.
+
+- Only IPv4, at most 16 addresses of a name, each once for TCP and once for UDP, unless the program asks for one of them. `AF_INET6` alone is
+  `EAI_FAMILY`, and `SOCK_RAW` is `EAI_SOCKTYPE`.
+- It waits at most 30 s. The function of a signal doesn't end it.
+- `AI_CANONNAME` gives the name as it was asked for. `AI_ADDRCONFIG`, `AI_V4MAPPED` and `AI_ALL` change nothing.
+
+| Error | |
+|---|---|
+| `EAI_NONAME` | there is no such name, or it has no IPv4 address |
+| `EAI_AGAIN` | no answer in time, or there is no network |
+| `EAI_SERVICE` | the service isn't known, or not for this protocol; a port over 65535 |
+| `EAI_FAIL` | anything else of the kernel |
+
+- **`getnameinfo`** gives the numbers if the name isn't found or can't be asked for, as on the Nano; with `NI_NAMEREQD`, `EAI_NONAME`.
+- **`gethostbyname`** and the older ones are on these two. `h_errno` is of each thread.
+- **Services** are a table of 21, such as `http`, `https`, `ssh`, `domain` and `ntp`, and **protocols** of 4: `ip`, `icmp`, `tcp` and `udp`. There is no
+  `/etc/services`.
+
+## Interfaces
+
+Those of [`/net/interfaces`](net.md#the-computers-addresses), always with the same number: `ethernet` is 1 and `wifi` 2. There is none for 127.0.0.1, and
+without a driver of the network none at all.
+
+`getifaddrs` gives each once. One without an address has `ifa_addr` NULL. The flags are `IFF_BROADCAST`, and when it is connected `IFF_UP` and `IFF_RUNNING`.
 
 ## The terminal
 
@@ -708,6 +763,17 @@ nothing of it.
 | A visitor that nobody accepts | is closed after 30 s | stays |
 | `accept` without a free number | closes the visitor | leaves it waiting |
 | `shutdown(SHUT_RD)` while another thread is in `recv` | it goes on waiting | it gets 0 |
+| A message of UDP to a port where nobody is | nobody is told | after `connect`, the next call is `ECONNREFUSED` |
+| Messages of others that came before `connect` | are thrown away | stay |
+| `connect` to `AF_UNSPEC` after `bind` to port 0 | the port stays | it goes |
+| UDP to 255.255.255.255 without `SO_BROADCAST` | works | `EACCES` |
+| Groups of UDP | `ENOPROTOOPT` | work |
+| `connect` of a UDP socket, in a child | isn't known there | is |
+| `getaddrinfo` without a type | TCP and UDP | `SOCK_RAW` too |
+| `getaddrinfo` with a port over 65535 | `EAI_SERVICE` | takes its lowest 16 bits |
+| `gethostbyaddr` of an address without a name | its numbers | nothing |
+| The texts of `gai_strerror` and `hstrerror` | musl's words | glibc's words |
+| An interface for 127.0.0.1 | isn't there | `lo` |
 | `SO_RCVLOWAT` in `poll` | doesn't count | counts |
 | `SO_RCVBUF`, `SO_SNDBUF` | change nothing | change the memory |
 | `ioctl` of a socket | `ENOTTY`, also `FIONREAD` and `FIONBIO` | works |
@@ -776,9 +842,11 @@ nothing of it.
 | `library/posix/thread-wait.c`, `threads.h` | how all of these wait: a queue in the program's memory, and a stream for each thread, which a byte wakes |
 | `library/posix/socket.c`, `sockets.h` | sockets: the record of each, `socket`, `bind`, `listen`, closing, and waiting |
 | `library/posix/socket-tcp.c`, `socket-move.c` | `connect`, `accept`, `shutdown`; sending and receiving, and `MSG_PEEK` |
+| `library/posix/socket-udp.c` | UDP: the port, the streams to the last addresses, and one message that was read ahead |
+| `library/posix/network-names.c`, `network-tables.c`, `interfaces.c`, `network.h` | `getaddrinfo` and its companions; services and protocols; `net/if.h` and `ifaddrs.h` |
 | `library/posix/socket-options.c`, `socket-address.c` | options; addresses, to and from the kernel's texts |
 | `library/shared/network-entry.c` | an entry in `/net`: also compiled into `base2h.1`, hidden |
-| `third_party/musl/src/network/` | `inet_pton` and its companions, `htons` and the like, unchanged |
+| `third_party/musl/src/network/` | `inet_pton` and its companions, `htons` and the like; the older names, `gethostbyname` and `getservbyname`, on ours; the texts of errors. Unchanged |
 | `library/posix/terminal.c`, `terminal.h` | which numbers are terminals, `termios`, the size, `ioctl`. The group in front is in `foreground.c` |
 | `library/posix/own.c` | the program's numbers and its end |
 | `library/posix/posix.h` | for these files only |
@@ -829,7 +897,8 @@ So the Nano is compared too. `test/programs/posix-compare.h` has what they use:
 - A new program needs only its line in the `Makefile`, such as
   `LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1`, and the include of its header.
 
-`posix-sockets.c` needs no network: all is at 127.0.0.1, with ports of the kernel's choice. In the emulator, `test/user/posix.py` also
+`posix-sockets.c` and `posix-udp.c`, both of the test `posix-sockets`, need no network: all is at 127.0.0.1, with ports of the kernel's choice. What
+needs names, interfaces or a network without room is in `test/kernel/posix-udp-fake.c`, only in the emulator, with the network of `network-driver.h`. In the emulator, `test/user/posix.py` also
 talks from the PC to `test/programs/posix-serve.c`, a small ported server.
 
 `sh` in a terminal is the largest user of the last part: `test/kernel/sh-typing.c` starts `test/programs/sh-typing.c`, which makes

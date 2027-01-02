@@ -122,7 +122,8 @@ posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c library/shared/ne
         signal.c kill.c signal-wait.c terminal.c poll.c timer.c \
         thread-wait.c thread.c thread-attributes.c thread-keys.c mutex.c condition.c \
         read-write-lock.c barrier.c semaphore.c named-semaphore.c cancel.c thread-signal.c schedule.c c11-threads.c \
-        socket.c socket-tcp.c socket-move.c socket-options.c socket-address.c) \
+        socket.c socket-tcp.c socket-udp.c socket-move.c socket-options.c socket-address.c \
+        network-names.c network-tables.c interfaces.c) \
     $(addprefix $(MUSL)/src/signal/,sigemptyset.c sigfillset.c sigaddset.c sigdelset.c sigismember.c sigisemptyset.c \
         sigorset.c sigandset.c sigrtmin.c sigrtmax.c siginterrupt.c) \
     $(addprefix $(MUSL)/src/misc/,getopt.c getopt_long.c getsubopt.c basename.c dirname.c get_current_dir_name.c) \
@@ -131,7 +132,9 @@ posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c library/shared/ne
     $(addprefix $(MUSL)/src/temp/,mkdtemp.c mkostemp.c mkostemps.c mkstemp.c mkstemps.c mktemp.c) \
     $(addprefix $(MUSL)/src/unistd/,ctermid.c sleep.c usleep.c) \
     $(addprefix $(MUSL)/src/network/,inet_addr.c inet_aton.c inet_legacy.c inet_ntoa.c inet_ntop.c inet_pton.c htons.c \
-        htonl.c ntohs.c ntohl.c in6addr_any.c in6addr_loopback.c) \
+        htonl.c ntohs.c ntohl.c in6addr_any.c in6addr_loopback.c gai_strerror.c herror.c hstrerror.c ent.c netname.c \
+        gethostbyname.c gethostbyname2.c gethostbyname_r.c gethostbyaddr.c gethostbyaddr_r.c getservbyname.c \
+        getservbyport.c getservbyport_r.c if_freenameindex.c) \
     $(addprefix $(MUSL)/src/termios/,cfgetospeed.c cfmakeraw.c cfsetospeed.c) \
     $(addprefix $(MUSL)/src/,legacy/err.c legacy/ftw.c legacy/futimes.c legacy/lutimes.c legacy/utmpx.c linux/utimes.c stat/futimesat.c time/utime.c \
         internal/syscall_ret.c)

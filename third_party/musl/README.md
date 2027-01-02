@@ -34,4 +34,4 @@ whoever brings it. So `src/stdlib/qsort.c` and `src/regex/regcomp.c` are the onl
 | CVE-2026-107891 | `regcomp`, two patches | Applied: https://www.openwall.com/lists/musl/2026/10/21/1/1 and https://www.openwall.com/lists/musl/2026/12/29/1/1 |
 | CVE-2026-6042 | `iconv` | Applied in `library/c/adapted/iconv.c`, with the new `gb18030utf.h`: https://www.openwall.com/lists/musl/2026/04/03/2/1 |
 | CVE-2025-26519 | `iconv`, two patches | Applied in the same file: https://www.openwall.com/lists/musl/2025/02/13/1/1 and https://www.openwall.com/lists/musl/2025/02/13/1/2 |
-| OVE-20261229-0001 | `if_nameindex`, `getifaddrs` | The files aren't here |
+| OVE-20261229-0001 | `if_nameindex`, `getifaddrs` | The files aren't here: ours are in `library/posix/interfaces.c` |

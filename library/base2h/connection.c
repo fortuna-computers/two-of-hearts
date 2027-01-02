@@ -106,7 +106,7 @@ Error b2h_network_take(const char *path, B2hConnection **connection)
     }
     e = res2h_info(HANDLE(c->data), &info);
     /* ERROR_BAD_REQUEST: the path doesn't fit, so it is none of these. */
-    if (e == ERROR_BAD_REQUEST || (e == OK && !network_entry_folder(opened, c->folder)))
+    if (e == ERROR_BAD_REQUEST || (e == OK && !network_entry_folder(TCP, opened, c->folder)))
         e = ERROR_WRONG_TYPE;
     if (e != OK) {
         b2h_network_close(c);

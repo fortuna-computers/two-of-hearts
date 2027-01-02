@@ -50,8 +50,10 @@ const SocketOptions socket_options_at_first = {
     .kept = { [RECEIVE_MEMORY] = 16384, [SEND_MEMORY] = 16384, [SEND_LEAST] = 1 },
 };
 
-static const Option *find_option(int level, int name)
+static const Option *find_option(int type, int level, int name)
 {
+    if (type == SOCK_DGRAM && level == IPPROTO_TCP)
+        return NULL;
     for (size_t i = 0; i < sizeof all_options / sizeof all_options[0]; i++)
         if (all_options[i].level == level && all_options[i].name == name)
             return &all_options[i];
@@ -117,7 +119,8 @@ static int set_option(Socket *socket, const Option *option, const void *from)
     }
     memcpy(&number, from, sizeof number);
     if (option->kind == IS_KERNEL_FLAG) {
-        const bool value = number != 0, has_entry = socket->state >= SOCKET_CONNECTING && socket_stream(socket);
+        const bool value = number != 0, has_entry = socket->type == SOCK_STREAM &&
+                                                    socket->state >= SOCKET_CONNECTING && socket_stream(socket);
 
         if (*(bool *)to != value && has_entry)
             socket_change(socket, option->key, value); /* as in socket_send_options */
@@ -135,11 +138,13 @@ static int set_option(Socket *socket, const Option *option, const void *from)
 PUBLIC int setsockopt(int number, int level, int name, const void *from, socklen_t size)
 {
     Socket *socket = socket_hold(number, NULL);
-    const Option *option = find_option(level, name);
     int result;
 
     if (!socket)
         return -1;
+
+    const Option *option = find_option(socket->type, level, name);
+
     if (!option) {
         result = failed(ENOPROTOOPT);
     } else if (size > INT_MAX || size < size_of(option->kind)) {
@@ -164,6 +169,8 @@ static int take_error(Socket *socket)
 
     if (error)
         return error;
+    if (socket->type == SOCK_DGRAM) /* each call has told its own */
+        return 0;
     if (socket->state != SOCKET_CONNECTED || !stream || socket->error_told)
         return 0;
 
@@ -182,7 +189,7 @@ static bool get_fact(Socket *socket, int level, int name, int *value)
         return false;
     switch (name) {
     case SO_ERROR: *value = take_error(socket); return true;
-    case SO_TYPE: *value = SOCK_STREAM; return true;
+    case SO_TYPE: *value = socket->type; return true;
     case SO_ACCEPTCONN: *value = socket->state == SOCKET_LISTENING; return true;
     default: return false;
     }
@@ -198,10 +205,12 @@ PUBLIC int getsockopt(int number, int level, int name, void *restrict to, sockle
     size_t has = sizeof(int);
     int error = 0;
     Socket *socket = socket_hold(number, NULL);
-    const Option *option = find_option(level, name);
 
     if (!socket)
         return -1;
+
+    const Option *option = find_option(socket->type, level, name);
+
     __lock(socket->lock);
     if (*size > INT_MAX) {
         error = EINVAL;

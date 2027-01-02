@@ -24,8 +24,8 @@ Error network_entry_create(const char *all, const NetworkEntry *wanted, unsigned
 /* "data" or "settings" of an entry. */
 void network_entry_path(const char *folder, const char *inside, char path[NETWORK_PATH_SIZE]);
 
-/* The folder of a TCP entry whose `data` was opened by this path. false: it isn't such a path. */
-bool network_entry_folder(const char *path, char folder[NETWORK_PATH_SIZE]);
+/* The folder of an entry of `all`, TCP or UDP, whose `data` was opened by this path. false: it isn't such a path. */
+bool network_entry_folder(const char *all, const char *path, char folder[NETWORK_PATH_SIZE]);
 
 /* The next visitor of a server: the folder of its connection, and its address, as in NetworkEntry. address can be NULL. */
 #define NETWORK_ADDRESS_SIZE 56 /* "[...]:65535", with an address of at most 45 */

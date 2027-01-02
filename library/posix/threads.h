@@ -97,6 +97,8 @@ struct PosixThread {
     void **values;    /* of the keys; NULL: none yet */
     char name[THREAD_NAME_SIZE]; /* as of who started it, unless the program gives another */
 
+    int host_error;   /* h_errno */
+
     bool adopted; /* it wasn't started by pthread_create */
     bool detached, finished;
     bool is_joined; /* somebody waits for it */

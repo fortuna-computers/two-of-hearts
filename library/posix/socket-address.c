@@ -1,5 +1,6 @@
 /* posix.1: addresses of sockets, between sockaddr_in and the texts of the kernel. */
 #include "sockets.h"
+#include "network.h"
 
 #include <arpa/inet.h>
 #include <stdlib.h>
@@ -83,9 +84,11 @@ static int own_name(Socket *socket, struct sockaddr *address, socklen_t *size)
     __lock(socket->lock);
     socket_look(socket);
     /* That of `bind` may be any address. */
-    if (socket->state == SOCKET_CONNECTED && socket_stream(socket))
+    if (socket->type == SOCK_STREAM && socket->state == SOCKET_CONNECTED && socket_stream(socket))
         socket_read_here(socket);
     here = socket->here;
+    if (socket->type == SOCK_DGRAM && socket->state == SOCKET_CONNECTED && here.sin_addr.s_addr == htonl(INADDR_ANY))
+        here.sin_addr = interface_address_toward(socket->there.sin_addr); /* the kernel has none for UDP */
     __unlock(socket->lock);
     return address_give(&here, address, size);
 }
