@@ -211,6 +211,10 @@
       title: "`base2h`: the group of the screen"
       model: opus
       needs: ["9.1", "14.9.3"]
+    - id: "9.7"
+      title: "`make`, of sbase"
+      designed: true
+      needs: ["8.4.2"]
 - id: "10"
   title: Program libraries
   subtasks:
