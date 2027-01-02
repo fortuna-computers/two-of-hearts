@@ -569,3 +569,10 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - A new named semaphore is renamed by `res2h_db_move` in its folder. `res2h_move` is only for files.
   - `sched_yield` stays a sleep of 0. Measured on the Nano: another thread goes on within 2 ms with it, its start included, because of the turns of 1 ms. A sleep of 1 ms would always cost that.
   - Waits for children and for signals look at the mark each 50 ms, since `base2h` has those waits.
+- **2027-01-02, How TCP sockets are built (8.3.3.3).** (Claude, by the plan.)
+  - A socket is a record of `posix.1` in the table of descriptors, with its own functions to read, write and close. Why: `core.1` then knows nothing of sockets, and UDP and local sockets can use the same.
+  - A write of 0 bytes tells how a connection is. Why: opening `settings` for it would cost more, and need `error-words.c`.
+  - The lock of a record is never held in a call that waits. Why: a signal's function, or another thread's `close`, must get through.
+  - `send` before a connection is `ENOTCONN`, where Linux gives `EPIPE`. Why: POSIX says so, and a program sees its mistake.
+  - Without a free number, `accept` closes the visitor. Why: the kernel has handed it over already, and it can't go back in the queue.
+  - A socket without an entry isn't handed to a child. Why: there is no stream to give.
