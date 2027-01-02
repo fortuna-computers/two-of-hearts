@@ -67,3 +67,11 @@ Our changes in sbase:
   - `stat` shows all that the folder tells of a thing, in its order. Why: a new value then shows by itself.
   - `base64 -d` refuses a text that ends without its `=`, after writing what it had decoded. Why: it may have been cut.
   - A reader that had enough, as `head`, gives the result 1, without a message. Why: not all was written, and nobody needs to hear of it.
+- **2027-01-02, `vi`, as built (8.4.6).** (Claude.) Sizes, times and what was found: `reports/8.4.6.md`. The changes in the sources: `third_party/neatvi/README.md`.
+  - A command of `:!` or a filter has no group of its own: it is in the terminal's `foreground`, and `vi` ignores that Ctrl-C. Why: no program knows the children of another's, so with a group only `sh` ended, and `vi` waited for the rest.
+  - When a command writes no more, `vi` looks every 20 ms whether it has ended. Why: our `poll` never says that nobody reads a pipe any more, and `:r !` waited for a key.
+  - It writes to a filter with `O_NONBLOCK`. Why: with a large text both waited for each other.
+  - It uses the terminal's second screen. Why: what was there comes back at the end, as the plan asks.
+  - A key such as Page Up in a prompt ends it, and the rest of its code is thrown away. Why: its `~` would change a letter.
+  - Without its terminal it ends. Why: here no signal says so, and it asked for keys for ever.
+  - `test/user/vi.py` is only for the emulator. Why: the board's time; it has a line of `ex`.
