@@ -389,6 +389,11 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - Bytes of Shift JIS outside of its table are `EILSEQ`. Why: musl 1.2.5 reads beyond the table, which here is a file of its own in memory. To remember when a newer musl comes.
   - The Makefile gives CMake what goes in the image of `/rom` as `PATH=FILE` (`ROM_FILES`). Why: there are tables besides libraries and programs.
   - What the regular expressions find is written in the test. Why: the PC's C library, which it was compared with once, changes with the computer.
+- **2027-01-01, `rare-math.1`, as built (8.2.6).** Sizes and times: `reports/8.2.6.md`.
+  - The precision is musl's (Andre, Claude's pick): on the Nano `expl`, `logl`, `powl` and 14 more call the `double` version, and are tested at 1e-15. Rejected: the 128-bit versions of another library, and writing `expl`, `logl` and `powl` ourselves.
+  - The division of 128 bits is ours, bit by bit (Claude). Why: that of `libgcc.a` reads a table at a fixed address, and `compiler-rt`'s needs `__int128`.
+  - Multiplying and dividing complex `long double` is ours (Claude). Why: `compiler-rt`'s needs whole numbers of 128 bits.
+  - `catanl` is adapted (Claude). Why: musl joins its result with `CMPLXF`, which rounds it to `float`.
 - **2026-12-31, Small choices of the C library, from planning (8.2).** (Andre, Claude's picks.) How the slices need each other was checked in the compiled files: they separate, and only small functions move (`frexp`, `scalbn`, `fmod`, `copysign`, `fabs` and six for wide texts are in `core`).
   - Text is always UTF-8: `setlocale` takes `"C"`, `"POSIX"` and `"C.UTF-8"`, all the same.
   - `printf` writes a file when its buffer is full, anything else at each line, and `stderr` at once.
