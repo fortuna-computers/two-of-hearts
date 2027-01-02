@@ -21,7 +21,7 @@ def load(name):
 
 
 shell, tools = load("shell"), load("tools")
-says = tools.says
+says, leaves_nothing = tools.says, tools.leaves_nothing
 chance = random.Random(845)
 WORDS = [bytes(chance.choices(b"abcdefghijklmnopqrstuvwxyz", k=chance.randint(1, 9))) for _ in range(2000)]
 TEXT = b" ".join(chance.choices(WORDS, k=60000))[:300000]
@@ -166,6 +166,6 @@ def test_tar(computer):
     # Nothing is left behind, whoever of the two fails. With -cdf, as tar starts it, gzip passes on what isn't compressed.
     for data in (packed[:200000], packed[:1000] + bytes(1000) + packed[2000:], b"only text\n"):
         computer.write_file("/tmp/bad.tgz", data)
-        says(computer, "ls /proc | wc -l >before; tar -xzf bad.tgz 2>errors; echo $?; ls /proc | wc -l | cmp before -", "1\n")
+        leaves_nothing(computer, "tar -xzf bad.tgz 2>errors", 1)
         errors = computer.read_file("/tmp/errors")
         check(re.fullmatch(rb"((gzip|tar): .*\n)+", errors), errors)

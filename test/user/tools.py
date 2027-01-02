@@ -109,6 +109,29 @@ def says(computer, line, output, result=0, error=b"", folder="/tmp", **variables
     check(re.fullmatch(output.encode(), found[0]) and found[1] == result and re.fullmatch(error, found[2]), f"{line}: {found}")
 
 
+def program_numbers(computer):
+    with computer.open_database("/proc") as programs:
+        return {int(name) for name in programs.keys() if name.isdigit()}
+
+
+def leaves_nothing(computer, line, result=0, folder="/tmp", **variables):
+    """Runs the line, which must write nothing, in a sh that then waits for more, and fails unless that sh is soon the
+    only new program. Soon, not at once: a parent hears that a program ended just before /proc stops listing it. And not
+    with "ls /proc | wc -l" before and after, where ls may list with or without wc, which starts after it."""
+    before = program_numbers(computer)
+    sh = computer.start_program(SH, folder=folder, pipes=("input", "output"),
+                                env={**VARIABLES, "PATH": "/rom/bin", **variables})
+    sh.input.write(f"{line}\necho $?\n".encode())
+    written = sh.wait_output("\n", soon())
+    check(written == f"{result}\n", f"{line}: {written!r}")
+    limit = time.monotonic() + soon()
+    while (new := program_numbers(computer) - before) != {sh.number}:
+        check(time.monotonic() < limit, f"{line}: sh is {sh.number}, and the new programs are {sorted(new)}")
+        time.sleep(0.02)
+    sh.input.close()
+    sh.wait(soon())
+
+
 # ---- Texts ----
 
 @only_emulator
@@ -376,7 +399,8 @@ def test_bc(computer):
 def test_bc_waits(computer):
     """Nothing of it is left when it ends, also after an error that ends it."""
     for line in ("echo 1 | bc", "bc none <a", "echo 1 | bc none", "echo quit | bc"):
-        says(computer, f"ls /proc | wc -l >a; {line} >b 2>c; ls /proc | wc -l | cmp a -", "")
+        # The result isn't what is tested here: "true" gives each line the same.
+        leaves_nothing(computer, f"{line} >b 2>c; true")
 
 
 # ---- Others that start programs ----

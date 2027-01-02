@@ -20,8 +20,9 @@ done
 
 if [ ${#names[@]} -gt 0 ]; then
     mkdir "$tmp/home"
-    # The limit is for each test, and not all of them begin at once.
-    HOME=$tmp/home timeout $((limit * 2)) scripts/pc-link.py test --limit $limit \
+    # The limit is for each test, and not all of them begin at once. That of all of them together is only for a script
+    # that hangs: under ThreadSanitizer, on a busy PC, they take more than 300 s.
+    HOME=$tmp/home timeout $((limit * 6)) scripts/pc-link.py test --limit $limit \
         --program "$BUILD/emulator" "${names[@]}" >"$tmp/names" 2>&1 &
     names_pid=$!
 fi

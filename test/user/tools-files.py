@@ -11,7 +11,7 @@ from pc_link.user_test import check, not_threads, only_emulator
 spec = importlib.util.spec_from_file_location("tools_tests", Path(__file__).with_name("tools.py"))
 tools = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tools)
-compare, says = tools.compare, tools.says
+compare, says, leaves_nothing = tools.compare, tools.says, tools.leaves_nothing
 
 TREE = ("mkdir -p t/a/b t/c; echo one >t/one; echo two >t/a/two; echo three >t/a/b/three; ln -s ../one t/c/link; "
         "ln -s none t/broken; touch -d 2001-02-03T04:05:06 t/one; chmod +x t/a/two")
@@ -113,7 +113,7 @@ def test_tar_filter(computer):
     says(computer, "tar -cZf a.tar work", "", 1, rb"tar: compress failed\n", PATH=path)
     says(computer, "tar -tZf a.tar", "work\n", 1, rb"tar: compress failed\n", PATH=path)
     says(computer, "tar -tJf a.tar", "", 1, rb"tar: execlp xz: .*\ntar: xz failed\n", PATH=path)
-    says(computer, "ls /proc | wc -l; tar -tZf a.tar >none 2>&1; ls /proc | wc -l", r"(\d+)\n\1\n", PATH=path)
+    leaves_nothing(computer, "tar -tZf a.tar >none 2>&1", 1, PATH=path)
 
 
 DEEP = "d/" * 100
