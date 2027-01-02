@@ -108,7 +108,7 @@
           planned: true
           model: opus
           needs: ["8.2.5"]
-          skipped: "Implemented, but musl can't give the 1e-30 that the plan asks of expl, logl, powl and 14 more with 128 bits: it only calls the double versions. The plan wants `expl`, `logl`, `powl` \"and the rest\" right to 1e-30 where `long double` has 128 bits (the Nano, AArch64). musl 1.2.5 can't do that for 17 functions. Its source says \"TODO: broken implementation to make things compile\" and calls the `double` version. They are: expl, expm1l, logl, log2l, log10l, log1pl, powl, sinhl, coshl, tanhl, asinhl, acoshl, atanhl (through log1pl), erfl/erfcl, tgammal, lgammal (and exp10l beyond 16). On the Nano they are right to about 1e-15, and a result beyond `double`, such as expl(1000), is infinity. The PC's 80 bits are fine.\n\nWhat should they do on the Nano?\n\nA) (Claude's pick) Accept musl as it is. `doc/` already says which functions have only the precision of `double`, and the tests ask 1e-15 of them there. The code in the branch is exactly this, so it only needs merging, `make test` and the commit. Why: `long double` is rare and slow on the Nano, and musl stays unchanged.\nB) Bring the 128-bit versions of another library (FreeBSD and OpenBSD have them, as far as Claude knows; not checked). That is new third-party code and a larger rare-math.1, which already takes 105 KB instead of the planned 75.\nC) Write only the most used ones ourselves (expl, logl, powl), and leave the others as in A."
+          later: true
     - id: "8.3"
       title: "The POSIX library for ported software, `posix.1`: our own functions on `base2h`, `res2h` and the kernel's calls, behind musl's headers"
       designed: true
