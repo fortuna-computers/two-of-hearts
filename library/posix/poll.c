@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <sys/select.h>
 
-#include "signals.h"
+#include "threads.h"
 
 #include "../base2h/clock.h"
 
@@ -117,15 +117,45 @@ static bool was_interrupted(bool has_mask, unsigned runs_before)
     return has_mask ? signals_run_count() != runs_before : !signals_repeat_sleep();
 }
 
+/* One wait, which pthread_cancel can end too: ERROR_CANCELLED. ERROR_INTERRUPTED also for no reason. */
+static Error wait_once(Sides *sides, uint32_t limit_ms)
+{
+    PosixThread *own = own_thread();
+
+    if (cancel_is_due(own))
+        return ERROR_CANCELLED;
+    if (!can_cancel_wait(own))
+        return res2h_wait(sides->waits, sides->count, limit_ms);
+    if (sides->count == WAIT_MOST) { /* there is no room for the thread's own stream */
+        const Error e = res2h_wait(sides->waits, sides->count, limit_ms < PIECE_MS ? limit_ms : PIECE_MS);
+
+        return e == ERROR_TIME_LIMIT && limit_ms > PIECE_MS ? ERROR_INTERRUPTED : e;
+    }
+
+    Wait *wake = &sides->waits[sides->count];
+
+    *wake = (Wait){ .handle = HANDLE(own->wake), .wanted = WAIT_READ };
+
+    const Error e = res2h_wait(sides->waits, sides->count + 1, limit_ms);
+
+    if (e != OK || !wake->ready)
+        return e;
+    forget_wakes(own);
+    for (int i = 0; i < sides->count; i++)
+        if (sides->waits[i].ready)
+            return OK;
+    return ERROR_INTERRUPTED;
+}
+
 /* ERROR_TIME_LIMIT: nothing was ready in time. ERROR_INTERRUPTED: by a function. ERROR_GONE: another thread has closed
- * one of them. */
+ * one of them. ERROR_CANCELLED. */
 static Error wait_for_sides(Sides *sides, int64_t end_us, bool has_mask, unsigned runs_before)
 {
     for (;;) {
         const uint32_t left = ms_until(end_us), piece = has_mask && left > PIECE_MS ? PIECE_MS : left;
         /* A function that has run since the call began wouldn't end the kernel's wait. */
         const uint32_t limit = was_interrupted(has_mask, runs_before) ? 0 : piece;
-        const Error e = res2h_wait(sides->waits, sides->count, limit);
+        const Error e = wait_once(sides, limit);
 
         if (e != ERROR_TIME_LIMIT && e != ERROR_INTERRUPTED)
             return e;
@@ -164,7 +194,7 @@ static int poll_until(struct pollfd *all, nfds_t count, int64_t end_us, bool has
     return ready > 0 || e == ERROR_TIME_LIMIT ? ready : result_of(e);
 }
 
-/* mask NULL: as it is. */
+/* mask NULL: as it is. When the thread was cancelled: ECANCELED, and the caller ends it. */
 static int poll_with_mask(struct pollfd *all, nfds_t count, int64_t end_us, const sigset_t *mask, unsigned runs_before)
 {
     SignalBits old;
@@ -200,20 +230,34 @@ static bool end_of_time(const struct timespec *limit, int64_t *end_us)
     return true;
 }
 
+static int end_if_cancelled(int result)
+{
+    if (result < 0)
+        pthread_testcancel();
+    return result;
+}
+
 PUBLIC int poll(struct pollfd *all, nfds_t count, int limit_ms)
 {
+    pthread_testcancel();
+
     const unsigned runs_before = begin_wait();
 
-    return poll_with_mask(all, count, limit_ms < 0 ? NO_LIMIT : end_after(0, limit_ms * INT64_C(1000)), NULL,
-                          runs_before);
+    return end_if_cancelled(poll_with_mask(all, count,
+                                           limit_ms < 0 ? NO_LIMIT : end_after(0, limit_ms * INT64_C(1000)), NULL,
+                                           runs_before));
 }
 
 PUBLIC int ppoll(struct pollfd *all, nfds_t count, const struct timespec *limit, const sigset_t *mask)
 {
+    pthread_testcancel();
+
     const unsigned runs_before = begin_wait();
     int64_t end_us;
 
-    return end_of_time(limit, &end_us) ? poll_with_mask(all, count, end_us, mask, runs_before) : failed(EINVAL);
+    if (!end_of_time(limit, &end_us))
+        return failed(EINVAL);
+    return end_if_cancelled(poll_with_mask(all, count, end_us, mask, runs_before));
 }
 
 /* ---- select ---- */
@@ -298,12 +342,14 @@ static int select_until(int end, const Sets *sets, int64_t end_us, const sigset_
                  keep_ready(sets->other, end, all, count, 0);
     free(all);
     errno = error;
-    return result;
+    return end_if_cancelled(result);
 }
 
 PUBLIC int select(int end, fd_set *restrict read, fd_set *restrict write, fd_set *restrict other,
                   struct timeval *restrict limit)
 {
+    pthread_testcancel();
+
     const unsigned runs_before = begin_wait();
 
     if (limit && (limit->tv_sec < 0 || limit->tv_usec < 0))
@@ -315,6 +361,8 @@ PUBLIC int select(int end, fd_set *restrict read, fd_set *restrict write, fd_set
 PUBLIC int pselect(int end, fd_set *restrict read, fd_set *restrict write, fd_set *restrict other,
                    const struct timespec *restrict limit, const sigset_t *restrict mask)
 {
+    pthread_testcancel();
+
     const unsigned runs_before = begin_wait();
     int64_t end_us;
 

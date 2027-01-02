@@ -2,10 +2,10 @@
 
 The standard C library for programs, in [shared libraries](platform.md#libraries) that the system has in `/rom/lib`. It
 is [musl](https://musl.libc.org) 1.2.5: its headers and its functions, with a few changed to use our kernel. It is
-being built in parts: this page says what is there now, and [what is left](#what-is-left).
+being built in parts: this page says what is there, and [what is in the POSIX library](#what-is-in-the-posix-library).
 
 - [The libraries](#the-libraries)
-- [What is left](#what-is-left)
+- [What is in the POSIX library](#what-is-in-the-posix-library)
 - [What differs from standard C](#what-differs-from-standard-c)
 - [Memory](#memory)
 - [Files](#files)
@@ -80,16 +80,10 @@ It takes 56 KB of a program's memory on the Nano, where its file has 70 KB, all 
 `core.1` takes 59 KB, and its file has 72 KB. `math.1` takes 88 KB, and its file has 98 KB. `rare-math.1` takes 105 KB, and its file has 113 KB.
 `text.1` takes 65 KB, and its file has 74 KB, without [its tables](#the-tables). Each running program has its own copy.
 
-## What is left
+## What is in the POSIX library
 
-Of standard C, these functions aren't there yet:
-
-| | Comes with |
-|---|---|
-| `threads.h` | 8.3.3 |
-
-`signal`, `raise` and `system` are in the [POSIX library](posix.md). `test/pc/c17-functions.txt` has each of them by name. `stdatomic.h` isn't
-among musl's headers: it is the compiler's own.
+Of standard C, `signal`, `raise`, `system` and all of `threads.h` are in [`posix.1`](posix.md). `test/pc/c17-functions.txt` has each of them by
+name. `stdatomic.h` isn't among musl's headers: it is the compiler's own.
 
 ## What differs from standard C
 
@@ -281,6 +275,7 @@ them in memory, and those that do share one copy.
 | `CLOCK_REALTIME` | the date, in UTC. `time`, `gettimeofday` and `timespec_get` read it too | 1 us |
 | `CLOCK_MONOTONIC` | since the computer started. Setting the date doesn't change it | 1 us |
 | `CLOCK_PROCESS_CPUTIME_ID` | the processor time of the program, from [`/proc`](process.md#in-proc). `clock` reads it too, and gives -1 if it is unknown, or over 35 minutes on the Nano | 1 ms |
+| `CLOCK_THREAD_CPUTIME_ID`, or one of `pthread_getcpuclockid` | the same of a thread | 1 ms |
 
 - Any other clock is `EINVAL`.
 - **`clock_settime`** sets the computer's date, from 1970 to 9999.
@@ -377,7 +372,7 @@ and so does the [POSIX library](posix.md): they are exported for it. After an er
 | `descriptors_begin_copy`, `descriptors_end_copy` | between them, what this thread does is on a copy of the table, for [a new program](posix.md#starting-programs); other threads don't see it |
 | `descriptor_next` | goes through the open numbers |
 | `descriptor_next_given` | goes through the numbers that a new program gets |
-| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and when an interruption ends a read, a write or a sleep; which streams are terminals, and how to read there |
+| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and when an interruption ends a read, a write or a sleep; how a thread that can be cancelled waits; which streams are terminals, and how to read there |
 
 - **At most 1,024**, and the next one is `EMFILE`.
 - **0, 1 and 2** are asked of `base2h` when first used. One that wasn't given is `/dev/null`.

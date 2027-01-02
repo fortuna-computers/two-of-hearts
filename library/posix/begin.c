@@ -40,6 +40,9 @@ __attribute__((visibility("hidden"))) void library_begin(void)
         .begin = signals_begin_wait,
         .again = signals_repeat_wait,
         .sleep_on = signals_repeat_sleep,
+        .can_cancel = cancel_at_point,
+        .wait = cancel_wait,
+        .sleep = cancel_sleep,
         .terminal_of = terminal_of,
         .reading = terminal_reading,
     });

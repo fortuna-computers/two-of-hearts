@@ -141,11 +141,6 @@
         - id: "8.3.3"
           title: "`posix.1`: threads and sockets, and what is left but the rare functions: also locks of files, named pipes, `mmap`, `timer_create`"
           subtasks:
-            - id: "8.3.3.2"
-              title: "`posix.1`: read-write locks, semaphores, cancelling, C11's threads"
-              planned: true
-              model: opus
-              needs: ["8.3.3.1"]
             - id: "8.3.3.3"
               title: "`posix.1`: TCP sockets"
               planned: true

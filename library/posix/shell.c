@@ -1,6 +1,8 @@
 /* posix.1: a command given to /bin/sh. */
 #include <fcntl.h>
 #include <paths.h>
+#include <pthread.h>
+#include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,6 +32,12 @@ static int wait_for(pid_t child)
     return found < 0 ? -1 : status;
 }
 
+static void end_child(void *child)
+{
+    kill(*(pid_t *)child, SIGKILL);
+    wait_for(*(pid_t *)child);
+}
+
 PUBLIC int system(const char *command)
 {
     pid_t child;
@@ -41,7 +49,15 @@ PUBLIC int system(const char *command)
 
     if (error == ENOMEM || error == EINVAL) /* not about the shell */
         return failed(error);
-    return error ? SHELL_MISSING : wait_for(child);
+    if (error)
+        return SHELL_MISSING;
+
+    int status;
+
+    pthread_cleanup_push(end_child, &child); /* if the thread is cancelled */
+    status = wait_for(child);
+    pthread_cleanup_pop(0);
+    return status;
 }
 
 /* ---- popen ---- */
@@ -98,12 +114,12 @@ PUBLIC FILE *popen(const char *command, const char *mode)
         opened = malloc(sizeof *opened);
         error = opened ? start_with_pipe(&opened->child, command, ends[!ours], !ours) : ENOMEM;
     }
-    close(ends[!ours]);
+    descriptor_close(ends[!ours]); /* close may end the thread */
     if (!file || error) {
         if (file)
             fclose(file);
         else
-            close(ends[ours]);
+            descriptor_close(ends[ours]);
         free(opened);
         errno = error;
         return NULL;

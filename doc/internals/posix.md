@@ -34,8 +34,11 @@ in parts: this page says what is there now.
 | `sys/utsname.h` | `uname` |
 | `sys/resource.h`, `sys/times.h` | `getpriority`, `setpriority`, `getrlimit`, `setrlimit`, `getrusage`; `times` |
 | `syslog.h` | all of it |
-| `signal.h` | all but `sigqueue`, `pthread_sigmask`, `pthread_kill`, `psiginfo`, and the old `sighold`, `sigignore`, `sigpause`, `sigrelse`, `sigset` and `bsd_signal` |
-| `pthread.h` | [threads](#threads), mutexes, conditions, keys, `pthread_once` and their attributes. Not yet: read-write locks, barriers, spin locks, cancelling, `pthread_cleanup_push`, `pthread_getschedparam` and its companions. Not planned: `pthread_setconcurrency`, `pthread_setaffinity_np`, `pthread_setattr_default_np` |
+| `signal.h` | all but `sigqueue`, `psiginfo`, and the old `sighold`, `sigignore`, `sigpause`, `sigrelse`, `sigset` and `bsd_signal` |
+| `pthread.h` | [all of it](#threads), but `pthread_setconcurrency`, `pthread_setaffinity_np`, `pthread_setattr_default_np` and their companions |
+| `semaphore.h` | [all of it](#semaphores) |
+| `sched.h` | `sched_yield`, `sched_getscheduler`, `sched_setscheduler`, `sched_getparam`, `sched_setparam`, `sched_get_priority_max`, `sched_get_priority_min`, `sched_rr_get_interval`. What only Linux has, such as `sched_setaffinity`, isn't there |
+| `threads.h` | all of C11's, on the functions of `pthread.h`. Here and not in the C library |
 | `poll.h` | `poll`, `ppoll` |
 | `sys/select.h` | `select`, `pselect` |
 | `termios.h` | all of it |
@@ -60,7 +63,7 @@ The headers are musl's, and have all of POSIX: a program that calls anything els
 which function is missing. What is standard C is in the [C library](c-library.md), and so are `tmpfile`, `tmpnam` and `tempnam`.
 `fnmatch` is in [`text.1`](c-library.md#regular-expressions). `wordexp` isn't there.
 
-On the Nano it takes 90 KB of a program's memory, and its file has 112 KB.
+On the Nano it takes 100 KB of a program's memory, and its file has 127 KB.
 
 ## Descriptors
 
@@ -336,8 +339,12 @@ pause the program; all others end it, and its parent hears `stopped`.
 - A group is [what this program knows of it](#groups). `kill(-1, ...)`, every program of the computer, is `EPERM`.
 - `raise`, and `kill` of the program itself, act before they return, in the thread that calls.
 
-**Blocked signals** wait, once each. The mask is the whole program's, not one for each thread. `sigwait` and its
-companions take them from there.
+**Blocked signals** wait, once each. Each thread has its mask, which a new one takes from the one that starts it, but only the
+main thread's decides what waits, since [the functions run there](#inside-a-function). So both usual ways work: all blocked in the threads that work and not in the main
+one, or blocked everywhere, with one thread in `sigwait`. `sigwait` and its companions take the signals that wait, in any thread.
+
+**`pthread_kill`** to the main thread is a signal for the program, and to itself it is `raise`. To another thread it is `ENOTSUP`, but for
+0, which asks whether it is there.
 
 **Waits.** When a function has run, `read`, `write` and `waitpid` go on if each that ran had `SA_RESTART`, and otherwise are `EINTR`.
 `sleep`, `nanosleep`, `pause`, `sigsuspend` and `sigtimedwait` always end. A signal that is ignored or blocked ends none.
@@ -425,6 +432,14 @@ worker: stack overflow in the thread decoder
 **A mutex** that is free is taken without a call to the kernel. Given back, it is free, and the first thread that waits is woken to try again. One that
 comes in between may take it first. That is much faster than handing it over, but there is no order.
 
+**A read-write lock** lets readers in also while somebody waits to write, as Linux does, so a thread may take it to read twice. Who
+only writes can then wait as long as the readers never all leave.
+
+**A spin lock** waits as a mutex does, and doesn't turn in a loop. Why: programs run on one core, where turning only keeps the other thread from ending.
+
+**`sched_yield`** is a [sleep of 0](calls.md#call-36-res_wait). It doesn't give the turn away at once: threads with the same priority change each 1 ms on the Nano, so
+another one goes on within that.
+
 **A wait until a date**, such as `pthread_cond_timedwait` with `CLOCK_REALTIME`, sees within a second that the date was set.
 
 **The end.** When `main` returns, all threads end, as with `exit`. After `pthread_exit` in the main thread the others go on, and the last
@@ -442,9 +457,48 @@ Times:
 |---|---|---|
 | a mutex that is free, taken and given back | 0.29 us | 0.02 us |
 | the same, recursive | 0.62 us | 0.17 us |
+| a read-write lock that is free, to read | 6.3 us | 0.3 us |
+| `sem_post` and then `sem_wait` | 7.5 us | 0.4 us |
 | four threads that want one mutex, each time | 9 us | 4 us |
 | a turn between two threads, with a condition | 185 us | 4 us |
 | `pthread_create` and `pthread_join` | 0.94 ms | 0.12 ms |
+| `read` of a pipe that has something, in the main thread | 64 us | 1.1 us |
+| the same in another thread, which [can be cancelled](#cancelling) there | 78 us | 1.3 us |
+| `write` in a pipe with room, in the main thread | 71 us | 1.2 us |
+| the same in another thread | 208 us | 2.8 us |
+
+### Semaphores
+
+**Those of `sem_init`** are in the program's memory, for its threads. `sem_post` may be called in a signal's function.
+
+**Those of `sem_open`** are for several programs. Each is a stream in `/shared/semaphores`, where each byte is 1: `sem_post` writes one, and
+`sem_wait` reads one.
+
+- They stay after all programs closed them, until `sem_unlink` or a restart.
+- A program that ends by force leaves nothing half done. But what it took with `sem_wait` isn't given back, as in Linux.
+- The most is 4,096, the bytes that the stream holds. A larger first value is `EINVAL`.
+- `sem_getvalue` is `ENOSYS`: how many bytes a stream has can't be asked.
+- The same name opened twice gives the same address, and must be closed twice.
+
+### Cancelling
+
+`pthread_cancel` leaves a mark and wakes the thread. The thread ends at its next call that looks at the mark, or in the one where it waits:
+
+| | Where |
+|---|---|
+| in any thread | the waits for a condition, a semaphore or another thread, `sleep`, `nanosleep`, `poll`, `select`, `pause`, `sigwait`, `sigsuspend`, `waitpid`, `system`, `pthread_testcancel` |
+| before they begin in any thread, and while they wait only outside of the main one | `read`, `write`, `readv`, `writev`, `pread`, `pwrite`, `open`, `close`, `fsync`, `tcdrain` |
+| nowhere | a calculation, a mutex, a read-write lock, a barrier, and all of `stdio.h`, whose `FILE` would stay locked |
+
+- **The asynchronous type** is kept, and is the same as the other: a thread that only calculates isn't ended.
+- **What came at the same moment counts.** A byte that was read, a child or a `sem_post` is given to the program, and the cancelling waits for the next call.
+  A `write` of which a part is in returns that part.
+- A `write` with more than the pipe has room for keeps its turn while it waits, for up to a second each time. Only then does it see the mark.
+- `waitpid`, `sigwait`, `pause` and `sigsuspend` see it within 50 ms.
+- **The cleanups** of `pthread_cleanup_push` run in the thread, the last one first, and then the destructors of the keys. `pthread_cond_wait` has taken its mutex again by then.
+- `system` ends its shell, and waits for it. What the shell had started goes on.
+- A `pthread_once` whose function was cancelled counts as not run.
+- A thread of `b2h_thread_start` can't be cancelled: `ENOTSUP`.
 
 ## The terminal
 
@@ -588,6 +642,13 @@ nothing of it.
 | Mutexes and conditions shared by two programs, robust ones, and those with a priority | `ENOTSUP`, when the attribute is set | work |
 | `pthread_attr_setschedpolicy` with `SCHED_FIFO` or `SCHED_RR` | `ENOTSUP` | works |
 | `pthread_attr_setstack` of less than 4 KB or more than 1 MB, `pthread_attr_setstacksize` of more than 1 MB | `EINVAL` | the least is 16 KB, and there is no most |
+| Read-write locks, barriers, spin locks and `sem_init` for two programs | `ENOTSUP` | work |
+| `sem_open` with more than 4,096, `sem_getvalue` of one with a name | `EINVAL`, `ENOSYS` | work |
+| `sem_timedwait` after a signal whose function has `SA_RESTART` | goes on, as POSIX says | `EINTR` |
+| A policy other than `SCHED_OTHER` in `sched.h` and `pthread.h` | `ENOTSUP` | works |
+| `pthread_kill` of a thread that isn't the main one | `ENOTSUP`, but for 0 | its function runs in that thread |
+| A thread that is cancelled in `printf`, or with the asynchronous type in a calculation | goes on | ends |
+| `mtx_init` with a type that doesn't exist | `thrd_error` | `thrd_success` |
 | `pthread_atfork` | 0, and never runs anything, as there is no `fork` | works |
 | `pthread_create` in the lines of `vfork`'s child | `EINVAL` | works |
 | `ITIMER_VIRTUAL`, `ITIMER_PROF` | `EINVAL` | work |
@@ -625,7 +686,10 @@ nothing of it.
 | `library/posix/poll.c` | `poll` and `select`: one wait for each side of each number |
 | `library/posix/timer.c` | `alarm` and `setitimer`: the thread, which a byte in a pipe wakes when the time changes |
 | `library/posix/thread.c`, `thread-attributes.c`, `thread-keys.c` | starting, ending and joining, and the stacks; attributes and names; the values of each thread |
-| `library/posix/mutex.c`, `condition.c` | mutexes; conditions |
+| `library/posix/mutex.c`, `condition.c`, `read-write-lock.c`, `barrier.c` | mutexes; conditions; read-write locks; barriers and spin locks |
+| `library/posix/semaphore.c`, `named-semaphore.c`, `semaphores.h` | semaphores; those with a name |
+| `library/posix/cancel.c` | the mark, the cleanups, and a wait for a stream with the thread's own beside it |
+| `library/posix/thread-signal.c`, `schedule.c`, `c11-threads.c` | `pthread_sigmask` and `pthread_kill`; `sched.h` and its companions in `pthread.h`; `threads.h` |
 | `library/posix/thread-wait.c`, `threads.h` | how all of these wait: a queue in the program's memory, and a stream for each thread, which a byte wakes |
 | `library/posix/terminal.c`, `terminal.h` | which numbers are terminals, `termios`, the size, `ioctl`. The group in front is in `foreground.c` |
 | `library/posix/own.c` | the program's numbers and its end |
@@ -643,7 +707,7 @@ nothing of it.
 
 ## Tests
 
-`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c`, `posix-terminal.c`, `posix-waits.c` and `posix-pthreads.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
+`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c`, `posix-terminal.c`, `posix-waits.c`, `posix-pthreads.c` and `posix-more-threads.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
 
 1. When the tests are built, the same program is compiled for the PC's own Linux and its C library (`-DON_LINUX`), and run. It
    writes a line for each call, such as `close(4): -1 EBADF`, in a new folder of `/tmp`.

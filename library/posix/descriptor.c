@@ -1,5 +1,5 @@
 /* posix.1: opening, reading and writing by number. The table of the numbers is in core.1, library/c/descriptors.h. */
-#include "posix.h"
+#include "threads.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -49,6 +49,7 @@ static int open_path(const char *path, int flags, mode_t mode)
     char full[FOLDER_PATH_SIZE];
     const size_t length = strlen(path);
 
+    pthread_testcancel();
     if (flags & O_DSYNC) /* and O_SYNC: a write doesn't wait for the card. fsync does */
         return failed(EINVAL);
     if (full_path(path, full) < 0)
@@ -126,25 +127,28 @@ PUBLIC int creat(const char *path, mode_t mode)
 
 PUBLIC int close(int number)
 {
+    pthread_testcancel();
     return descriptor_close(number);
 }
 
 PUBLIC int posix_close(int number, int flags)
 {
     (void)flags;
-    return descriptor_close(number);
+    return close(number);
 }
 
 /* ---- Reading and writing ---- */
 
 PUBLIC ssize_t read(int number, void *to, size_t size)
 {
-    return size > SSIZE_MAX ? failed(EINVAL) : descriptor_read(number, to, size);
+    cancel_point_begin();
+    return cancel_point_end(size > SSIZE_MAX ? failed(EINVAL) : descriptor_read(number, to, size));
 }
 
 PUBLIC ssize_t write(int number, const void *from, size_t size)
 {
-    return size > SSIZE_MAX ? failed(EINVAL) : descriptor_write(number, from, size);
+    cancel_point_begin();
+    return cancel_point_end(size > SSIZE_MAX ? failed(EINVAL) : descriptor_write(number, from, size));
 }
 
 /* The bytes of all the parts. -1, and errno. */
@@ -164,7 +168,7 @@ static ssize_t total_size(const struct iovec *parts, int count)
 
 /* Both go through one piece of memory, since to the kernel they must be one read or write: what other programs write
  * may not come between the parts, and a second read could wait. */
-PUBLIC ssize_t readv(int number, const struct iovec *parts, int count)
+static ssize_t read_parts(int number, const struct iovec *parts, int count)
 {
     ssize_t total = total_size(parts, count);
 
@@ -190,7 +194,13 @@ PUBLIC ssize_t readv(int number, const struct iovec *parts, int count)
     return got;
 }
 
-PUBLIC ssize_t writev(int number, const struct iovec *parts, int count)
+PUBLIC ssize_t readv(int number, const struct iovec *parts, int count)
+{
+    cancel_point_begin();
+    return cancel_point_end(read_parts(number, parts, count));
+}
+
+static ssize_t write_parts(int number, const struct iovec *parts, int count)
 {
     ssize_t total = total_size(parts, count);
 
@@ -210,6 +220,12 @@ PUBLIC ssize_t writev(int number, const struct iovec *parts, int count)
 
     free(all);
     return written;
+}
+
+PUBLIC ssize_t writev(int number, const struct iovec *parts, int count)
+{
+    cancel_point_begin();
+    return cancel_point_end(write_parts(number, parts, count));
 }
 
 PUBLIC off_t lseek(int number, off_t distance, int whence)
@@ -239,6 +255,7 @@ PUBLIC ssize_t pread(int number, void *to, size_t size, off_t position)
     Block *file;
     size_t got;
 
+    pthread_testcancel();
     if (size > SSIZE_MAX || position < 0)
         return failed(EINVAL);
     if (open_block(number, O_WRONLY, &file) < 0)
@@ -256,6 +273,7 @@ PUBLIC ssize_t pwrite(int number, const void *from, size_t size, off_t position)
     Block *file;
     size_t written;
 
+    pthread_testcancel();
     if (size > SSIZE_MAX || position < 0)
         return failed(EINVAL);
     if (open_block(number, O_RDONLY, &file) < 0)
@@ -339,7 +357,7 @@ PUBLIC int posix_fadvise(int number, off_t position, off_t size, int advice)
     return is_open ? 0 : EBADF;
 }
 
-PUBLIC int fsync(int number)
+static int save(int number)
 {
     Stream *stream = descriptor_stream(number);
 
@@ -348,6 +366,12 @@ PUBLIC int fsync(int number)
     if (!descriptor_is_file(number))
         return failed(EINVAL);
     return result_of(res2h_flush(HANDLE(stream), NULL));
+}
+
+PUBLIC int fsync(int number)
+{
+    pthread_testcancel();
+    return save(number);
 }
 
 PUBLIC int fdatasync(int number)
@@ -361,7 +385,7 @@ PUBLIC void sync(void)
     const int before = errno;
 
     for (int number = descriptor_next(0); number >= 0; number = descriptor_next(number + 1))
-        fsync(number);
+        save(number);
     errno = before;
 }
 

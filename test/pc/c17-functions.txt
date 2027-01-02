@@ -1,5 +1,6 @@
 # The functions of standard C17, by header, for test/pc/c-library-names.sh. After the header, where each is: "here", in
-# exactly one library of the C library, or the task that brings it. That task changes its number to "here".
+# exactly one library of the C library, or the task that brings it, which changes its number to "here". But those with 8.3
+# are in posix.1, which has its own list: library/posix/names.txt.
 # From annex B of N1570 (C11): C17 added no function. Left out: annex K, the macros, and stdatomic.h, which is the
 # compiler's.
 

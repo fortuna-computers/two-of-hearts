@@ -4,6 +4,11 @@
 
 #include <stdbool.h>
 
+/* The clock of the processor time of a thread, by its number: a clockid_t, as Linux has them. */
+#define THREAD_CLOCK(number) ((-(number) - 1) * 8 + 6)
+#define IS_THREAD_CLOCK(clock) ((clock) < 0 && ((clock) & 7) == 6)
+#define THREAD_OF_CLOCK(clock) (-(((clock) - 6) / 8) - 1)
+
 typedef struct {
     int error;   /* its errno */
     void *posix; /* what posix.1 has of it; NULL: nothing. While it has something, no other thread gets this record */

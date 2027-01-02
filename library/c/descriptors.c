@@ -17,6 +17,7 @@
 #include "waits.h"
 
 #define FIRST_SIZE 16
+#define WHOLE_MS 1000 /* how long a write that has begun keeps others out, before it looks whether it was cancelled */
 
 /* What numbers point to. After dup2 two of them share one, so it counts them. */
 typedef struct {
@@ -292,6 +293,11 @@ void wait_begins(void)
 {
     if (hooks.begin)
         hooks.begin();
+}
+
+Error sleep_piece(uint32_t ms)
+{
+    return hooks.sleep ? hooks.sleep(ms) : res2h_wait(NULL, 0, ms);
 }
 
 bool sleep_was_interrupted(Error e)
@@ -650,6 +656,48 @@ static void change_returns(char *bytes, size_t size)
             bytes[i] = '\n';
 }
 
+/* Of a call with this limit. */
+static bool can_cancel_wait(const Opened *opened, uint32_t limit)
+{
+    return limit != 0 && !opened->is_file && hooks.can_cancel && hooks.can_cancel();
+}
+
+/* What is there already is read at once, so that only a read that waits costs more. */
+static Error read_stream(const Opened *opened, void *to, size_t size, size_t *got, uint32_t limit)
+{
+    if (!can_cancel_wait(opened, limit))
+        return res2h_stream_read(opened->stream, to, size, got, limit);
+    for (;;) {
+        Error e = res2h_stream_read(opened->stream, to, size, got, 0);
+
+        if (e != ERROR_TIME_LIMIT)
+            return e;
+        e = hooks.wait(opened->stream, WAIT_READ, limit);
+        if (e != OK)
+            return e;
+    }
+}
+
+/* Once a part is in, the rest follows without letting others write in between, unless nobody reads for long. */
+static Error write_stream(const Opened *opened, Stream *stream, const char *from, size_t size, size_t *written,
+                          uint32_t limit)
+{
+    if (!can_cancel_wait(opened, limit))
+        return res2h_stream_write(stream, from, size, written, limit);
+    *written = 0;
+    for (;;) {
+        Error e = hooks.wait(stream, WAIT_WRITE, limit);
+        size_t part = 0;
+
+        if (e != OK)
+            return e;
+        e = res2h_stream_write(stream, from + *written, size - *written, &part, WHOLE_MS);
+        *written += part;
+        if (e != ERROR_TIME_LIMIT)
+            return e;
+    }
+}
+
 ssize_t descriptor_read(int number, void *to, size_t size)
 {
     Opened opened;
@@ -672,7 +720,7 @@ ssize_t descriptor_read(int number, void *to, size_t size)
         hooks.reading(terminal, &rules);
     wait_begins();
     do
-        e = res2h_stream_read(opened.stream, to, size < SSIZE_MAX ? size : SSIZE_MAX, &got, rules.limit);
+        e = read_stream(&opened, to, size < SSIZE_MAX ? size : SSIZE_MAX, &got, rules.limit);
     while (goes_again(e));
     if (e == ERROR_STREAM_END || (e == ERROR_TIME_LIMIT && rules.is_end_at_limit))
         return 0;
@@ -700,7 +748,7 @@ ssize_t descriptor_write(int number, const void *from, size_t size)
     if (e == OK) {
         wait_begins();
         do
-            e = res2h_stream_write(stream, from, size < SSIZE_MAX ? size : SSIZE_MAX, &written, limit);
+            e = write_stream(&opened, stream, from, size < SSIZE_MAX ? size : SSIZE_MAX, &written, limit);
         while (goes_again(e));
     }
     if (e == ERROR_STREAM_NO_READER && hooks.no_reader)

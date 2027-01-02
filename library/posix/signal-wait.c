@@ -4,7 +4,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "signals.h"
+#include "threads.h"
 
 /* One that comes right before a wait doesn't end it (doc/developer/b2h-signal.md), so each wait is short, and then
  * looks again. */
@@ -14,14 +14,19 @@
 
 static int wait_for_function(unsigned before)
 {
-    while (signals_run_count() == before)
+    while (signals_run_count() == before) {
+        if (failed_if_cancelled())
+            return -1;
         res2h_wait(NULL, 0, PIECE_MS);
+    }
     return failed(EINTR);
 }
 
 PUBLIC int pause(void)
 {
-    return wait_for_function(signals_run_count());
+    wait_for_function(signals_run_count());
+    pthread_testcancel();
+    return -1;
 }
 
 PUBLIC int sigsuspend(const sigset_t *set)
@@ -33,6 +38,7 @@ PUBLIC int sigsuspend(const sigset_t *set)
         return -1;
     wait_for_function(before);
     signals_block(old, &(SignalBits){ 0 });
+    pthread_testcancel();
     return failed(EINTR);
 }
 
@@ -51,6 +57,7 @@ PUBLIC int sigtimedwait(const sigset_t *restrict set, siginfo_t *restrict info, 
 {
     const SignalBits wanted = signal_bits(set);
     const unsigned before = signals_run_count();
+    const bool is_main = is_main_thread(own_thread()); /* only there a function interrupts */
     siginfo_t found;
     int64_t end = 0;
 
@@ -62,6 +69,8 @@ PUBLIC int sigtimedwait(const sigset_t *restrict set, siginfo_t *restrict info, 
     if (signals_listen() < 0)
         return -1;
     for (;;) {
+        pthread_testcancel();
+
         const int number = signals_take(wanted, &found);
         uint32_t piece = PIECE_MS;
 
@@ -70,7 +79,7 @@ PUBLIC int sigtimedwait(const sigset_t *restrict set, siginfo_t *restrict info, 
                 *info = found;
             return number;
         }
-        if (signals_run_count() != before)
+        if (is_main && signals_run_count() != before)
             return failed(EINTR);
         if (limit) {
             const int64_t left = end - now_ms();

@@ -40,6 +40,11 @@ void threads_begin(void)
     snprintf(main_thread.name, sizeof main_thread.name, "%s", __progname);
 }
 
+bool is_main_thread(const PosixThread *thread)
+{
+    return thread == &main_thread;
+}
+
 /* ---- Its stack ---- */
 
 #ifdef __riscv
@@ -277,7 +282,7 @@ static _Noreturn void leave_main(void)
         enter_queue(&waiter, own, &main_waits);
     unguard();
     if (must_wait)
-        wait_in_queue(&waiter, NULL);
+        wait_in_queue(&waiter, NULL, 0);
     exit(0);
 }
 
@@ -288,6 +293,8 @@ PUBLIC _Noreturn void pthread_exit(void *result)
     if (own->adopted)
         threads_give_up("pthread_exit in a thread that isn't of pthread_create");
     own->result = result;
+    own->leaving = true;
+    run_cleanups(own);
     if (own == &main_thread)
         leave_main();
     longjmp(*own->way_out, 1);
@@ -300,12 +307,15 @@ static void thread_main(void *data)
     PosixThread *const own = data;
     jmp_buf way_out;
 
+    guard(); /* pthread_getcpuclockid in another thread waits for it */
     own->kernel_number = thread_number();
+    unguard();
     own->way_out = &way_out;
     mark_stack(own);
     thread_record()->posix = own;
     if (setjmp(way_out) == 0)
         own->result = own->run(own->data);
+    own->leaving = true;
     finish(own);
 }
 
@@ -362,7 +372,8 @@ static int start(pthread_t *number, const ThreadAttributes *wanted, void *(*run)
         return ENOMEM;
     *thread = (PosixThread){ .wake = thread->wake, .made_stack = thread->made_stack,
                              .made_stack_size = thread->made_stack_size, .run = run, .data = data,
-                             .detached = wanted->detached, .guard_size = wanted->guard_size };
+                             .detached = wanted->detached, .guard_size = wanted->guard_size,
+                             .blocked = signals_blocked_here() };
     choose_stack(thread, wanted);
     guard();
     strcpy(thread->name, creator->name);
@@ -426,6 +437,8 @@ static int join(pthread_t number, void **result, bool may_wait, const Until *unt
 
     if (number == own->number)
         return EDEADLK;
+    if (may_wait)
+        pthread_testcancel();
     guard();
 
     PosixThread *thread = find_thread(number);
@@ -440,7 +453,7 @@ static int join(pthread_t number, void **result, bool may_wait, const Until *unt
         thread->is_joined = true; /* so it stays until we are back */
         enter_queue(&waiter, own, &thread->joining);
         unguard();
-        error = wait_in_queue(&waiter, until);
+        error = wait_in_queue(&waiter, until, ENDS_BY_CANCEL);
         guard();
         thread->is_joined = false;
     }
@@ -452,6 +465,8 @@ static int join(pthread_t number, void **result, bool may_wait, const Until *unt
     unguard();
     if (!error)
         keep_only(KEPT_MOST);
+    if (error == ECANCELED) /* another thread may still join it */
+        pthread_testcancel();
     return error;
 }
 
@@ -498,9 +513,24 @@ PUBLIC int pthread_detach(pthread_t number)
 
 enum { NOT_YET, RUNS, DONE }; /* of a pthread_once_t */
 
+static Queue once_waits; /* for any of them */
+
+static void end_once(pthread_once_t *once, int state)
+{
+    guard();
+    __atomic_store_n(once, state, __ATOMIC_RELEASE);
+    wake_all(&once_waits);
+    unguard();
+}
+
+/* The thread ended inside of it, so the next one that comes runs it. */
+static void stop_once(void *once)
+{
+    end_once(once, NOT_YET);
+}
+
 PUBLIC int pthread_once(pthread_once_t *once, void (*run)(void))
 {
-    static Queue waiting; /* for any of them */
 
     if (__atomic_load_n(once, __ATOMIC_ACQUIRE) == DONE)
         return 0;
@@ -511,9 +541,9 @@ PUBLIC int pthread_once(pthread_once_t *once, void (*run)(void))
     while (*once == RUNS) {
         Waiter waiter;
 
-        enter_queue(&waiter, own, &waiting);
+        enter_queue(&waiter, own, &once_waits);
         unguard();
-        wait_in_queue(&waiter, NULL);
+        wait_in_queue(&waiter, NULL, 0);
         guard();
     }
 
@@ -523,11 +553,10 @@ PUBLIC int pthread_once(pthread_once_t *once, void (*run)(void))
         *once = RUNS;
     unguard();
     if (is_ours) {
+        pthread_cleanup_push(stop_once, once);
         run();
-        guard();
-        __atomic_store_n(once, DONE, __ATOMIC_RELEASE);
-        wake_all(&waiting);
-        unguard();
+        pthread_cleanup_pop(0);
+        end_once(once, DONE);
     }
     return 0;
 }

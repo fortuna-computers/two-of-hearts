@@ -168,6 +168,7 @@ LIBRARIES_posix-users    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-inherit  := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-waits    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-pthreads := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-more-threads := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-programs := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-signals  := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-terminal := posix.1 core.1 base2h.1 res2h.1

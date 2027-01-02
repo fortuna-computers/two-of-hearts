@@ -3,6 +3,7 @@
 #define C_WAITS_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "error.h"
 
@@ -10,6 +11,9 @@
 
 /* Before the call. */
 void wait_begins(void);
+
+/* Sleeps. It doesn't return if the thread is cancelled. */
+Error sleep_piece(uint32_t ms);
 
 /* After a piece of a sleep, which gave this: whether the sleep ends now. */
 bool sleep_was_interrupted(Error e);

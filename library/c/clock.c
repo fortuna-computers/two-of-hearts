@@ -8,8 +8,10 @@
 
 #include "../base2h/clock.h"
 #include "../res2h/res2h.h"
+#include "calls.h"
 #include "errors.h"
 #include "gate.h"
+#include "thread-record.h"
 #include "waits.h"
 
 #define SECOND_US INT64_C(1000000)
@@ -44,14 +46,14 @@ static bool is_right(const struct timespec *time)
     return time->tv_nsec >= 0 && time->tv_nsec < 1000000000;
 }
 
-/* The processor time of this program. */
-static Error processor_time(int64_t *us)
+/* What the kernel says in the info of this program, or of one of its threads: `inside` is where. */
+static Error read_processor_time(const char *inside, int64_t *us)
 {
-    char path[40];
+    char path[60];
     int64_t ms;
     Database *info;
 
-    snprintf(path, sizeof path, "/proc/%d/info", process_own()->number);
+    snprintf(path, sizeof path, "/proc/%d%s/info", process_own()->number, inside);
 
     Error e = res2h_db_open(path, OPEN_READ, &info, NULL, 0);
 
@@ -66,12 +68,36 @@ static Error processor_time(int64_t *us)
     return e;
 }
 
+static Error processor_time(int64_t *us)
+{
+    return read_processor_time("", us);
+}
+
+static Error thread_time(int number, int64_t *us)
+{
+    char inside[30];
+
+    snprintf(inside, sizeof inside, "/threads/%d", number);
+
+    const Error e = read_processor_time(inside, us);
+
+    return e == ERROR_FILE_NOT_FOUND || e == ERROR_GONE ? ERROR_BAD_REQUEST : e; /* it has ended */
+}
+
+static bool is_processor_clock(clockid_t clock)
+{
+    return clock == CLOCK_PROCESS_CPUTIME_ID || clock == CLOCK_THREAD_CPUTIME_ID || IS_THREAD_CLOCK(clock);
+}
+
 static Error read_clock(clockid_t clock, int64_t *us)
 {
+    if (IS_THREAD_CLOCK(clock))
+        return thread_time(THREAD_OF_CLOCK(clock), us);
     switch (clock) {
     case CLOCK_REALTIME: return b2h_clock_get(us);
     case CLOCK_MONOTONIC: return b2h_clock_uptime(us);
     case CLOCK_PROCESS_CPUTIME_ID: return processor_time(us);
+    case CLOCK_THREAD_CPUTIME_ID: return thread_time(thread_number(), us);
     default: return ERROR_BAD_REQUEST;
     }
 }
@@ -88,10 +114,10 @@ int clock_gettime(clockid_t clock, struct timespec *time)
 
 int clock_getres(clockid_t clock, struct timespec *step)
 {
-    if (clock != CLOCK_REALTIME && clock != CLOCK_MONOTONIC && clock != CLOCK_PROCESS_CPUTIME_ID)
+    if (clock != CLOCK_REALTIME && clock != CLOCK_MONOTONIC && !is_processor_clock(clock))
         return result(ERROR_BAD_REQUEST);
     if (step)
-        *step = from_us(clock == CLOCK_PROCESS_CPUTIME_ID ? 1000 : 1);
+        *step = from_us(is_processor_clock(clock) ? 1000 : 1);
     return 0;
 }
 
@@ -155,7 +181,7 @@ static Error sleep_until(clockid_t clock, int64_t end_us, int64_t *left_us)
 
         int64_t ms = (*left_us + 999) / 1000;
 
-        e = res2h_wait(NULL, 0, ms < PIECE_MS ? (uint32_t)ms : PIECE_MS);
+        e = sleep_piece(ms < PIECE_MS ? (uint32_t)ms : PIECE_MS);
         if (sleep_was_interrupted(e)) {
             if (read_clock(clock, &now) == OK)
                 *left_us = end_us > now ? end_us - now : 0;
@@ -172,7 +198,7 @@ int clock_nanosleep(clockid_t clock, int flags, const struct timespec *time, str
     bool is_date = flags & TIMER_ABSTIME;
     int64_t left_us, now = 0;
 
-    if (clock == CLOCK_PROCESS_CPUTIME_ID)
+    if (clock == CLOCK_PROCESS_CPUTIME_ID || IS_THREAD_CLOCK(clock))
         return ENOTSUP;
     if ((clock != CLOCK_REALTIME && clock != CLOCK_MONOTONIC) || !is_right(time))
         return EINVAL;

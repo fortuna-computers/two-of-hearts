@@ -51,8 +51,7 @@ bool until_time(Until *until, clockid_t clock, const struct timespec *time)
     return true;
 }
 
-/* How long to wait at once. 0: it is over. */
-static uint32_t piece_of(const Until *until)
+uint32_t piece_of(const Until *until)
 {
     int64_t now = 0;
 
@@ -104,6 +103,19 @@ static void write_byte(Stream *stream)
 {
     while (res2h_stream_write(stream, "", 1, NULL, 0) == ERROR_INTERRUPTED) /* full: it wakes anyway */
         ;
+}
+
+void wake_thread(PosixThread *thread)
+{
+    if (thread->wake)
+        write_byte(thread->wake);
+}
+
+void forget_wakes(PosixThread *own)
+{
+    char bytes[WAKE_BYTES];
+
+    res2h_stream_read(own->wake, bytes, sizeof bytes, NULL, 0);
 }
 
 void enter_queue(Waiter *waiter, PosixThread *own, Queue *queue)
@@ -176,7 +188,15 @@ static bool give_up_waiting(Waiter *waiter)
     return still;
 }
 
-int wait_in_queue(Waiter *waiter, const Until *until)
+/* What else than its end or its limit ends this wait now. 0: nothing. */
+static int other_end(const PosixThread *own, int ends_by)
+{
+    if (ends_by & ENDS_BY_CANCEL && cancel_is_due(own))
+        return ECANCELED;
+    return ends_by & ENDS_BY_SIGNAL && !signals_repeat_wait() ? EINTR : 0;
+}
+
+int wait_in_queue(Waiter *waiter, const Until *until, int ends_by)
 {
     PosixThread *own = waiter->thread;
     char bytes[WAKE_BYTES];
@@ -185,10 +205,11 @@ int wait_in_queue(Waiter *waiter, const Until *until)
     check_stack(own);
     own->waits++;
     while (!is_woken(waiter)) {
-        const uint32_t piece = piece_of(until);
+        const int other = other_end(own, ends_by);
+        const uint32_t piece = other ? 0 : piece_of(until);
 
         if (piece == 0) {
-            result = give_up_waiting(waiter) ? ETIMEDOUT : 0;
+            result = !give_up_waiting(waiter) ? 0 : other ? other : ETIMEDOUT;
             break;
         }
 

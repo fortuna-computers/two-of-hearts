@@ -191,7 +191,7 @@ static int clocks(void)
     NEED(clock_getres(CLOCK_MONOTONIC, &step) == 0 && step.tv_sec == 0 && step.tv_nsec == 1000);
     NEED(clock_getres(CLOCK_PROCESS_CPUTIME_ID, &step) == 0 && step.tv_nsec == 1000000);
     NEED(clock_getres(CLOCK_REALTIME, NULL) == 0 && FAILS(clock_getres(77, &step), EINVAL));
-    NEED(FAILS(clock_gettime(77, &now), EINVAL) && FAILS(clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now), EINVAL));
+    NEED(FAILS(clock_gettime(77, &now), EINVAL) && clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now) == 0);
     return 0;
 }
 

@@ -21,7 +21,8 @@ How it works: `doc/internals/c-library.md`.
 | `library/c/core.c` | What `core.1` does at the start: writing the buffers at the end |
 | `library/c/descriptors.h`, `descriptors.c`, `errors.h`, `errors.c` | The numbers of open files, and `Error` as `errno`. Exported, for 8.3 |
 | `library/posix/` | `posix.1`: `begin.c` (the hooks of the table), `descriptor.c`, `pipe.c`, `path.c`, `own.c`, `stat.c`, `folder.c`, `listing.c`, `link.c`, `at.c`, `date.c`, `owner.c`, `space.c`, `pattern-classes.c` (for musl's `glob`); `users.c`, `system.c`, `limits.c`, `log.c` (the user, `uname`, `sysconf`, priorities, limits, `syslog`); starting programs: `start.c`, `start.h`, `inherit.c` (`umask`, ignored signals, priority), `script.c`, `spawn.c`, `exec.c`, `vfork.c` with `vfork-*.S`, `shell.c`, `children.c`, `wait.c`, `group.c`, `foreground.c`; signals: `signal.c`, `kill.c`, `signal-wait.c`, `signals.h`; waiting: `poll.c` (`select` too), `timer.c` (`alarm`, `setitimer`); the terminal: `terminal.c`, `terminal.h`, with `foreground.c`; and `names.txt`, what it exports. How it works: `doc/internals/posix.md` |
-| `library/posix/thread.c`, `thread-attributes.c`, `thread-keys.c`, `mutex.c`, `condition.c`, `thread-wait.c`, `threads.h` | In `posix.1`: `pthread.h` |
+| `library/posix/thread.c`, `thread-attributes.c`, `thread-keys.c`, `mutex.c`, `condition.c`, `read-write-lock.c`, `barrier.c`, `cancel.c`, `thread-signal.c`, `schedule.c`, `thread-wait.c`, `threads.h` | In `posix.1`: `pthread.h` and `sched.h` |
+| `library/posix/semaphore.c`, `named-semaphore.c`, `semaphores.h`, `c11-threads.c` | In `posix.1`: `semaphore.h` and `threads.h` |
 | `library/base2h/entry.c`, `details.c`, `date.c` | Also compiled into `posix.1`: a thing in its folder, and its values |
 | `third_party/musl/src/legacy/`, `src/linux/`, `src/stat/`, `src/time/utime.c` | In `posix.1`: `utimes` and its companions, and `utmpx.h` |
 | `third_party/musl/src/signal/`, `src/misc/`, `src/unistd/`, `src/dirent/`, `src/termios/` | In `posix.1`: the sets of signals, `siginterrupt`, `sigsetjmp`; `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort`, `ctermid`, `cfmakeraw` and the speeds |
@@ -31,7 +32,8 @@ How it works: `doc/internals/c-library.md`.
 | `test/kernel/posix-signals.c`, `test/programs/posix-signals.c` | The same for signals, also a test of its own |
 | `test/kernel/posix-terminal.c`, `test/programs/posix-terminal.c`, `posix-terminal.py`, `test/user/posix.py` | The same for the terminal, whose other side the program asks to type; and a program that asks for a key under our shell |
 | `test/kernel/posix-waits.c`, `test/programs/posix-waits.c` | The same for `poll`, `select` and `alarm`, a test of its own: with them `posix-more` would pass the board's 30 s. A new size of the terminal is in `posix-terminal` |
-| `test/kernel/posix-pthreads.c`, `test/programs/posix-pthreads.c` | The same for `pthread.h`, with our own cases behind letters. `posix-threads*` is what is left of the trial 8.7, until 8.3.3.2 |
+| `test/kernel/posix-pthreads.c`, `test/programs/posix-pthreads.c` | The same for `pthread.h`, with our own cases behind letters. |
+| `test/kernel/posix-more-threads.c`, `test/programs/posix-more-threads.c` | The same for the other locks, semaphores, cancelling, the signals of each thread, `sched.h` and `threads.h` |
 | `programs/sh/` | The first program on it, which `system` and `popen` start: `modules/apps/sh.md` |
 | `library/c/abort.c`, `assert.c` | In `res2h.1`: a crash, and the line before it |
 | `third_party/musl/src/math/`, `MATH` in `library/files.mk` | `math.1`: unchanged, with the files that each processor has of its own |
@@ -511,7 +513,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `statvfs` of a card whose lock is on has `ST_RDONLY`, as `/rom`.
 - **2027-01-02, Names, as built (8.3.2.4).** (Claude.) Times: `reports/8.3.2.4.md`.
   - `glob` has a hidden copy of musl's `fnmatch.c` with small classes of ours, 2.3 KB. Why: its own classes have 13 KB of tables, and naming `text.1` costs each ported program 65 KB. What isn't ASCII counts as a letter without case.
-  - `nftw` is a changed copy: musl ignores `FTW_CHDIR`. The walk then goes by full paths and changes the folder only when it must. Why: going into a folder of 100 files on the card takes about 0.25 s. 8.3.3.2 may put `pthread_setcancelstate` back.
+  - `nftw` is a changed copy: musl ignores `FTW_CHDIR`. The walk then goes by full paths and changes the folder only when it must. Why: going into a folder of 100 files on the card takes about 0.25 s. `pthread_setcancelstate` is back since 8.3.3.2.
   - `FTW_DP` with `FTW_CHDIR` is told from inside the folder, as in Linux, not as POSIX leaves open.
 - **2027-01-02, Users, the system and what a child inherits, as built (8.3.2.5).** (Claude.) Times: `reports/8.3.2.5.md`.
   - A program with a low priority is normal while it starts one that isn't. Why: on the Nano programs share one core, and a low one runs only while no normal one wants to, so it waited behind a child that only calculates, and never lowered it.
@@ -543,3 +545,11 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - Named pipes are gone after a restart.
   - POSIX's message queues (`mq_`) are left out until something needs them, as the other rare functions.
   - Not discussed (Claude, in the plans): the library's queues are guarded by its own small lock, not by `res_lock` as in the trial, so a signal's function can wake a thread; part of a mapping can't be given back; readers go before writers in a read-write lock, as on Linux.
+- **2027-01-02, How the other locks, semaphores and cancelling are built (8.3.3.2).** (Claude.)
+  - Cancelling is a mark and a byte in the thread's stream, and never touches the record of its wait. Why: the thread itself knows best how to leave, and nothing is half done.
+  - `stdio` is never a place for it. Why: the lock of the `FILE` would stay taken.
+  - A `read` tries first, and waits with two streams only if there is nothing. So only who waits pays. A `write` asks for room first, or a small one could go in by halves between those of others.
+  - The identity of a named semaphore is its name and its date of creation, since a stream in `/shared` has no id. `sem_open` needs it to give the same address.
+  - A new named semaphore is renamed by `res2h_db_move` in its folder. `res2h_move` is only for files.
+  - `sched_yield` stays a sleep of 0. Measured on the Nano: another thread goes on within 2 ms with it, its start included, because of the turns of 1 ms. A sleep of 1 ms would always cost that.
+  - Waits for children and for signals look at the mark each 50 ms, since `base2h` has those waits.

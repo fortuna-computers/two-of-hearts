@@ -11,7 +11,9 @@
 #include <stdint.h>
 #include <sys/types.h>
 
+#include "error.h"
 #include "program-types.h" /* Stream */
+#include "wait.h"
 
 #define DESCRIPTORS_MOST 1024
 
@@ -99,6 +101,10 @@ typedef struct {
     void (*begin)(void);     /* before a read, a write or a sleep, which may wait */
     bool (*again)(void);     /* an interruption ended a read or a write before it did anything: true repeats it */
     bool (*sleep_on)(void);  /* after each piece of a sleep, also if nothing interrupted it: true goes on with the rest */
+    bool (*can_cancel)(void); /* whether the thread may be cancelled in this read or write: then it waits by the next one */
+    /* Until the stream may have something, or room, or for no reason. ERROR_CANCELLED: the call ends. */
+    Error (*wait)(Stream *stream, WaitFor wanted, uint32_t limit_ms);
+    Error (*sleep)(uint32_t ms); /* in place of a sleep of res2h_wait. Doesn't return if the thread is cancelled */
     void *(*terminal_of)(Stream *stream); /* which terminal a stream is of, for the next one. NULL: none */
     void (*reading)(void *terminal, ReadRules *rules); /* before a read there. rules: as they are without a terminal */
 } DescriptorHooks;

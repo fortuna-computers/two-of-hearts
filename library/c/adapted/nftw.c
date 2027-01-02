@@ -1,5 +1,4 @@
-/* musl's src/misc/nftw.c. Changed: FTW_CHDIR works, which musl ignores, and threads can't be cancelled, so nothing is
- * said of it (8.3.3.2 brings pthread_setcancelstate). */
+/* musl's src/misc/nftw.c. Changed: FTW_CHDIR works, which musl ignores. */
 #include <ftw.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -9,6 +8,7 @@
 #include <string.h>
 #include <limits.h>
 #include <stdlib.h>
+#include <pthread.h>
 
 struct history
 {
@@ -151,7 +151,7 @@ static int do_nftw(char *path, int (*fn)(const char *, const struct stat *, int,
 
 int nftw(const char *path, int (*fn)(const char *, const struct stat *, int, struct FTW *), int fd_limit, int flags)
 {
-	int r, err;
+	int r, err, cs;
 	char *start;
 	struct place place = { 0, &nowhere };
 	size_t l;
@@ -186,10 +186,12 @@ int nftw(const char *path, int (*fn)(const char *, const struct stat *, int, str
 		pathbuf[place.skip-1] = '/';
 	}
 	memcpy(pathbuf+place.skip, path, l+1);
+	pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &cs);
 	r = do_nftw(pathbuf, fn, fd_limit, flags, NULL, &place);
 	err = errno;
 	if (chdir(start) && !r) r = -1;
 	else errno = err;
+	pthread_setcancelstate(cs, 0);
 	free(start);
 	return r;
 }

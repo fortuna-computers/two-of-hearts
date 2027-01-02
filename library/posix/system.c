@@ -125,6 +125,7 @@ PUBLIC long sysconf(int name)
     case _SC_MINSIGSTKSZ: return MINSIGSTKSZ;
     case _SC_SIGSTKSZ: return SIGSTKSZ;
     case _SC_THREAD_THREADS_MAX: return THREADS_MOST;
+    case _SC_SEM_VALUE_MAX: return SEM_VALUE_MAX;
     case _SC_THREAD_KEYS_MAX: return PTHREAD_KEYS_MAX;
     case _SC_THREAD_DESTRUCTOR_ITERATIONS: return PTHREAD_DESTRUCTOR_ITERATIONS;
     case _SC_THREAD_STACK_MIN: return PTHREAD_STACK_MIN;
@@ -136,6 +137,12 @@ PUBLIC long sysconf(int name)
     case _SC_MONOTONIC_CLOCK:
     case _SC_CPUTIME:
     case _SC_THREADS:
+    case _SC_THREAD_CPUTIME:
+    case _SC_BARRIERS:
+    case _SC_READER_WRITER_LOCKS:
+    case _SC_SPIN_LOCKS:
+    case _SC_SEMAPHORES:
+    case _SC_TIMEOUTS:
     case _SC_THREAD_SAFE_FUNCTIONS:
     case _SC_THREAD_ATTR_STACKADDR:
     case _SC_THREAD_ATTR_STACKSIZE:
@@ -162,27 +169,20 @@ PUBLIC long sysconf(int name)
     case _SC_CHILD_MAX:
     case _SC_STREAM_MAX:
     case _SC_ATEXIT_MAX:
+    case _SC_SEM_NSEMS_MAX:
     case _SC_PHYS_PAGES:
     case _SC_AVPHYS_PAGES:
-    /* What there isn't, or not yet: 8.3.3 brings the other locks, sockets, mmap and timers. */
+    /* What there isn't, or not yet: 8.3.3 brings sockets, mmap and timers. */
     case _SC_THREAD_PRIORITY_SCHEDULING:
     case _SC_THREAD_PRIO_INHERIT:
     case _SC_THREAD_PRIO_PROTECT:
     case _SC_THREAD_PROCESS_SHARED:
-    case _SC_THREAD_CPUTIME:
     case _SC_THREAD_SPORADIC_SERVER:
     case _SC_THREAD_ROBUST_PRIO_INHERIT:
     case _SC_THREAD_ROBUST_PRIO_PROTECT:
-    case _SC_BARRIERS:
-    case _SC_READER_WRITER_LOCKS:
-    case _SC_SPIN_LOCKS:
-    case _SC_SEMAPHORES:
-    case _SC_SEM_NSEMS_MAX:
-    case _SC_SEM_VALUE_MAX:
     case _SC_TIMERS:
     case _SC_TIMER_MAX:
     case _SC_DELAYTIMER_MAX:
-    case _SC_TIMEOUTS:
     case _SC_IPV6:
     case _SC_RAW_SOCKETS:
     case _SC_SS_REPL_MAX:

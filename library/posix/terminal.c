@@ -3,6 +3,7 @@
 #include "terminal.h"
 
 #include <limits.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -368,6 +369,7 @@ static int nothing_to_do(int number, bool is_right)
 
 PUBLIC int tcdrain(int number)
 {
+    pthread_testcancel();
     return nothing_to_do(number, true);
 }
 

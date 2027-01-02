@@ -4,13 +4,14 @@
 #include <sys/resource.h>
 #include <sys/wait.h>
 
-#include "signals.h"
+#include "threads.h"
 #include "start.h"
 
 #include "../base2h/process.h"
 #include "calls.h"
 
 #define LOOK_AGAIN_MS 20
+#define PIECE_MS 50 /* of a thread that can be cancelled: base2h has the wait, so nothing wakes it */
 
 /* The bits of a status: those that the macros of <sys/wait.h> read. */
 #define STATUS_FINISHED(result) (((result) & 0xff) << 8)
@@ -39,15 +40,22 @@ static pid_t wait_one(int number, int options, int *status, uint32_t limit_ms)
     B2hChange change = { .type = B2H_CHILD_ENDED };
     int result;
     const int ended = child_take_ended(number, &result);
+    const bool in_pieces = limit_ms == FOREVER && can_cancel_wait(own_thread());
+    const uint32_t piece_ms = in_pieces ? PIECE_MS : limit_ms;
 
     if (ended) {
         *status = STATUS_FINISHED(result);
         return ended;
     }
     for (;;) {
-        Error e = changes ? b2h_process_wait_change(number, &change, limit_ms)
-                          : b2h_process_wait(number, &change.end, limit_ms);
+        Error e = changes ? b2h_process_wait_change(number, &change, piece_ms)
+                          : b2h_process_wait(number, &change.end, piece_ms);
 
+        if (e == ERROR_TIME_LIMIT && in_pieces) {
+            if (failed_if_cancelled())
+                return -1;
+            continue;
+        }
         if (e == ERROR_TIME_LIMIT && limit_ms == FOREVER) /* in a signal's function: signals_cannot_come */
             return failed(EDEADLK);
         if (e == ERROR_TIME_LIMIT)
@@ -91,6 +99,8 @@ static pid_t wait_group(pid_t group, int options, int *status)
             return 0;
         if (signals_cannot_come())
             return failed(EDEADLK);
+        if (failed_if_cancelled())
+            return -1;
         sleep_ms(LOOK_AGAIN_MS);
         if (!signals_repeat_wait())
             return failed(EINTR);
@@ -106,11 +116,14 @@ PUBLIC pid_t waitpid(pid_t which, int *status, int options)
         return failed(EINVAL);
     if (in_child_lines())
         return failed(ECHILD); /* they are the parent's */
+    pthread_testcancel();
     signals_begin_wait();
     if (which > 0 || which == -1)
         found = wait_one(which > 0 ? which : ANY_CHILD, options, &found_status, options & WNOHANG ? 0 : FOREVER);
     else
         found = wait_group(which ? -which : own_group(), options, &found_status);
+    if (found < 0) /* a child that was waited for is never lost */
+        pthread_testcancel();
     if (found > 0 && status)
         *status = found_status;
     return found;

@@ -37,8 +37,11 @@ int signals_listen(void);
 /* What a new program must ignore too: in the lines of vfork's child, what those want. */
 SignalBits signals_ignored(void);
 
-/* Changes which ones are blocked, which needs signals_listen if there are any, and then runs the functions of those
- * that are let through. 0, or -1 and errno. */
+/* What the thread that calls blocks. Only the main thread's decides what runs. */
+SignalBits signals_blocked_here(void);
+
+/* Changes that. In the main thread it needs signals_listen if there are any, and then runs the functions of those that
+ * are let through. 0, or -1 and errno. */
 int signals_block(SignalBits wanted, SignalBits *before);
 
 /* Takes one of these that waits. Its number, or 0: none. */
@@ -73,7 +76,13 @@ void signals_release(void);
 /* What the lines of vfork's child changed is undone. */
 void signals_end_child_lines(void);
 
-/* ---- Their names: kill.c ---- */
+/* ---- Sending: kill.c ---- */
+
+/* From another thread: its function interrupts the main one. 0, or a number of <errno.h>. */
+int signal_main_thread(int number);
+
+/* Whether the program reads its signals, and so has functions. */
+bool signals_are_read(void);
 
 #define SIGNAL_NAME_SIZE 16
 

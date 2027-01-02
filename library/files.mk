@@ -120,7 +120,8 @@ posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
         at.c date.c owner.c space.c pattern-classes.c users.c system.c limits.c log.c \
         start.c inherit.c script.c children.c foreground.c group.c wait.c spawn.c exec.c vfork.c shell.c \
         signal.c kill.c signal-wait.c terminal.c poll.c timer.c \
-        thread-wait.c thread.c thread-attributes.c thread-keys.c mutex.c condition.c) \
+        thread-wait.c thread.c thread-attributes.c thread-keys.c mutex.c condition.c \
+        read-write-lock.c barrier.c semaphore.c named-semaphore.c cancel.c thread-signal.c schedule.c c11-threads.c) \
     $(addprefix $(MUSL)/src/signal/,sigemptyset.c sigfillset.c sigaddset.c sigdelset.c sigismember.c sigisemptyset.c \
         sigorset.c sigandset.c sigrtmin.c sigrtmax.c siginterrupt.c) \
     $(addprefix $(MUSL)/src/misc/,getopt.c getopt_long.c getsubopt.c basename.c dirname.c get_current_dir_name.c) \

@@ -92,6 +92,22 @@ static Error send_name_and_stop(int number, int signal)
     return e;
 }
 
+/* As a message, and not by signal_itself, which would run the function in the thread that calls. */
+int signal_main_thread(int number)
+{
+    char name[SIGNAL_NAME_SIZE];
+
+    if (!signals_are_read() || number == SIGKILL || number == SIGSTOP) { /* there is no function to run */
+        signal_itself(number, SI_TKILL);
+        return 0;
+    }
+    signal_name(number, name);
+
+    const Error e = send_text(getpid(), name);
+
+    return e == ERROR_TIME_LIMIT ? EAGAIN : error_to_errno(e);
+}
+
 /* Who doesn't read them misses nothing. */
 static Error send_only_name(int number, int signal)
 {

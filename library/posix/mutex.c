@@ -76,7 +76,7 @@ static int take_when_free(Mutex *m, const Until *until)
         }
         enter_queue(&waiter, own, &m->queue);
         unguard();
-        error = wait_in_queue(&waiter, until);
+        error = wait_in_queue(&waiter, until, 0);
         guard();
     }
     unguard();

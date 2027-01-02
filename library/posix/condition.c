@@ -20,6 +20,7 @@ static int wait_until(Condition *c, pthread_mutex_t *mutex, const Until *until)
 {
     Waiter waiter;
 
+    pthread_testcancel();
     if (!mutex_is_own(mutex))
         return EPERM;
 
@@ -30,8 +31,10 @@ static int wait_until(Condition *c, pthread_mutex_t *mutex, const Until *until)
     mutex_give_back_guarded(mutex);
     unguard();
 
-    const int result = wait_in_queue(&waiter, until), error = pthread_mutex_lock(mutex);
+    const int result = wait_in_queue(&waiter, until, ENDS_BY_CANCEL), error = pthread_mutex_lock(mutex);
 
+    if (result == ECANCELED) /* only now: its cleanups count on the mutex */
+        pthread_testcancel();
     return error ? error : result;
 }
 

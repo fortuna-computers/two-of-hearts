@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "start.h"
+#include "threads.h"
 
 #include "../base2h/log.h"
 #include "../base2h/process.h"
@@ -30,13 +31,14 @@ typedef struct {
 
 typedef struct {
     Action actions[_NSIG];
-    SignalBits blocked;
+    SignalBits blocked; /* by the main thread. Those of the others are in PosixThread, and decide nothing */
 } Wishes;
 
 /* What the program wants. With the lock. */
 static volatile int lock[1];
 static Wishes wishes;
 static Wishes *parents_wishes; /* while vfork's child has changed them; NULL: it hasn't */
+static SignalBits parents_blocked; /* then, of the thread that called vfork, if it isn't the main one */
 
 static bool listening; /* to what comes: until then "stop" ends the program without any code */
 
@@ -387,6 +389,11 @@ static void on_signal(const B2hSignal *message)
     in_function = false;
 }
 
+bool signals_are_read(void)
+{
+    return listening;
+}
+
 int signals_listen(void)
 {
     if (listening)
@@ -481,6 +488,7 @@ static int keep_parents_wishes(void)
     __lock(lock);
     *copy = wishes;
     __unlock(lock);
+    parents_blocked = own_thread()->blocked;
     parents_wishes = copy;
     return 0;
 }
@@ -495,6 +503,7 @@ void signals_end_child_lines(void)
     wishes = *parents;
     parents_wishes = NULL;
     __unlock(lock);
+    own_thread()->blocked = parents_blocked;
     free(parents);
 }
 
@@ -561,6 +570,13 @@ int signals_block(SignalBits wanted, SignalBits *before)
     wanted &= ~NEVER_BLOCKED;
     if (keep_parents_wishes() < 0)
         return -1;
+    if (!is_main()) {
+        PosixThread *own = own_thread();
+
+        *before = own->blocked;
+        own->blocked = wanted;
+        return 0;
+    }
     if (wanted && !in_child_lines() && signals_listen() < 0)
         return -1;
     __lock(lock);
@@ -572,7 +588,7 @@ int signals_block(SignalBits wanted, SignalBits *before)
     return 0;
 }
 
-static SignalBits blocked_now(void)
+static SignalBits blocked_by_main(void)
 {
     __lock(lock);
 
@@ -582,26 +598,9 @@ static SignalBits blocked_now(void)
     return bits;
 }
 
-PUBLIC int sigprocmask(int how, const sigset_t *restrict set, sigset_t *restrict before)
+SignalBits signals_blocked_here(void)
 {
-    const SignalBits bits = set ? signal_bits(set) : 0;
-    SignalBits old = blocked_now();
-
-    if (set) {
-        SignalBits wanted;
-
-        switch (how) {
-        case SIG_BLOCK: wanted = old | bits; break;
-        case SIG_UNBLOCK: wanted = old & ~bits; break;
-        case SIG_SETMASK: wanted = bits; break;
-        default: return failed(EINVAL);
-        }
-        if (signals_block(wanted, &old) < 0)
-            return -1;
-    }
-    if (before)
-        signal_bits_to_set(old, before);
-    return 0;
+    return is_main() ? blocked_by_main() : own_thread()->blocked;
 }
 
 PUBLIC int sigpending(sigset_t *set)
@@ -611,7 +610,7 @@ PUBLIC int sigpending(sigset_t *set)
     for (int number = 1; number < _NSIG; number++)
         if (is_waiting(number))
             bits |= SIGNAL_BIT(number);
-    signal_bits_to_set(bits & blocked_now(), set);
+    signal_bits_to_set(bits & blocked_by_main() & signals_blocked_here(), set);
     return 0;
 }
 
