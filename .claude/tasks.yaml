@@ -232,6 +232,7 @@
       designed: true
       planned: true
       model: opus
+      skipped: "Implemented, waits for your check: look at the 4 pages of the game on the monitor (border, colors, flicker, the new 640x480 signal). The measurements pass. What is left is what only your eyes can tell. Start `/dev 14.6` with the monitor on: the session prepares the board. By hand, from the folder `bringup`, that is `make flash T=vga-game MODE=look`, then `make log T=vga-game MODE=look WAIT=600`. This build skips the 7 minutes of measuring.\n\n1. Press BOOT on the board to go from page to page. The log on the PC says which one shows: (1) 640x480, full screen; (2) 960x540, full screen; (3) 960x540, in a window; (4) 800x600, in a window.\n2. On each page: is the game's white border complete on all four sides, are the ramps of red, green, blue and gray right, and does the orange block move with no flicker, jump or tremble?\n3. On page 1: does the monitor take the signal and say 640x480? It is the first time that it gets this one.\n4. On pages 3 and 4: do the gray window and the moving pointer stay in front of the game, with no wrong edge around the pointer? Magenta must never show.\n\nAt the end, `make nano-flash` in the main folder puts the OS back.\n\nWhat did you see on each page?"
     - id: "14.7"
       title: "Nano: `graphics` gets paced copies and the game mode"
       model: opus
