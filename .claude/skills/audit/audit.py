@@ -24,7 +24,6 @@ SRAM_AT, PSRAM_AT = (0x4FF00000, 0x4FFC0000), (0x48000000, 0x4C000000)
 
 TESTING_S = 300     # DECISIONS "The whole battery in under 5 minutes"
 SRAM_FREE = 256 * KB  # DECISIONS "At least 256 KB of SRAM free"; only reported, here
-BUFFER_PERCENT = 90  # of its time, for a buffer of the video; test/nano/graphics.c
 STACK_PERCENT = 90   # kshell/check.c
 OWNER = "audit"      # in the board's lock
 
@@ -151,10 +150,16 @@ def board():
     free = int(heap["free"])
     add("PSRAM: used, running", PSRAM - free, of=PSRAM)
     add("PSRAM: free, running", free, MB, at_least=True)
-    if found := re.search(r"(\d+) KB of the internal memory are free", parts.get("log", "")):
-        add("SRAM: free, with video", int(found[1]) * KB, SRAM_FREE, at_least=True)
+    # The log's line comes before the card, the C6 and the radio start, and they take tens of KB: it can only fail
+    # the limit, not keep it.
+    log = parts.get("log", "")
+    early = re.search(r"(\d+) KB of the internal memory are free", log)
+    if early and int(early[1]) * KB < SRAM_FREE:
+        add("SRAM: free, before the radio", int(early[1]) * KB, SRAM_FREE, at_least=True)
     else:
-        unknown("SRAM: free, with video", "the log no longer has the line; it is from the first use of the screen")
+        if early:
+            add("SRAM: free, before the radio", int(early[1]) * KB, of=SRAM)
+        unknown("SRAM: free, all drivers on", f"the kernel has no value for it; the limit is {size(SRAM_FREE)}")
     # Only the kernel's threads, as check does: the priority of a program has two words, "program normal".
     stacks = [(100 * int(used) / int(most), name.strip()) for name, used, most in re.findall(
         r"^(\S+(?: \S+)*) {2,}\w+ {2,}.* (\d+) of (\d+)$", parts.get("tasks", ""), re.M)]
@@ -163,12 +168,16 @@ def board():
         add(f"fullest stack ({name})", round(percent), STACK_PERCENT, percents)
     else:
         unknown("fullest stack", "tasks shows none")
-    if found := re.search(r"slowest_buffer\D*(\d+)", parts.get("show graphics", "")):
-        add("video: slowest buffer", int(found[1]), BUFFER_PERCENT, percents)
-    else:
-        unknown("video: slowest buffer", "show graphics has no slowest_buffer")
+    # Since the mode was set, so with the start of the computer. The limit of 90% is of test/nano/graphics.c, which
+    # measures a while of its own.
+    for name, show in (("slowest_buffer", percents), ("late_buffers", str)):
+        if found := re.search(rf"{name} +(\d+)", parts.get("show graphics", "")):
+            add(f"video: {name}, since the start", int(found[1]), show=show)
+        else:
+            unknown(f"video: {name}", "show graphics doesn't have it")
     notes.append("check, on the board: " + "; ".join(parts.get("check", "?").split("\n")).strip("; "))
-    notes.append("the board runs what was last flashed, which may be older than this build")
+    version = re.search(r"kernel: Two of Hearts (\S+)", log)
+    notes.append(f"the board runs {version[1] if version else 'an unknown version'}, what was last flashed")
 
 
 def main():
