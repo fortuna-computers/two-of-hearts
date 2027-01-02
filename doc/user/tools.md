@@ -112,6 +112,7 @@ and `test` give 1 for "no" and 2 for an error. Texts are UTF-8.
 | Tool | | Usage |
 |---|---|---|
 | `date` | the date, and sets it | `date [-u] [-d SECONDS] [+FORMAT \| MMDDhhmm[[CC]YY]]` |
+| [`db`](db.md) | shows, changes and watches databases, such as settings; one of our own | `db list PATH [KEY]` and others |
 | `echo` | writes its arguments | `echo [-n] [TEXT...]` |
 | `env` | starts a program with other variables, or shows them | `env [-i] [-u NAME]... [NAME=VALUE]... [PROGRAM [ARG...]]` |
 | `getconf` | a limit of the system, such as `PATH_MAX /` | `getconf NAME [PATH]` |

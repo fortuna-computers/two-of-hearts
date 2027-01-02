@@ -1475,3 +1475,7 @@
   title: "sbase: `cp`, `mv`, `find`, `xargs`, `time`, `tar`, `setsid`, `bc`, `getconf`, and the colors of `ls`"
   parent: "8.4"
   done: 2027-01-02
+- id: "8.4.4"
+  title: "`db`: databases from the command line"
+  parent: "8.4"
+  done: 2027-01-02

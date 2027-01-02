@@ -185,11 +185,6 @@
           planned: true
           model: opus
           needs: ["8.4.1"]
-        - id: "8.4.4"
-          title: "`db`: databases from the command line"
-          planned: true
-          model: opus
-          needs: ["8.4.1"]
         - id: "8.4.5"
           title: "`gzip` and `gunzip`, on zlib, and `tar -z`"
           planned: true

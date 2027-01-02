@@ -337,6 +337,7 @@ include programs/tools.mk
 PROGRAM_NAMES  := $(filter-out tools,$(patsubst programs/%/,%,$(wildcard programs/*/)))
 # All the files of /rom/bin that are built.
 ROM_BIN_NAMES  := $(PROGRAM_NAMES) $(TOOL_NAMES)
+LIBRARIES_db   := core.1 base2h.1 res2h.1
 LIBRARIES_init := core.1 base2h.1 res2h.1
 LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1
 LIBRARIES_terminal := core.1 base2h.1 res2h.1

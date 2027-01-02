@@ -34,7 +34,7 @@ On the Nano it is in [a partition of the flash](nano.md#the-flash), which has ro
 
 ## The programs
 
-`/rom/bin` has the system's programs, such as [`init`](init.md), [`play`](../user/play.md), [`terminal`](../user/terminal.md), [`shell`](../user/shell.md) and [`sh`](../user/sh.md), without an ending in their names. Each folder
+`/rom/bin` has the system's programs, such as [`init`](init.md), [`play`](../user/play.md), [`db`](../user/db.md), [`terminal`](../user/terminal.md), [`shell`](../user/shell.md) and [`sh`](../user/sh.md), without an ending in their names. Each folder
 of `programs/` is one, `programs/play/`, with all its `.c` files. To add another:
 
 1. Put its files in a new folder.

@@ -270,10 +270,9 @@ What can go wrong in a save is [as in kshell](kshell.md#the-editor).
 
 ## Databases
 
-A database is what has values under keys: a TOML or JSON file, a folder, the settings, or one that a module has,
-such as `/dev/audio/settings`. How a [key](../internals/database.md#keys) is written: `window/width`, `players/0` for the
-first item of a list, and `players/-` for a new one at its end. The path needs no `/`: `dbget game.toml` is the file of
-the current folder.
+The shell's own commands for databases. What a database is, and how its keys are written, is in [`db`](db.md#description),
+the program that does the same and more, in any shell. The path needs no `/`: `dbget game.toml` is the file of the current
+folder.
 
 ```
 /sd ♥> dbget game.toml
