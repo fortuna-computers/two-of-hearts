@@ -402,6 +402,19 @@ $(1)/bin/$(4): $(patsubst %.c,$(1)/bin/objects/%.o,$(call sbase-file,$(4))) $(1)
 	$(2) $$(PROGRAM_LDFLAGS) $(3) -Wl,--gc-sections -o $$@ $$(filter %.o %.a,$$^) -L$(1)/lib $$(foreach name,$$(TOOL_LIBRARIES),$$(call library-flags,$$(name))) $(5)
 endef
 
+# $(eval $(call own-tool-object-rule,FOLDER,PROCESSOR,COMPILER,FILE)): of FILE.c, for our own tools.
+define own-tool-object-rule
+$(1)/bin/objects/$(4).o: $(4).c Makefile programs/tools.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+	@mkdir -p $$(@D)
+	$(3) $$(ROM_PROGRAM_CFLAGS) -ffunction-sections -fdata-sections $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+endef
+
+# $(eval $(call own-tool-rule,FOLDER,COMPILER,LINKER'S FLAGS,TOOL,AFTER THE FILES)): FOLDER/bin/TOOL, of our own.
+define own-tool-rule
+$(1)/bin/$(4): $(1)/bin/objects/programs/tools/$(4).o $(1)/bin/objects/c-start.o $(1)/bin/objects/own-tools.a $(OWN_TOOL_LIBRARIES:%=$(1)/lib/%)
+	$(2) $$(PROGRAM_LDFLAGS) $(3) -Wl,--gc-sections -o $$@ $$(filter %.o %.a,$$^) -L$(1)/lib $$(foreach name,$$(OWN_TOOL_LIBRARIES),$$(call library-flags,$$(name))) $(5)
+endef
+
 # $(eval $(call tool-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,AFTER THE FILES,ARCHIVER)): all the tools.
 define tool-rules
 $(1)/bin/objects/$(SBASE)/%.o: $(SBASE)/%.c Makefile programs/tools.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
@@ -412,6 +425,13 @@ $(1)/bin/objects/sbase.a: $(SBASE_SHARED_FILES:%.c=$(1)/bin/objects/%.o)
 	$(6) rcs $$@ $$^
 
 $(foreach tool,$(SBASE_TOOLS),$(eval $(call tool-rule,$(1),$(3),$(4),$(tool),$(5))))
+
+$(foreach file,$(OWN_TOOLS:%=programs/tools/%.c) $(OWN_SHARED_FILES),$(eval $(call own-tool-object-rule,$(1),$(2),$(3),$(file:%.c=%))))
+
+$(1)/bin/objects/own-tools.a: $(OWN_SHARED_FILES:%.c=$(1)/bin/objects/%.o)
+	$(6) rcs $$@ $$^
+
+$(foreach tool,$(OWN_TOOLS),$(eval $(call own-tool-rule,$(1),$(3),$(4),$(tool),$(5))))
 endef
 
 # All of them: $(call all-rom-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,AFTER THE FILES,ARCHIVER)

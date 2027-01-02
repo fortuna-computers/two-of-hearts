@@ -1487,3 +1487,7 @@
   title: "`gzip` and `gunzip`, on zlib, and `tar -z`"
   parent: "8.4"
   done: 2027-01-02
+- id: "8.4.3"
+  title: "Our own small tools: `ps`, `uptime`, `clear`, `base64`, `df`, `stat`, `file`"
+  parent: "8.4"
+  done: 2027-01-02

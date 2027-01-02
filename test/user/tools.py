@@ -499,3 +499,5 @@ def test_smoke(computer):
     says(computer, "[ a = a ]", "")
     says(computer, "[ a = b ]", "", 1)
     says(computer, "[ a = a", "", 2, rb"\[: no matching \]\n")
+    says(computer, "ps", r"(?s) +PID .*\n +1 +0 running .* pc-link\n.* sh\n.* ps\n")
+    says(computer, "file /rom/bin/ps /rom/lib/core.1", r"\S+ a program for this computer\n\S+ a library for this computer\n")

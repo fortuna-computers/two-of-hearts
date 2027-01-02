@@ -25,6 +25,7 @@ option shows the usage.
 - [Compressing](#compressing)
 - [bc](#bc)
 - [Deep folders](#deep-folders)
+- [Our own](#our-own)
 - [What is different here](#what-is-different-here)
 
 Without a FILE, or with `-` as one, those that read texts read their input. They end with 0 if all went well. `grep`, `cmp`
@@ -225,6 +226,87 @@ translation. `bc` ends with 1 after a mistake in what it read; a division by zer
 middle out of it with `mv` first, and remove both.
 
 On a card, 100 inside each other take `cp -r` and `rm -r` some 80 s each, since each path is followed from its start.
+
+## Our own
+
+These were written for this computer, as [`db`](db.md) was, and have only the options shown.
+
+| Tool | | Usage |
+|---|---|---|
+| `base64` | any bytes as text, and back with `-d`. Lines of 76 characters, or COLUMNS; 0 is a single line | `base64 [-d] [-w COLUMNS] [FILE]` |
+| `clear` | empties the terminal, also the lines that went out at the top | `clear` |
+| `df` | how much room [each card](#df) has | `df [-h] [PATH...]` |
+| `file` | [what is in a file](#file), by how it begins | `file FILE...` |
+| `ps` | the [programs](#ps) that are running | `ps` |
+| `stat` | [what is known](#stat) of a file, a folder or anything else | `stat FILE...` |
+| `uptime` | the time, and how long the computer has been on | `uptime` |
+
+They give 1 if something failed, and go on with the next FILE or PATH. A wrong option shows the usage, and gives 2.
+
+`uptime` leaves out the time while nobody has set the clock, as after a power cut without a network.
+
+### ps
+
+```
+  PID  PPID STATE       TIME   MEM NAME
+    1     0 running        -     0 pc-link
+    2     1 running  0:00.12  740K sh
+    3     2 running  0:00.00  340K ps
+```
+
+- `PID` is the program's number, and `PPID` that of the program that started it, or 0.
+- `STATE`: `running`, `paused` or `ending`.
+- `TIME` is how long it has used the processor, in minutes, seconds and hundredths. `-`: not known.
+- `MEM` is its memory, with its own copy of the libraries.
+
+Parts of the system, such as `pc-link`, are there too, without memory of their own.
+
+### df
+
+```
+Filesystem  1K-blocks       Used  Available Use% Mounted on
+/dev/sd      31154688    1204480   29950208   4% /sd
+```
+
+Without a PATH it shows each card that is in. With one, the card where that file or folder is. With `-h` the sizes are
+such as `1.2G`, in units of 1,024. What is on no card, such as `/rom` and `/tmp`, has a `-` for each number. The first time
+may take long with a large card.
+
+### stat
+
+```
+path: /sd/music/song.mp3
+type: file
+size: 4194304
+date: 2027-01-02 12:34:56.000000 -0300
+executable: false
+read_only: false
+id: 812
+device: 4
+```
+
+The values are those of [its folder](../internals/folder.md#a-folder-as-a-database), with the date in local time. Two paths
+with the same `id` and `device` are the same file. Of a link it shows the link itself, and in `to` where it leads. In `/`
+and `/dev` everything says that it is a folder.
+
+### file
+
+```
+/rom/bin/sh: a program for this computer
+song.xm: an XM module
+notes: UTF-8 text
+/bin: a link to /rom/bin
+```
+
+It looks at the beginning, 4 KB, and never at the name. It knows:
+
+- programs and libraries, for this computer or for another, and scripts, with the program that runs them;
+- texts, in ASCII or UTF-8;
+- sounds: WAV, MP3, MOD, XM and MIDI;
+- pictures: PNG, BMP, GIF and JPEG;
+- gzip, tar and zip, and an image of `/rom`.
+
+Anything else is `data`. What isn't a file is a folder, a link, a stream, a block or a database.
 
 ## What is different here
 

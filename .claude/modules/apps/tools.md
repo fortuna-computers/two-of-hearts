@@ -10,6 +10,7 @@ What they do: `doc/user/tools.md`. How they are built and tested: `doc/internals
 |---|---|
 | `programs/tools.mk` | The names, the files and the flags. The rules are in the `Makefile`, beside those of `/rom/bin` |
 | `programs/tools/port.h` | What comes before each file of others: `PATH_MAX`, and where `bc.library` is |
+| `programs/tools/*.c` | Our own small ones, one file each (`OWN_TOOLS`); `common.c` and `common.h` are what they share |
 | `third_party/sbase/` | sbase, with our changes marked `Two of Hearts:`, listed below |
 | `programs/db/` | `db`, our own: `db.c` the commands, `values.c` reading and setting a value, `toml.c` writing TOML. The last two began as copies of the shell's, which go with it (11.13) |
 | `test/user/db.py` | Its tests; the board has one |
@@ -19,6 +20,7 @@ What they do: `doc/user/tools.md`. How they are built and tested: `doc/internals
 | `test/user/tools.py` | The tables of command lines, compared with Linux, what depends on the computer, and the board's smoke test |
 | `test/user/tools-files.py` | The same for `cp`, `mv`, `find`, `xargs` and `tar`, in an emulator of its own |
 | `test/user/tools-gzip.py` | `gzip`, `gunzip` and `tar -z`, against Python's `gzip` and Linux's `tar` |
+| `test/user/own-tools.py` | The tests of our own small ones, in the emulator |
 | `test/tools-linux.c` | Linked into the tools that the PC runs: UTF-8, as here |
 
 Our changes in sbase:

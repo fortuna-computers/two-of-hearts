@@ -19,9 +19,15 @@ SBASE_CFLAGS := -w -D_DEFAULT_SOURCE -D_NETBSD_SOURCE -D_BSD_SOURCE -D_XOPEN_SOU
 # What bc reads with -l. The tools for the PC's Linux read it where it is.
 BC_LIBRARY := $(SBASE)/bc.library
 
+# Our own, each one file of programs/tools. They share common.c and a few files of the kernel and the libraries, in an archive
+# too, and name fewer libraries.
+OWN_TOOLS := base64 clear df file ps stat uptime
+OWN_SHARED_FILES := programs/tools/common.c kernel/utilities/utf8.c library/shared/folder-key.c
+OWN_TOOL_LIBRARIES := core.1 base2h.1 res2h.1
+
 # All of them. The images of the board, of the emulator and of the tests have these.
-TOOL_NAMES := $(SBASE_TOOLS)
-# Each names only those that it uses, but for posix.1.
+TOOL_NAMES := $(SBASE_TOOLS) $(OWN_TOOLS)
+# Of sbase's. Each names only those that it uses, but for posix.1.
 TOOL_LIBRARIES := posix.1 text.1 math.1 core.1 base2h.1 res2h.1
 
 # What programs/gzip has of third_party/zlib. Z_TESTW=0: the checksum has one small table and not five, for 4.5 KB less

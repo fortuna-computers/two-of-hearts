@@ -60,10 +60,12 @@ The [shell tools](../user/tools.md), such as `ls`, are one program each too, but
 
 - **From sbase**, in `third_party/sbase` (`SBASE_TOOLS`): each is the `.c` file of the same name, but for `install`, which is
   `xinstall.c`. What they share, `libutil` and `libutf`, is in an archive, so that each has only what it uses.
-- To add one of sbase, put its name there. For a second name of a tool, put a link in `rom/bin`.
-- **The libraries**: all tools may use `posix.1`, `text.1`, `math.1`, `core.1`, `base2h.1` and `res2h.1`. `text.1`, `math.1` and
-  `core.1` are named in a file only if it uses them, so that the others don't load them.
-- **`programs/tools/port.h`** comes before each file. It makes `PATH_MAX` 1024, the kernel's limit: some functions have several
+- **Our own**, in `programs/tools` (`OWN_TOOLS`), such as `ps`: each is the `.c` file of the same name, with its name and usage
+  in `tool_name` and `tool_usage`. They share `common.c`, in an archive too. `test/user/own-tools.py` tests them.
+- To add one of either, put its name there. For a second name of a tool, put a link in `rom/bin`.
+- **The libraries**: our own use `core.1`, `base2h.1` and `res2h.1`. Those of sbase may use `posix.1`, `text.1` and `math.1`
+  too. `text.1`, `math.1` and `core.1` are named in a file only if it uses them, so that the others don't load them.
+- **`programs/tools/port.h`** comes before each file of sbase. It makes `PATH_MAX` 1024, the kernel's limit: some functions have several
   paths on a stack of 64 KB.
 - Each change of ours in others' files has a comment with `Two of Hearts:`, so that
   `grep -rn "Two of Hearts:" third_party/sbase` lists them.
