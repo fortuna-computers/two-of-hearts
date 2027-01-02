@@ -117,8 +117,8 @@ posix.1_NEEDS := core.1 base2h.1 res2h.1
 posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
     $(addprefix library/base2h/,entry.c details.c date.c) \
     $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c stat.c folder.c listing.c link.c \
-        at.c date.c owner.c space.c pattern-classes.c no-users.c \
-        start.c script.c children.c foreground.c group.c wait.c spawn.c exec.c vfork.c shell.c \
+        at.c date.c owner.c space.c pattern-classes.c users.c system.c limits.c log.c \
+        start.c inherit.c script.c children.c foreground.c group.c wait.c spawn.c exec.c vfork.c shell.c \
         signal.c kill.c signal-wait.c terminal.c) \
     $(addprefix $(MUSL)/src/signal/,sigemptyset.c sigfillset.c sigaddset.c sigdelset.c sigismember.c sigisemptyset.c \
         sigorset.c sigandset.c sigrtmin.c sigrtmax.c siginterrupt.c) \
@@ -128,7 +128,7 @@ posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
     $(addprefix $(MUSL)/src/temp/,mkdtemp.c mkostemp.c mkostemps.c mkstemp.c mkstemps.c mktemp.c) \
     $(addprefix $(MUSL)/src/unistd/,ctermid.c sleep.c usleep.c) \
     $(addprefix $(MUSL)/src/termios/,cfgetospeed.c cfmakeraw.c cfsetospeed.c) \
-    $(addprefix $(MUSL)/src/,legacy/err.c legacy/ftw.c legacy/futimes.c legacy/lutimes.c linux/utimes.c stat/futimesat.c time/utime.c \
+    $(addprefix $(MUSL)/src/,legacy/err.c legacy/ftw.c legacy/futimes.c legacy/lutimes.c legacy/utmpx.c linux/utimes.c stat/futimesat.c time/utime.c \
         internal/syscall_ret.c)
 posix.1_FILES_riscv32 := library/posix/vfork-riscv32.S $(MUSL)/src/signal/riscv32/sigsetjmp.s
 posix.1_FILES_x86_64  := library/posix/vfork-x86_64.S $(MUSL)/src/signal/x86_64/sigsetjmp.s

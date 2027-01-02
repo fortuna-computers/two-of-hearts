@@ -196,6 +196,11 @@ PUBLIC mode_t umask(mode_t mode)
     return old;
 }
 
+mode_t current_umask(void)
+{
+    return not_for_new;
+}
+
 mode_t mode_of_new(mode_t mode)
 {
     return mode & ~not_for_new;

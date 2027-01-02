@@ -8,6 +8,7 @@ in parts: this page says what is there now.
 - [Descriptors](#descriptors)
 - [Files and folders](#files-and-folders)
 - [Finding and making names](#finding-and-making-names)
+- [The user and the system](#the-user-and-the-system)
 - [Starting programs](#starting-programs)
 - [Waiting for them](#waiting-for-them)
 - [Groups](#groups)
@@ -24,7 +25,12 @@ in parts: this page says what is there now.
 | Header | |
 |---|---|
 | `fcntl.h` | `open`, `openat`, `creat`, `fcntl`, `posix_fadvise`, `posix_fallocate` |
-| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `pread`, `pwrite`, `fsync`, `fdatasync`, `sync`, `syncfs`, `posix_close`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `eaccess`, `euidaccess`, `faccessat`, `truncate`, `unlink`, `unlinkat`, `rmdir`, `link`, `linkat`, `symlink`, `symlinkat`, `readlink`, `readlinkat`, `chown`, `fchown`, `lchown`, `fchownat`, `pathconf`, `fpathconf`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `fexecve`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid`, `pause`; `isatty`, `ttyname`, `ttyname_r`, `ctermid`, `tcgetpgrp`, `tcsetpgrp` |
+| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `pread`, `pwrite`, `fsync`, `fdatasync`, `sync`, `syncfs`, `posix_close`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `eaccess`, `euidaccess`, `faccessat`, `truncate`, `unlink`, `unlinkat`, `rmdir`, `link`, `linkat`, `symlink`, `symlinkat`, `readlink`, `readlinkat`, `chown`, `fchown`, `lchown`, `fchownat`, `pathconf`, `fpathconf`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `fexecve`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid`, `pause`; `isatty`, `ttyname`, `ttyname_r`, `ctermid`, `tcgetpgrp`, `tcsetpgrp`; `getuid`, `setuid` and all their companions, `getgroups`, `getlogin`, `getlogin_r`, `issetugid`; `gethostname`, `sethostname`, `getdomainname`, `gethostid`, `sysconf`, `confstr`, `getpagesize`, `getdtablesize`, `nice` |
+| `pwd.h`, `grp.h` | all but the functions on a `FILE` |
+| `utmpx.h`, `utmp.h` | all of it, but nobody is ever there |
+| `sys/utsname.h` | `uname` |
+| `sys/resource.h`, `sys/times.h` | `getpriority`, `setpriority`, `getrlimit`, `setrlimit`, `getrusage`; `times` |
+| `syslog.h` | all of it |
 | `signal.h` | all but `sigqueue`, `pthread_sigmask`, `pthread_kill`, `psiginfo`, and the old `sighold`, `sigignore`, `sigpause`, `sigrelse`, `sigset` and `bsd_signal` |
 | `termios.h` | all of it |
 | `sys/ioctl.h` | `ioctl`, only for [terminals](#the-terminal) |
@@ -41,14 +47,14 @@ in parts: this page says what is there now.
 | `err.h` | all of it |
 | `sys/uio.h` | `readv`, `writev` |
 | `getopt.h` | `getopt_long`, `getopt_long_only` |
-| `stdlib.h` | `getsubopt`, `realpath`, `system`, `mkstemp`, `mkostemp`, `mkstemps`, `mkostemps`, `mkdtemp`, `mktemp` |
+| `stdlib.h` | `getsubopt`, `realpath`, `system`, `mkstemp`, `mkostemp`, `mkstemps`, `mkostemps`, `mkdtemp`, `mktemp`, `getloadavg` |
 | `libgen.h` | `basename`, `dirname` |
 
 The headers are musl's, and have all of POSIX: a program that calls anything else compiles, and the linker then says
 which function is missing. What is standard C is in the [C library](c-library.md), and so are `tmpfile`, `tmpnam` and `tempnam`.
 `fnmatch` is in [`text.1`](c-library.md#regular-expressions). `wordexp` isn't there.
 
-On the Nano it takes 63 KB of a program's memory, and its file has 78 KB.
+On the Nano it takes 73 KB of a program's memory, and its file has 91 KB.
 
 ## Descriptors
 
@@ -133,7 +139,7 @@ On the Nano, of 100 files in one folder:
   allows.
 - **Patterns** are in UTF-8: `?` is one character. What isn't ASCII, such as `é`, is in the classes `alpha`, `alnum`, `graph` and
   `print`, and in no other, so `[[:lower:]]` doesn't have it. The `fnmatch` of `text.1` knows all of Unicode.
-- **`~`**, with `GLOB_TILDE`, is the variable `HOME`. Without it, and for `~name`, nothing matches.
+- **`~`**, with `GLOB_TILDE`, is the variable `HOME`, or `/home` without it. `~user` is the same, and for any other name nothing matches.
 - **`nftw`** goes at most as many folders deep as it may have open, its third argument: what is deeper is left out, without
   an error. Against a loop of links it enters no folder that it is already in.
 - **`FTW_CHDIR`**: the function runs in the folder that has the thing, and for `FTW_DP` in the folder itself. At the end the
@@ -150,6 +156,40 @@ On the Nano, of 100 files in one folder:
 
 Going into a folder of 100 files on the card takes about 0.25 s, so `FTW_CHDIR` does it only when the folder changes.
 
+## The user and the system
+
+**There is one user**, `user`, and one group of the same name, both with the number 1000. The home is the variable `HOME`, or
+`/home` without it, and the shell `/bin/sh`. Any other name or number isn't there. Becoming 1000 works and changes nothing; becoming
+another is `EPERM`.
+
+**`uname`** gives `TwoOfHearts`, the [computer's name](net.md#the-computers-name-and-clock), and `riscv32` on the Nano, `x86_64` or `aarch64` in
+the emulator. The release is always `1` and the version empty: the kernel tells its own to no program. The name is changed in
+`/net/settings`, not by `sethostname`.
+
+**`sysconf`** says -1, without an error, of what isn't there, such as threads, and of how much memory there is, which no program can
+ask. For `_SC_ARG_MAX` it is 16384: all arguments and variables together.
+
+**Priorities** are the kernel's three, in the program's [`settings`](process.md#settings):
+
+| `setpriority` | The kernel's | `getpriority` |
+|---|---|---|
+| over 0 | `low` | 10 |
+| 0 | `normal` | 0 |
+| under 0 | `high` | -10 |
+
+- So after `nice(5)` and another `nice(5)` it is still 10. Anyone may go up again, and change any program.
+- A group is [what this program knows of it](#groups). `PRIO_USER` can't be set: `EPERM`.
+
+**Limits**: `RLIMIT_AS` and `RLIMIT_DATA` are both the program's [`memory_limit`](process.md#settings), with one value for the two that a
+limit has. `RLIMIT_NOFILE` is 1024 and `RLIMIT_STACK` 64 KB. All others are `RLIM_INFINITY`. Only the limit of memory can be changed;
+the others are `EPERM`, unless it is to what they are. A program that is started has no limit of memory.
+
+**Time used**: `getrusage` and `times` count all as the program's own. That of the children isn't known: 0.
+
+**`syslog`** writes one line in the system's [log](kernel-log.md), `name: [number] text`, with the name of `openlog` and, with
+`LOG_PID`, the program's number. The log puts the program's name before it. The level only counts for `setlogmask`, and the facility
+for nothing.
+
 ## Starting programs
 
 `posix_spawn`, `vfork` with `exec`, `system` and `popen` all end in one function, `start_program`, which calls the kernel's
@@ -161,7 +201,17 @@ Going into a folder of 100 files on the card takes about 0.25 s, so `FTW_CHDIR` 
 - All numbers without `FD_CLOEXEC`, with [their labels](#descriptors), and the position in each file is shared. Not an open
   folder. One of 0, 1 and 2 that is closed here is `/dev/null` there.
 - The current folder, and the variables that the call gives.
-- Nothing else: not `umask`, nor which signals are ignored, so `nohup` can't work.
+- The `umask`, the signals that are ignored here, but for `SIGCHLD`, and the priority. So `nohup` and `nice` can work.
+- Not the blocked signals, nor the limit of memory.
+
+The kernel hands over none of these three, so the library does:
+
+- **The `umask` and the ignored signals** are in a variable, such as `POSIX_INHERITED=027:SIGHUP,SIGINT`, if they aren't the usual ones.
+  The library of the child takes it out before `main`, so no program with this library sees it. One of our own programs in between
+  hands it on as any other variable. Until the child's library has read it, which is a few milliseconds, an ignored signal still ends it.
+- **The priority** is set right after the start: for a moment the child has the normal one. A program with a low one is normal
+  while it starts another with one that isn't, or it would wait behind a child that only calculates, and never lower it. What a program of
+  our own starts is normal.
 
 The first start of a program also asks the kernel for all the numbers that it was given itself, which takes 32 ms on the
 Nano.
@@ -178,8 +228,8 @@ Nano.
   names what is missing.
 
 **`posix_spawn`** does its actions on a copy of the table of descriptors, in order, so nothing changes here, nor for other
-threads. Of the attributes only `POSIX_SPAWN_SETPGROUP` and `POSIX_SPAWN_SETSID` do something, a
-[group](#groups); the others are kept and given back.
+threads. Of the attributes `POSIX_SPAWN_SETPGROUP` and `POSIX_SPAWN_SETSID` make a
+[group](#groups), and the signals of `POSIX_SPAWN_SETSIGDEF` aren't ignored in the child; the others are kept and given back.
 
 **`vfork`**: there is no second program until `exec`. This one runs the child's lines itself:
 
@@ -193,7 +243,8 @@ if (child == 0) {
 }
 ```
 
-- What those lines do to the descriptors, the current folder and the group is only the child's. A variable
+- What those lines do to the descriptors, the current folder, the group, the signals, the `umask` and the priority is only the
+  child's. A limit of memory can't be set there: `EPERM`. A variable
   that they change stays changed here, also one of `setenv`, as in other systems.
 - After `_exit` without `exec` there never was a program. The child then has an invented number, from 1,000,000,000 up, which
   `waitpid` knows and the kernel doesn't.
@@ -207,8 +258,9 @@ if (child == 0) {
 
 **`system` and `popen`** start [`/bin/sh`](../user/sh.md), which is always there.
 
-On the Nano `posix_spawn` with `waitpid` takes 48 ms for a small program with this library, and `b2h_process_start` with
-`b2h_process_wait` 43 ms for the same one, both the average of 10. 3 ms of the difference are those 32 ms, once.
+On the Nano `posix_spawn` with `waitpid` takes 62 ms for a small program with this library, and `b2h_process_start` with
+`b2h_process_wait` 56 ms for the same one, both the average of 10. 3 ms of the difference are those 32 ms, once. What it inherits
+adds nothing for a `umask`, 3 ms for an ignored signal, since the child then listens from the start, and 1 ms for a low priority.
 
 ## Waiting for them
 
@@ -294,7 +346,8 @@ doesn't end it.
 - **It may leave by `siglongjmp`**, with a place of `sigsetjmp(place, 1)`, which also puts the mask back. After `longjmp` no other
   signal comes.
 - While a new program is prepared, which includes the lines of `vfork`'s child, no function runs. What those lines change
-  with `signal`, `sigaction` and `sigprocmask` is only the child's, so it is lost: a new program inherits nothing of it.
+  with `signal`, `sigaction` and `sigprocmask` is only the child's: the new program [inherits](#starting-programs) which are ignored, and
+  nothing else of it.
 
 Listening costs time in each call that uses a lock, such as `malloc` and `dup2`: on the Nano `dup2` then takes
 3.4 us in place of 1.1. `raise` with its function takes 26 us.
@@ -373,7 +426,7 @@ nothing of it.
 |---|---|---|
 | Permissions, in `chmod`, `open`, `creat` and `mkdir` | two marks; the rest is forgotten, and `chmod` still gives 0 | kept |
 | A folder without `w` | can't be written in only in the emulator's folder of the PC | nothing in it can be created or removed |
-| `umask` | not for `fopen`, and not handed to the programs started | for all that is created |
+| `umask` | not for `fopen` | for all that is created |
 | `link` | `EPERM` | works |
 | `st_nlink` | 1, also of a folder and of what was removed | the number of names |
 | `d_ino` of `readdir` | made from the path: not the `st_ino` of `stat` | the same |
@@ -412,7 +465,16 @@ nothing of it.
 | `getcwd` after `chdir` through a link | has the link's name | where it leads |
 | A program started with 0, 1 or 2 closed | has `/dev/null` there | has them closed |
 | An open folder | isn't handed over | is |
-| Ignored signals, `umask` | not inherited | inherited |
+| Blocked signals, limits | not inherited | inherited |
+| A signal ignored here that comes right after the start of a child | ends it | is ignored |
+| `setrlimit` of anything but memory | `EPERM`, unless it is the same | works |
+| The two values of a limit | the same | two |
+| `getpriority` | 10, 0 or -10 | the number that was set |
+| A higher priority | for all | only for root |
+| `getrusage` of the children, `tms_stime` | 0 | known |
+| `getloadavg` | -1 | known |
+| `gethostid` | 0 | a number |
+| `getdomainname` into too little memory | `EINVAL` | a part of it |
 | A program without the library that it needs, or `#!/usr/bin/env` with a name that isn't there | `ENOENT` from the start | it starts, and ends with 127 |
 | Text without `#!`, by `posix_spawnp` | given to `/bin/sh` | `ENOEXEC`; only `execvp` and its companions do |
 | `setpgid` of a child after its `exec` | works | `EACCES` |
@@ -452,11 +514,12 @@ nothing of it.
 | `library/posix/descriptor.c`, `pipe.c` | opening, reading, writing, `dup`, `fcntl`; pipes |
 | `library/posix/at.c` | the functions with `at`: a path from an open folder, and then those without |
 | `library/posix/pattern-classes.c` | the classes of characters for `glob`, without the tables of `text.1` |
-| `library/posix/no-users.c` | what `glob` asks about users, until they are there (8.3.2.5) |
+| `library/posix/users.c`, `system.c`, `limits.c`, `log.c` | the user and the group; `uname` and `sysconf`; priorities, limits and the time used, from `/proc`; `syslog` |
 | `library/posix/date.c`, `owner.c`, `space.c` | dates; `chown`; `statvfs` and `pathconf` |
 | `library/posix/path.c` | a path from the current folder, and its errors; following links; what is at a path |
 | `library/posix/stat.c`, `folder.c`, `listing.c`, `link.c` | what a thing is, and its marks; creating and removing, and the current folder; `readdir`; links |
 | `library/posix/start.c`, `start.h` | what a new program gets, and its start: all ways end here |
+| `library/posix/inherit.c` | the `umask`, the ignored signals and the priority, to a child and from the parent |
 | `library/posix/script.c` | which file: `PATH`, and the line with `#!` |
 | `library/posix/spawn.c`, `exec.c`, `shell.c` | `posix_spawn`; `exec`; `system` and `popen` |
 | `library/posix/vfork.c`, `vfork-*.S` | `vfork`, and its jump for each processor |
@@ -468,7 +531,7 @@ nothing of it.
 | `library/base2h/entry.c`, `details.c`, `date.c` | a thing in its folder, and its values: also compiled into `posix.1`, hidden |
 | `library/posix/names.txt` | all the names that it exports, in order |
 | `third_party/musl/src/signal/` | the sets, `siginterrupt` and `sigsetjmp`, unchanged |
-| `third_party/musl/src/legacy/`, `src/linux/`, `src/stat/`, `src/time/utime.c` | the older functions of dates, unchanged, on `utimensat`; `err.h` and `ftw` |
+| `third_party/musl/src/legacy/`, `src/linux/`, `src/stat/`, `src/time/utime.c` | the older functions of dates, unchanged, on `utimensat`; `err.h`, `ftw` and `utmpx.h` |
 | `third_party/musl/src/regex/`, `src/temp/` | `glob`, with a hidden copy of `fnmatch`; the temporary names, unchanged |
 | `library/c/adapted/nftw.c` | `nftw`, with `FTW_CHDIR`, which musl's ignores |
 | `third_party/musl/src/misc/`, `src/unistd/`, `src/dirent/`, `src/termios/` | `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort`, `versionsort`, `ctermid`, `cfmakeraw` and the speeds, unchanged |

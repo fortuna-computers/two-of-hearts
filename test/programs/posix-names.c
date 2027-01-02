@@ -598,8 +598,16 @@ static int only_ours(void)
     globfree(&found);
     MUST(nftw("/rom/lib", count_all, 5, FTW_MOUNT) == 0 && things > 5);
 
-    /* Without HOME nobody knows where it is. */
-    MUST(unsetenv("HOME") == 0 && glob("~/x", GLOB_TILDE, NULL, &found) == GLOB_NOMATCH);
+    /* Without HOME it is /home, which is on the card. */
+    MUST(mkdir("/sd/home", 0755) == 0);
+    make_file("/sd/home/x");
+    MUST(unsetenv("HOME") == 0 && glob("~/?", GLOB_TILDE, NULL, &found) == 0 && found.gl_pathc == 1);
+    MUST(strcmp(found.gl_pathv[0], "/home/x") == 0);
+    globfree(&found);
+    MUST(glob("~user/x", GLOB_TILDE, NULL, &found) == 0 && strcmp(found.gl_pathv[0], "/home/x") == 0);
+    globfree(&found);
+    MUST(glob("~nobody-here/x", GLOB_TILDE, NULL, &found) == GLOB_NOMATCH);
+    MUST(unlink("/sd/home/x") == 0 && rmdir("/sd/home") == 0);
 
     /* Letters that aren't ASCII are in [[:alpha:]], and have no case. */
     MUST(mkdir("/tmp/letters", 0755) == 0);

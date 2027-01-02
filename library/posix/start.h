@@ -7,6 +7,7 @@
 #include <sys/types.h>
 
 #include "posix.h"
+#include "signals.h"
 
 #include "../base2h/process.h"
 
@@ -26,6 +27,10 @@ bool in_new_program(void);
 void new_program_set_group(pid_t group);
 pid_t new_program_group(void);
 
+/* As getpriority tells it: this program's, if it isn't set. Gives 0, or a number of <errno.h>. */
+void new_program_set_priority(int nice);
+int new_program_priority(int *nice);
+
 /* Before the current folder is changed: the program's own, to which it must go back, may not be there any more. */
 int new_program_folder_check(void);
 
@@ -34,6 +39,7 @@ typedef struct {
     char *const *args;   /* NULL or empty: an empty name */
     char *const *env;    /* NULL: none */
     bool shell_for_text; /* what is neither a program nor begins with #! is given to /bin/sh */
+    SignalBits default_signals; /* not ignored there, though they are here */
 } StartPlan;
 
 /* Only between new_program_begin and new_program_end. It is a child from now on. */
@@ -41,6 +47,28 @@ int start_program(const StartPlan *plan, int *number);
 
 /* This program turns into that one. Returns only after an error. */
 int replace_program(const StartPlan *plan);
+
+/* ---- What it inherits by our own means: inherit.c ---- */
+
+/* The variables for the new program: those of the plan, and what tells it the umask and the ignored signals. *made: to be
+ * freed after the start, or NULL if those of the plan serve as they are. 0 or ENOMEM. */
+int inherit_variables(const StartPlan *plan, char ***made);
+
+/* As getpriority tells them. */
+typedef struct {
+    int own;    /* this program's */
+    int childs; /* what the new one must have */
+} StartPriority;
+
+/* Before and after the start, which gives a program the normal one. child 0: none was started. */
+void inherit_priority_begin(StartPriority *priority);
+void inherit_priority_end(const StartPriority *priority, int child);
+
+/* ---- Priorities: limits.c ---- */
+
+/* 10, 0 or -10, and when it is written only whether it is over or under 0. ESRCH: no such program. */
+int read_priority(int number, int *nice);
+int write_priority(int number, int nice);
 
 /* ---- Which file: script.c ---- */
 

@@ -106,12 +106,6 @@
         - id: "8.3.2"
           title: "`posix.1`: what the coreutils and vi need: the rest of files and folders, the users, `poll`"
           subtasks:
-            - id: "8.3.2.5"
-              title: "`posix.1`: users, `uname`, priorities, and what a child inherits"
-              planned: true
-              model: opus
-              needs: ["8.3.2.3"]
-              conflicts_with: ["8.3.2.6"]
             - id: "8.3.2.6"
               title: "`posix.1`: `poll`, `select`, `alarm` and `SIGWINCH`"
               planned: true

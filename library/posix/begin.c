@@ -41,4 +41,5 @@ __attribute__((visibility("hidden"))) void library_begin(void)
         .terminal_of = terminal_of,
         .reading = terminal_reading,
     });
+    inherit_take();
 }

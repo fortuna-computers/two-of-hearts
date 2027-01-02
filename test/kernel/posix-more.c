@@ -36,6 +36,35 @@ static void test_names(void)
     check_works("t", "/sd", NULL);
 }
 
+static void test_users(void)
+{
+    use_from_tmp("posix-users");
+    for (int i = 0; i < 2; i++) {
+        const size_t before = settled_memory();
+
+        check_works("o", NULL, NULL);
+        check_works(NULL, NULL, NULL);
+        wait_programs(0);
+        if (i > 0)
+            check_memory(before);
+    }
+}
+
+static void test_inherited(void)
+{
+    use_from_tmp("posix-inherit");
+    for (int i = 0; i < 2; i++) {
+        const size_t before = settled_memory();
+
+        check_works("o", NULL, NULL);
+        check_works(NULL, NULL, NULL);
+        wait_programs(0);
+        if (i > 0)
+            check_memory(before);
+    }
+    check_works("m", NULL, NULL); /* what it adds to a start, in the log */
+}
+
 void kernel_main(void)
 {
     OpenResource *open = NULL;
@@ -51,6 +80,8 @@ void kernel_main(void)
 
     test_files();
     test_names();
+    test_users();
+    test_inherited();
     drivers_stop();
     test_end();
 }

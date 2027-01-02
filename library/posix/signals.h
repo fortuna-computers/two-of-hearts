@@ -34,6 +34,9 @@ _Noreturn void end_itself(void);
  * main thread. */
 int signals_listen(void);
 
+/* What a new program must ignore too: in the lines of vfork's child, what those want. */
+SignalBits signals_ignored(void);
+
 /* Changes which ones are blocked, which needs signals_listen if there are any, and then runs the functions of those
  * that are let through. 0, or -1 and errno. */
 int signals_block(SignalBits wanted, SignalBits *before);

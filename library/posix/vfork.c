@@ -24,6 +24,7 @@ _Noreturn void vfork_jump(const Saved *registers, int result);
 
 static volatile bool in_lines; /* of the thread that in_new_program is about */
 static Saved saved;
+static mode_t parents_umask;
 static ChildRecord *record; /* for the end without exec, which can't fail */
 
 bool in_child_lines(void)
@@ -43,6 +44,7 @@ int vfork_begin(const Saved *registers)
         return failed(error);
     }
     record = child;
+    parents_umask = current_umask();
     saved = *registers;
     in_lines = true;
     return 0;
@@ -54,6 +56,7 @@ static _Noreturn void leave(int number)
 
     in_lines = false;
     signals_end_child_lines();
+    umask(parents_umask);
     new_program_end();
     vfork_jump(&registers, number);
 }

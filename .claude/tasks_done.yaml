@@ -1430,3 +1430,7 @@
   title: "`posix.1`: `glob`, walking a tree, temporary files"
   parent: "8.3.2"
   done: 2027-01-02
+- id: "8.3.2.5"
+  title: "`posix.1`: users, `uname`, priorities, and what a child inherits"
+  parent: "8.3.2"
+  done: 2027-01-02

@@ -223,6 +223,7 @@ static int choose_group(const posix_spawnattr_t *attributes)
 static int spawn(pid_t *child, const char *name, bool by_name, const posix_spawn_file_actions_t *actions,
                  const posix_spawnattr_t *attributes, char *const *args, char *const *env)
 {
+    const bool resets = attributes && attributes->__flags & POSIX_SPAWN_SETSIGDEF;
     char *found = NULL;
     int number, error = new_program_begin();
 
@@ -236,7 +237,8 @@ static int spawn(pid_t *child, const char *name, bool by_name, const posix_spawn
         error = find_by_name(name, &found);
     if (!error)
         error = start_program(&(StartPlan){ .path = found ? found : name, .args = args, .env = env,
-                                            .shell_for_text = by_name },
+                                            .shell_for_text = by_name,
+                                            .default_signals = resets ? signal_bits(&attributes->__def) : 0 },
                               &number);
     free(found);
     new_program_end();

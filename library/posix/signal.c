@@ -540,6 +540,18 @@ PUBLIC void (*signal(int number, void (*function)(int)))(int)
     return sigaction(number, &wanted, &before) < 0 ? SIG_ERR : before.sa_handler;
 }
 
+SignalBits signals_ignored(void)
+{
+    SignalBits bits = 0;
+
+    __lock(lock);
+    for (int number = 1; number < _NSIG; number++)
+        if (wishes.actions[number].function == SIG_IGN)
+            bits |= SIGNAL_BIT(number);
+    __unlock(lock);
+    return bits;
+}
+
 int signals_block(SignalBits wanted, SignalBits *before)
 {
     wanted &= ~NEVER_BLOCKED;

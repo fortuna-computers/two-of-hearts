@@ -95,4 +95,12 @@ int set_dates(const char *path, bool follow, const struct timespec times[2]);
 /* Of something new, for which the program asked for these permissions: without those of umask. */
 mode_t mode_of_new(mode_t mode);
 
+/* As umask, which would change it. */
+mode_t current_umask(void);
+
+/* ---- From the parent: inherit.c ---- */
+
+/* Before main: the umask and the ignored signals, whose variable goes. */
+void inherit_take(void);
+
 #endif

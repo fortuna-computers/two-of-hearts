@@ -2,9 +2,11 @@
 #include "signals.h"
 #include "start.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../base2h/log.h"
 #include "../base2h/process.h"
@@ -12,11 +14,13 @@
 #include "calls.h"
 
 #define PARENTS_GROUP (-1)
+#define PARENTS_PRIORITY INT_MAX
 
 /* Of the one thread that has the copy of the descriptors. */
 static volatile int busy_thread; /* 0: none */
 static char *parents_folder;
 static pid_t new_group;
+static int new_priority;
 
 bool in_new_program(void)
 {
@@ -39,6 +43,7 @@ int new_program_begin(void)
         return ENOMEM;
     }
     new_group = PARENTS_GROUP;
+    new_priority = PARENTS_PRIORITY;
     busy_thread = thread_number();
     return 0;
 }
@@ -62,6 +67,19 @@ void new_program_set_group(pid_t group)
 pid_t new_program_group(void)
 {
     return new_group == PARENTS_GROUP ? own_group() : new_group;
+}
+
+void new_program_set_priority(int nice)
+{
+    new_priority = nice > 0 ? 10 : nice < 0 ? -10 : 0;
+}
+
+int new_program_priority(int *nice)
+{
+    if (new_priority == PARENTS_PRIORITY)
+        return read_priority(getpid(), nice);
+    *nice = new_priority;
+    return 0;
 }
 
 int new_program_folder_check(void)
@@ -109,13 +127,13 @@ static int list_given(InheritedResource **list, Label **labels, int *count)
 /* ---- Starting ---- */
 
 /* number NULL: this program turns into it. */
-static Error launch(const StartPlan *plan, const ProgramFile *file, const InheritedResource *given, int count,
+static Error launch(char *const *env, const ProgramFile *file, const InheritedResource *given, int count,
                     int *number)
 {
     const ProcessDescription program = {
         .path = file->path,
         .args = file->args,
-        .env = (const char **)plan->env,
+        .env = (const char **)env,
         .folder = b2h_program_folder(),
         .resources = given,
         .resource_count = count,
@@ -128,24 +146,29 @@ static int find_and_launch(const StartPlan *plan, int *number)
 {
     InheritedResource *given = NULL;
     Label *labels = NULL;
+    char **made = NULL;
     ProgramFile file;
     int count = 0, error = find_program_file(plan, &file);
 
     if (!error)
         error = list_given(&given, &labels, &count);
+    if (!error)
+        error = inherit_variables(plan, &made);
     if (!error) {
-        Error e = launch(plan, &file, given, count, number);
+        char *const *env = made ? made : plan->env;
+        Error e = launch(env, &file, given, count, number);
 
         if (e == ERROR_NOT_A_PROGRAM && plan->shell_for_text) {
             error = give_to_shell(&file);
             if (!error)
-                e = launch(plan, &file, given, count, number);
+                e = launch(env, &file, given, count, number);
         }
         if (!error)
             error = error_to_errno(e);
     }
     free(given);
     free(labels);
+    free(made);
     free_program_file(&file);
     return error;
 }
@@ -157,8 +180,13 @@ int start_program(const StartPlan *plan, int *number)
     if (!child)
         return ENOMEM;
 
+    StartPriority priority;
+
+    inherit_priority_begin(&priority);
+
     const int error = find_and_launch(plan, number);
 
+    inherit_priority_end(&priority, error ? 0 : *number);
     if (error) {
         child_give_up(child);
         return error;
