@@ -26,6 +26,7 @@ The read-only files of `/rom`. It gives the resolver's callbacks (`resolver.md`)
 - **2026-12-26, Small choices of `rom` (7.3).** (Andre, Claude's picks.)
   - The files come from the folder `rom/` of the repository, with the tree of `/rom`. Programs will be added by the build, directly in `/rom`.
   - No compression. The header has a format number, so it can come later.
+    - 2027-01-02: Claude proposed compressing the files, and that `make` shows how full the kernel's partition and `/rom` are. Andre: not for now. Measured that day: the image of 820 KB takes about 530 with `gzip -9`, and the tools of sbase 309 in place of 558.
   - Names as in `/tmp`: capitals matter, up to 255 characters. PC files that start with a dot are left out.
   - The executable mark, links and dates are those of the PC's files.
   - Without a good image the system starts anyway, and `rom` is a failed part. Why: kshell can then say what is wrong.
