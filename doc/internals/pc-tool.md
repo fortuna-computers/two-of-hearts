@@ -435,6 +435,10 @@ own. After each one, the programs that it left are ended, and all in `/tmp` is r
 `do init stop` comes right after each start. Whoever tries by hand a program that reads the keyboard also needs one of the
 two.
 
+**Without the [search for a keyboard](bluetooth.md#the-start-without-a-keyboard)**, whose message would cover the last rows
+of the screen: after each start, `end_keyboard_search(computer)` turns Bluetooth off for a moment, unless the search is
+already `done`, and puts the setting back. A test needs to do nothing.
+
 ### Pictures
 
 **`check_picture(computer, expected)`** fails unless the screen shows exactly that picture. `expected` is a

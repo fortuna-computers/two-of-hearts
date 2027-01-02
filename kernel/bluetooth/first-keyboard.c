@@ -79,18 +79,26 @@ void bluetooth_first_message(const char *state, const char *name, const char *nu
         snprintf(text, size, "%s", start);
 }
 
+/* Of what is shown. */
+static void make_message(char text[MESSAGE_SIZE])
+{
+    bluetooth_first_message(state_names[shown.state], shown.name, shown.number, shown.paired, text, MESSAGE_SIZE);
+}
+
 static void log_message(void)
 {
     char text[MESSAGE_SIZE];
 
-    bluetooth_first_message(state_names[shown.state], shown.name, shown.number, shown.paired, text, sizeof text);
+    make_message(text);
     log_info("bluetooth", "%s", text);
 }
 
 /* ---- What is shown ---- */
 
+/* Something did change, and the message is made of all of it. */
 static void tell_changes(const Shown *before)
 {
+    resolver_changed(&first_keyboard_resource, "message");
     if (shown.state != before->state)
         resolver_changed(&first_keyboard_resource, "state");
     if (strcmp(shown.number, before->number) != 0)
@@ -246,13 +254,18 @@ uint64_t first_keyboard_due_us(uint64_t now_us)
 
 /* ---- The database ---- */
 
-typedef enum { STATE_KEY, NUMBER_KEY, NAME_KEY, PAIRED_KEY, KEYS } Key;
-static const char *const key_names[KEYS] = { "state", "number", "name", "paired" };
+typedef enum { STATE_KEY, NUMBER_KEY, NAME_KEY, PAIRED_KEY, MESSAGE_KEY, KEYS } Key;
+static const char *const key_names[KEYS] = { "state", "number", "name", "paired", "message" };
 
 /* With bluetooth_lock. */
 static bool has_key(Key key)
 {
-    return key == NUMBER_KEY ? shown.number[0] : key == NAME_KEY ? shown.name[0] : true;
+    switch (key) {
+    case NUMBER_KEY: return shown.number[0];
+    case NAME_KEY: return shown.name[0];
+    case MESSAGE_KEY: return shown.state != WAIT && shown.state != DONE; /* something to do */
+    default: return true;
+    }
 }
 
 /* KEYS: there is none with this name. With bluetooth_lock. */
@@ -285,6 +298,7 @@ static Error list_first(Resource *resource, const char *inside, Names *names)
 
 static Error get_first(Resource *resource, const char *key, DbValue *value)
 {
+    char message[MESSAGE_SIZE];
     Error e = OK;
 
     (void)resource;
@@ -296,6 +310,10 @@ static Error get_first(Resource *resource, const char *key, DbValue *value)
     case PAIRED_KEY:
         value->type = DB_BOOL;
         value->boolean = shown.paired;
+        break;
+    case MESSAGE_KEY:
+        make_message(message);
+        e = db_value_set_text(value, message);
         break;
     default: e = ERROR_NOT_FOUND;
     }

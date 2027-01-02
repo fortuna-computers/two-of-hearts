@@ -23,7 +23,8 @@ gives `ERROR_GONE`. Only the first radio is used.
 ## The start without a keyboard
 
 A computer that has no keyboard when it starts searches for a Bluetooth one, and pairs with it by itself. What the user
-should do is in `/dev/bluetooth/first_keyboard`, and each new message is also a line in the log.
+should do is in `/dev/bluetooth/first_keyboard`, and each new message is also a line in the log. The program
+[`terminal`](../user/terminal.md#without-a-keyboard) shows it on the monitor, and so does kshell.
 
 | `state` | When | Message |
 |---|---|---|
@@ -51,6 +52,7 @@ state = "number"
 number = "042317"
 name = "Rii RK302"
 paired = false
+message = "Type 042317 on Rii RK302, then Enter."
 ```
 
 | Key | |
@@ -59,6 +61,7 @@ paired = false
 | `number` | the 6 digits to type. Only in `number` |
 | `name` | of the one that types, or of the one that is paired. Missing if it isn't known, or if several are paired |
 | `paired` | whether a keyboard is paired, which a key could wake. `false` in `done` |
+| `message` | what to do, as in the table above. Missing in `wait` and `done`. It changes whenever another key does |
 
 Setting `state` to `search` begins again from there, whatever was tried before.
 

@@ -439,13 +439,13 @@ SCRIPTED := $(patsubst %.c,$(BUILD)/%,test/kernel/log.c test/pc/misuse.c \
               test/pc/crash.c test/pc/look-crash.c test/pc/restart.c test/pc/power.c test/pc/off.c test/pc/picture.c test/pc/database-text.c \
               $(if $(SDL3),test/pc/window.c))
 SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/window.sh \
-            test/pc/rom.sh test/pc/init.py test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
+            test/pc/rom.sh test/pc/init.py test/pc/terminal-notice.py test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
             test/pc/pc-link-run.sh test/pc/database-text.py test/pc/c-library.sh \
             test/pc/library-names.sh test/pc/c-library-names.sh
-# The terminal's core, the shell's reading of a line and its typing, and what `sh` does with a line and its typing, alone, with the
+# The terminal's core and the rows of its notice, the shell's reading of a line and its typing, and what `sh` does with a line and its typing, alone, with the
 # PC's own C library: no kernel, and GCC's checks of memory.
-ALONE    := $(BUILD)/test/pc/terminal $(BUILD)/test/pc/shell-words $(BUILD)/test/pc/shell-typing $(BUILD)/test/pc/sh-parts \
-            $(BUILD)/test/pc/sh-edit
+ALONE    := $(BUILD)/test/pc/terminal $(BUILD)/test/pc/notice-rows $(BUILD)/test/pc/shell-words $(BUILD)/test/pc/shell-typing \
+            $(BUILD)/test/pc/sh-parts $(BUILD)/test/pc/sh-edit
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
@@ -550,6 +550,7 @@ $(BUILD)/alone/%.o: %.c Makefile library/files.mk
 $(BUILD)/test/pc/terminal: $(call alone-objects,test/pc/terminal.c $(TERMINAL_FILES))
 # The test decides when there is no memory.
 $(BUILD)/test/pc/terminal: ALONE_LDFLAGS := -Wl,--wrap=malloc,--wrap=calloc
+$(BUILD)/test/pc/notice-rows: $(call alone-objects,test/pc/notice-rows.c programs/terminal/notice-rows.c kernel/utilities/utf8.c)
 $(BUILD)/test/pc/shell-words: $(call alone-objects,test/pc/shell-words.c programs/shell/words.c)
 $(BUILD)/test/pc/shell-typing: $(call alone-objects,test/pc/shell-typing.c $(SHELL_TYPING_FILES))
 $(BUILD)/alone/test/pc/shell-typing.o $(BUILD)/alone/kshell/%.o: CFLAGS += $(SHELL_INCLUDES)

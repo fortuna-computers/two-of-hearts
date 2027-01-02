@@ -2,9 +2,12 @@
 #include "screen.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "base2h/base2h.h"
+#include "notice-rows.h"
 #include "res2h/res2h.h"
+#include "utilities/utf8.h"
 
 #define SETTINGS "/dev/screen/settings"
 #define TEXT "/dev/screen/text"
@@ -12,6 +15,7 @@
 
 enum { COLUMNS_WITHOUT = 80, ROWS_WITHOUT = 24 }; /* while there is no screen */
 enum { COLORS = 256, SCREEN_COLORS = 16 };
+enum { NOTICE_INK = 15, NOTICE_PAPER = 4 }; /* white on blue */
 
 int screen_columns, screen_rows;
 
@@ -22,6 +26,8 @@ static TextCell *cells; /* its memory */
 static bool draw_all;
 static TerminalCursor shown; /* the cursor, as it was last set */
 static ScreenPointer shown_pointer;
+static const char *notice = "";
+static int notice_rows; /* that it covers, since all was last drawn */
 static uint8_t screen_color[COLORS];
 
 /* ---- Colors ---- */
@@ -165,6 +171,11 @@ void screen_show(void)
 
 /* ---- Drawing ---- */
 
+static uint16_t character_of_cell(uint32_t character)
+{
+    return character <= 0xFFFF ? (uint16_t)character : OTHER_CHARACTER;
+}
+
 /* Both the terminal and the screen have this cell. */
 static void draw_cell(const TerminalCell *from, int terminal_columns, int column, int row, bool exchanged)
 {
@@ -172,11 +183,68 @@ static void draw_cell(const TerminalCell *from, int terminal_columns, int column
     uint8_t ink = screen_color[cell->ink], paper = screen_color[cell->paper];
 
     cells[row * screen_columns + column] = (TextCell){
-        .character = cell->character <= 0xFFFF ? (uint16_t)cell->character : OTHER_CHARACTER,
+        .character = character_of_cell(cell->character),
         .ink = exchanged ? paper : ink,
         .paper = exchanged ? ink : paper,
     };
 }
+
+/* ---- The notice ---- */
+
+enum { NOTICE_LEFT = 1 }; /* empty columns before the text */
+
+void screen_set_notice(const char *new)
+{
+    notice = new;
+    draw_all = true;
+}
+
+static int count_notice_rows(int columns, int most)
+{
+    size_t left = strlen(notice), next;
+    const char *from = notice;
+    int rows = 0;
+
+    if (columns <= NOTICE_LEFT)
+        return 0;
+    for (; left > 0 && rows < most; rows++) {
+        notice_row_size(from, left, columns - NOTICE_LEFT, &next);
+        from += next;
+        left -= next;
+    }
+    return rows;
+}
+
+static void draw_notice_row(const char *from, size_t size, int columns, int row)
+{
+    TextCell *cell = &cells[row * screen_columns];
+    uint32_t character;
+
+    for (int column = 0; column < columns; column++)
+        cell[column] = (TextCell){ .character = ' ', .ink = NOTICE_INK, .paper = NOTICE_PAPER };
+    for (int column = NOTICE_LEFT; size > 0; column++) {
+        size_t bytes = utf8_decode(from, size, &character);
+
+        cell[column].character = character_of_cell(character);
+        from += bytes;
+        size -= bytes;
+    }
+}
+
+/* In the last of these rows. */
+static void draw_notice(int columns, int rows)
+{
+    size_t left = strlen(notice), next;
+    const char *from = notice;
+
+    for (int row = rows - notice_rows; row < rows; row++) {
+        draw_notice_row(from, notice_row_size(from, left, columns - NOTICE_LEFT, &next), columns, row);
+        from += next;
+        left -= next;
+    }
+}
+
+/* ---- All of it ---- */
 
 /* Shows what was drawn. */
 static void flush_cells(void)
@@ -189,11 +257,14 @@ static void flush_cells(void)
         log_fault(TEXT, e);
 }
 
-static void draw_cursor(Terminal *terminal)
+/* rows: those that the notice leaves. */
+static void draw_cursor(Terminal *terminal, int rows)
 {
     TerminalCursor now;
 
     terminal_cursor(terminal, &now);
+    if (now.row >= rows)
+        now.visible = false;
     if (now.column == shown.column && now.row == shown.row && now.visible == shown.visible)
         return;
     shown = now;
@@ -220,18 +291,22 @@ void screen_draw(Terminal *terminal, int columns, int rows, ScreenPointer pointe
         return;
 
     terminal_changed(terminal, &first, &last);
+    /* The terminal may have another size than the screen, if there was no memory for this one. */
+    int both_columns = smaller(columns, screen_columns), both_rows = smaller(rows, screen_rows);
+
     if (draw_all) {
         first = 0;
         last = rows - 1;
         shown_pointer.visible = false;
+        notice_rows = count_notice_rows(both_columns, both_rows / 2);
+        draw_notice(both_columns, both_rows);
     }
     draw_all = false;
 
-    /* The terminal may have another size than the screen, if there was no memory for this one. */
-    int both_columns = smaller(columns, screen_columns), both_rows = smaller(rows, screen_rows);
+    int rows_left = both_rows - notice_rows;
 
-    last = smaller(last, both_rows - 1);
-    if (pointer.column >= both_columns || pointer.row >= both_rows)
+    last = smaller(last, rows_left - 1);
+    if (pointer.column >= both_columns || pointer.row >= rows_left)
         pointer.visible = false;
 
     bool moved = pointer.visible != shown_pointer.visible ||
@@ -251,5 +326,5 @@ void screen_draw(Terminal *terminal, int columns, int rows, ScreenPointer pointe
         flush_cells();
     }
     if (cells)
-        draw_cursor(terminal);
+        draw_cursor(terminal, rows_left);
 }

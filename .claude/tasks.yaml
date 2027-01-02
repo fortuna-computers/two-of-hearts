@@ -274,12 +274,6 @@
       title: "The module `screen`: the windows"
       model: opus
       needs: ["7.12", "14.9"]
-    - id: "14.13"
-      title: The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell
-      designed: true
-      planned: true
-      model: opus
-      needs: ["7.16.3", "14.9.2"]
     - id: "14.14"
       title: "Board speed mode of the emulator: screen copies and SD card at the board's measured speeds"
       designed: true

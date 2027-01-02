@@ -1451,3 +1451,7 @@
   title: "Run the full battery and analyze how the board's tests can stay under 5 minutes: which stay, which go to the emulator only"
   parent: "3"
   done: 2027-01-02
+- id: "14.13"
+  title: "The message of `/dev/bluetooth/first_keyboard` on the screen, without kshell"
+  parent: "14"
+  done: 2027-01-02

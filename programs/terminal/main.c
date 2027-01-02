@@ -5,6 +5,7 @@
 
 #include "base2h/base2h.h"
 #include "res2h/res2h.h"
+#include "notice.h"
 #include "screen.h"
 #include "terminal/terminal.h"
 
@@ -122,8 +123,10 @@ static void take_keys(void)
 
     /* ERROR_STREAM_LOST needs nothing: each event says by itself what is held. */
     while ((e = b2h_keyboard_read(keyboard, &event, 0)) == OK || e == ERROR_STREAM_LOST)
-        if (e == OK)
+        if (e == OK) {
+            notice_key_came();
             take_key(&event);
+        }
     if (e != ERROR_TIME_LIMIT) {
         log_error_of("the keyboard", e);
         b2h_keyboard_close(keyboard);
@@ -270,6 +273,16 @@ static void take_size(void)
         log_error_of("another size", e);
 }
 
+/* ---- The notice about the first keyboard ---- */
+
+static void take_notice(void)
+{
+    if (!notice_look(now_us()))
+        return;
+    screen_set_notice(notice_text());
+    must_draw = true;
+}
+
 /* ---- Running ---- */
 
 /* Starts the program with the pty as its terminal. */
@@ -321,12 +334,12 @@ static uint32_t ms_until(int64_t time)
 /* Until something comes, or something has to be done. */
 static Error wait_more(void)
 {
-    Wait waits[5] = {
+    Wait waits[6] = {
         { .handle = signals, .wanted = WAIT_READ },
         { .handle = HANDLE(output), .wanted = WAIT_READ },
         { .handle = screen_changes(), .wanted = WAIT_READ },
     };
-    const Wait *for_keys = NULL, *for_mouse = NULL;
+    const Wait *for_keys = NULL, *for_mouse = NULL, *for_notice = NULL;
     int count = 3;
     uint32_t limit = FOREVER;
 
@@ -338,10 +351,16 @@ static Error wait_more(void)
         for_mouse = &waits[count];
         waits[count++] = (Wait){ .handle = b2h_mouse_handle(mouse), .wanted = WAIT_READ };
     }
+    if (notice_changes()) {
+        for_notice = &waits[count];
+        waits[count++] = (Wait){ .handle = notice_changes(), .wanted = WAIT_READ };
+    }
     if (must_draw)
         limit = ms_until(draw_at);
     if (force_at && ms_until(force_at) < limit)
         limit = ms_until(force_at);
+    if (notice_next_try() && ms_until(notice_next_try()) < limit)
+        limit = ms_until(notice_next_try());
 
     Error e = res2h_wait(waits, count, limit);
 
@@ -353,6 +372,8 @@ static Error wait_more(void)
         take_keys();
     if (for_mouse && for_mouse->ready)
         take_mouse();
+    if (for_notice && for_notice->ready)
+        take_notice();
     if (waits[2].ready)
         take_size();
     if (waits[1].ready)
@@ -370,6 +391,8 @@ static Error run(void)
             b2h_process_end(child);
             force_at = 0;
         }
+        if (notice_next_try() && now_us() >= notice_next_try())
+            take_notice();
         if (must_draw && now_us() >= draw_at)
             draw();
 
@@ -390,6 +413,7 @@ static int finish(const char *path)
     take_last_output();
     terminal_look_back(terminal, 0);
     pointer_visible = false;
+    screen_set_notice(""); /* only the program's text stays. The next terminal finds it by itself */
     if (child_end.how != B2H_FINISHED) {
         terminal_cursor(terminal, &cursor);
         snprintf(line, sizeof line, "\x1b[0m%s%s %s\r\n", cursor.column > 0 ? "\r\n" : "", name,
@@ -433,6 +457,8 @@ int main(int count, char **args)
         return fail(path, e);
 
     /* Only now, so that a program that can't start leaves the screen as it was. */
+    notice_begin(now_us());
+    screen_set_notice(notice_text());
     draw();
     screen_show();
     if ((e = run()) != OK)

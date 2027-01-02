@@ -20,7 +20,10 @@ How the core behaves: `doc/developer/terminal.md`. The program: `doc/user/termin
 | `test/pc/terminal.c` | Most of the tests, without the kernel, with GCC's checks of memory |
 | `test/kernel/terminal-core.c`, `test/programs/terminal-core.c` | A shorter test in a program, on both |
 | `programs/terminal/main.c` | The program: the pty, the child, the loop, the keys, the mouse and its pointer, how it ends |
-| `programs/terminal/screen.c`, `screen.h` | `/dev/screen/text`: the cells, the 16 colors, the cursor, the pointer, another size |
+| `programs/terminal/screen.c`, `screen.h` | `/dev/screen/text`: the cells, the 16 colors, the cursor, the pointer, the message over the last rows, another size |
+| `programs/terminal/notice.c`, `notice.h` | The message about the first keyboard: looks for `/dev/bluetooth/first_keyboard` and follows it |
+| `programs/terminal/notice-rows.c`, `notice-rows.h` | How it is broken into rows, tested alone by `test/pc/notice-rows.c` |
+| `test/pc/terminal-notice.py` | The message, on an emulator without a keyboard |
 | `test/user/terminal.py`, `test/programs/terminal-inside.c` | The program's tests, on both, and what runs in it |
 | `test/kernel/terminal.c` | The program without a screen, and one that comes later |
 | `test/nano/terminal-speed.c`, `test/programs/terminal-speed.c` | The memory and the speed on the board, in the log |

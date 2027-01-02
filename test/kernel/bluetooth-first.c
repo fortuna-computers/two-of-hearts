@@ -32,6 +32,15 @@ static bool first_is(const char *state)
     return text_is(first, "state", state);
 }
 
+/* NULL: there is none. */
+static bool shows(const char *message)
+{
+    char text[160]; /* more than text_is takes */
+    Error e = db_get_text(first, "message", text, sizeof text, NULL);
+
+    return message ? e == OK && strcmp(text, message) == 0 : e == ERROR_NOT_FOUND;
+}
+
 static bool name_is(const char *name)
 {
     return name ? text_is(first, "name", name) : type_error(first, "name") == ERROR_NOT_FOUND;
@@ -95,7 +104,7 @@ static void begin(void)
     lock(&bluetooth_lock);
     first_keyboard_begin(time_now_us());
     unlock(&bluetooth_lock);
-    CHECK(first_is("wait") && name_is(NULL));
+    CHECK(first_is("wait") && name_is(NULL) && shows(NULL));
 }
 
 /* One that is paired, and away. While there is a keyboard. */
@@ -210,7 +219,7 @@ static void test_waking(void)
     pass(2.9);
     CHECK(first_is("wait"));
     pass(0.1);
-    CHECK(first_is("search") && name_is(NULL) && logged_since(1));
+    CHECK(first_is("search") && name_is(NULL) && logged_since(1) && shows(SEARCH_TEXT));
     WAIT_SOON(is_searching());
     CHECK(is_searching());
     pass(20);
@@ -230,11 +239,12 @@ static void test_waking(void)
         CHECK(first_is(states[i]) && name_is(i == 0 ? NULL : "one"));
         CHECK(is_searching() == false || i == 2);
         CHECK(logged_since(i == 1));
+        CHECK(shows(i == 0 ? NULL : i == 1 ? "No keyboard. Press a key on one." : SEARCH_TEXT " Or press a key on one."));
         watch("bluetooth: Keyboard connected.\n");
         connect(1, true);
         plug_keyboard(true);
         pass(0.5);
-        CHECK(first_is("done") && name_is(NULL) && logged_since(i > 0));
+        CHECK(first_is("done") && name_is(NULL) && shows(NULL) && logged_since(i > 0));
         WAIT_SOON(!is_searching());
         CHECK(!is_searching());
     }
@@ -243,7 +253,8 @@ static void test_waking(void)
     begin_with(2, BLUETOOTH_KEYBOARD);
     watch("bluetooth: " SEARCH_TEXT " Or press a key on a paired keyboard.\n");
     pass(3);
-    CHECK(first_is("wake") && name_is(NULL) && file_is(FIRST, "state = \"wake\"\npaired = true\n"));
+    CHECK(first_is("wake") && name_is(NULL) && file_is(FIRST, "state = \"wake\"\npaired = true\n"
+                                                                     "message = \"No keyboard. Press a key on a paired keyboard.\"\n"));
     pass(6.9);
     CHECK(first_is("wake"));
     pass(0.1);
@@ -270,7 +281,8 @@ static void test_choosing(void)
     CHECK(radio.number_required);
     bluetooth_type_number_event(device, 42317);
     WAIT_SOON(first_is("number"));
-    CHECK(file_is(FIRST, "state = \"number\"\nnumber = \"042317\"\nname = \"strong\"\npaired = false\n"));
+    CHECK(file_is(FIRST, "state = \"number\"\nnumber = \"042317\"\nname = \"strong\"\npaired = false\n"
+                         "message = \"Type 042317 on strong, then Enter.\"\n"));
     CHECK(logged("bluetooth: Type 042317 on strong, then Enter.\n") == 1);
 
     /* A wrong number: the others get their turn, and it another one after 30 s. */
@@ -453,6 +465,28 @@ static void test_radio(void)
     CHECK(is_searching() && first_is("search"));
 }
 
+/* Who follows only the message hears of each, and of its end. */
+static void test_following(void)
+{
+    Stream *changes;
+
+    begin();
+    CHECK(db_subscribe(first, "message", &changes) == OK);
+    pass(3);
+    CHECK(heard_of(changes) && shows(SEARCH_TEXT));
+    found(1, "new", BLUETOOTH_KEYBOARD, -40);
+    pass(2);
+    wait_pairing(1);
+    bluetooth_type_number_event(device, 7);
+    WAIT_SOON(first_is("number"));
+    CHECK(heard_of(changes) && shows("Type 000007 on new, then Enter."));
+    plug_keyboard(true);
+    pass(0.5);
+    pass(0.5);
+    CHECK(first_is("done") && heard_of(changes) && shows(NULL));
+    CHECK(stream_close(changes) == OK);
+}
+
 static void test_again(void)
 {
     begin();
@@ -512,6 +546,7 @@ void kernel_main(void)
     test_program_first();
     test_eight();
     test_radio();
+    test_following();
     test_again();
     test_borrowed();
     lock(&radio_lock);

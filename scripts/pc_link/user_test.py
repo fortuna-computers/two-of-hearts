@@ -15,6 +15,7 @@ from .library import ROOT
 from .link import CRASH_MARK, Crashed, LinkEnded, LinkError, Refused, TimeLimit, make_plain
 from .picture import Picture
 from .programs import GONE
+from .resources import WRITE
 
 FOLDER = ROOT / "test/user"
 STORED = FOLDER / "pictures"  # the right pictures that can't be calculated
@@ -24,6 +25,7 @@ SCREENSHOT = "/tmp/screenshot"  # where it leaves a wrong one
 PREFIX = "user/"  # of their names, among those of the kernel's tests
 END_S = 10
 LOOK_AGAIN_S = 0.02
+RADIO_S = 10  # /dev/bluetooth comes some 2 s after the start of the Nano
 UNREAD_MOST = 16  # pieces of a program's output, for one that never stops writing
 
 
@@ -142,6 +144,38 @@ def _save_pictures(folder, **pictures):
     return f"{_short(folder)}/"
 
 
+# ---- After a start ----
+
+def _wait_until(condition, seconds):
+    """Returns whether it came."""
+    limit = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > limit:
+            return False
+        time.sleep(LOOK_AGAIN_S)
+    return True
+
+
+def end_keyboard_search(computer):
+    """A computer without a keyboard, such as the Nano, searches for one from its start on, and the terminal says so over
+    the last rows of the screen. Turning the radio off for a moment ends that until the next start."""
+    if not _wait_until(lambda: "bluetooth" in [entry.name for entry in computer.list("/dev")], RADIO_S):
+        return
+    with computer.open_database("/dev/bluetooth/first_keyboard") as first:
+        if first["state"] == "done":
+            return
+        with computer.open_database("/dev/bluetooth/settings", WRITE) as settings:
+            before = settings["on"]
+            settings["on"] = False
+            settings.flush()
+            try:
+                if not _wait_until(lambda: first["state"] == "done", soon()):
+                    raise TimeLimit("the search for a keyboard doesn't end")
+            finally:
+                settings["on"] = before
+                settings.flush()
+
+
 # ---- The computers ----
 
 class UserEmulator:
@@ -197,6 +231,7 @@ class UserBoard:
             with Nano.start(self._port) as board:
                 board.wait_log("kernel: started", soon())
                 board.run("init", "stop")  # the tests use the keyboard and the screen
+                end_keyboard_search(board)
             self._started = True
         return Nano.join(self._port, soon())
 
@@ -334,6 +369,7 @@ def _run_test(test, path, connect, again):
         with connect(False) as computer:  # which waits until it answers
             if hasattr(test, "restarts"):
                 computer.run("init", "stop")  # as after each start
+                end_keyboard_search(computer)
             _end_programs(computer, before)
             _empty_folder(computer, "/tmp")
     except LinkError as error:

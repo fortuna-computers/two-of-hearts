@@ -27,6 +27,10 @@ typedef struct {
     bool visible;
 } ScreenPointer;
 
+/* The notice covers the last rows from the next drawing on, in as many as it needs, but at most half of them. What the
+ * terminal has there comes back when it goes; "" is none. UTF-8; it must stay as long as it shows. */
+void screen_set_notice(const char *notice);
+
 /* Shows what changed in the terminal, which has this size, and the pointer. Without a screen it does nothing. */
 void screen_draw(Terminal *terminal, int columns, int rows, ScreenPointer pointer);
 

@@ -1,18 +1,15 @@
 # Bluetooth
 
-How to give the computer a Bluetooth keyboard or mouse, also when it has no other keyboard. For now this is done in
-[kshell](kshell.md).
+How to give the computer a Bluetooth keyboard or mouse, also when it has no other keyboard. A first keyboard needs nothing
+else; for now all the rest is done in [kshell](kshell.md).
 
 On the Nano a mouse pairs and comes back, but it doesn't move anything yet. A keyboard's media keys do nothing.
 
 ## Without a keyboard
 
-Turn the computer on without a keyboard, and open [kshell](kshell.md#without-a-keyboard) with the button BOOT. After some 5
-seconds it says, there and in the log:
+Turn the computer on without a keyboard. After some 5 seconds the last row of the monitor, and the log, say what to do:
 
-```
-No keyboard. Put a Bluetooth keyboard in pairing mode and hold it close to the computer.
-```
+![screenshot: the shell's prompt, and in the last row, white on blue: "No keyboard. Put a Bluetooth keyboard in pairing mode and hold it close to the computer."](img/terminal-notice.png)
 
 1. Put the keyboard in pairing mode, as its manual says. Usually a light blinks.
 2. Hold it very close to the computer, almost touching it. Of several keyboards, the closest goes first.
@@ -22,7 +19,7 @@ No keyboard. Put a Bluetooth keyboard in pairing mode and hold it close to the c
 Type 042317 on Rii RK302, then Enter.
 ```
 
-When it works the computer says `Keyboard connected.` From then on that keyboard connects by itself.
+When it works the message goes away, and the log says `Keyboard connected.` From then on that keyboard connects by itself.
 
 - **A keyboard without a number**, such as one with few keys, pairs only when it is held close. That keeps your neighbor's
   out.
@@ -73,7 +70,8 @@ completes both. These two also work in a [script](pc-link.md#kshell), and with B
 
 ## If nothing happens
 
-- **The search begins at the start, and when kshell opens.** If you lose the keyboard later, press BOOT.
+- **The search begins at the start, and when [kshell](kshell.md#without-a-keyboard) opens.** If you lose the keyboard later,
+  press BOOT: kshell then shows the messages.
 - **Bluetooth may be off**, in the [settings](settings.md#bluetooth). Then nothing is searched for: use a USB keyboard or the
   PC to turn it on.
 - **The computer remembers 8 keyboards and mice.** A new keyboard takes the place of the oldest that isn't connected.

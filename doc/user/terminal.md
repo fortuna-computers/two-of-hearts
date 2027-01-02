@@ -71,6 +71,19 @@ hides at a key that goes to the program.
 A program that [asks for the mouse](../developer/terminal.md#the-mouse) gets it, the wheel too. Otherwise the buttons do
 nothing.
 
+## Without a keyboard
+
+On a computer that starts without a keyboard, the last rows say, white on blue, what to do to
+[connect a Bluetooth one](bluetooth.md#without-a-keyboard):
+
+![screenshot: the shell's prompt, and the message in the last row](img/terminal-notice.png)
+
+- It covers what the program has there, in one row or as many as it needs, at most half of the screen. The program doesn't
+  know of it, and its text comes back when the message goes.
+- It goes as soon as any keyboard is there. One that is lost later doesn't bring it back.
+- Bluetooth may come after the terminal: it is looked for during 30 seconds, or until a key comes. Without it there is no
+  message.
+
 ## Result
 
 | | |
