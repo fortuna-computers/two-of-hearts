@@ -4,16 +4,19 @@
 
 ## Code map
 
-How it behaves: `doc/user/sh.md`. The typing isn't there yet: 11.7.2 adds `sh_edit.*` and `sh_complete.*`, and what `sh.c` lost of it.
+How it behaves: `doc/user/sh.md`.
 
 | File | |
 |---|---|
-| `programs/sh/sh.c` | Its own commands, jobs, starting a pipeline, `-c`, scripts and its input. `interactive` is always false until 11.7.2; `run_rc` waits for it |
+| `programs/sh/sh.c` | Its own commands, jobs, starting a pipeline, `-c`, scripts and its input. With a terminal (`interactive`): the prompt, `.shrc` (`run_rc`), and who holds it |
 | `programs/sh/sh.h` | The limits, and what the next two do |
 | `programs/sh/sh_parse.c`, `sh_expand.c` | A line into pipelines; `$` and quotes, `NAME=value`, the prompt |
 | `programs/sh/sh_alias.c`, `sh_alias.h` | Aliases |
-| `test/pc/sh-parts.c` | Ace's tests of these parts, alone |
-| `test/user/sh.py` | The program, on both |
+| `programs/sh/sh_edit.c`, `sh_edit.h` | The line being typed, the earlier ones, and how it is drawn |
+| `programs/sh/sh_complete.c`, `sh_complete.h` | What Tab can make of a word |
+| `test/pc/sh-parts.c`, `test/pc/sh-edit.c` | Ace's tests of these parts, alone |
+| `test/kernel/sh-typing.c`, `test/programs/sh-typing.c` | `sh` in a pty, on both: the program makes it, types and reads |
+| `test/user/sh.py` | The program, on both, and a short session in the program `terminal` |
 | `test/programs/posix-echo.c`, `posix-cat.c` | What the tests run, until the coreutils |
 
 ## Decisions
@@ -36,4 +39,6 @@ How it behaves: `doc/user/sh.md`. The typing isn't there yet: 11.7.2 adds `sh_ed
   - `sh FILE` looks for zeros only in a regular file. Why: a pipe can't be read again from its start.
   - A program ended by force gives 143 and not 137. Why: the kernel only says "stopped", and only who ended it knows more.
   - The program that a script names and isn't there is told in the log by `posix.1`, not by `sh`. Why: the error is the same as for a file that is missing, and every program that starts scripts needs it.
-  - What needs the editor was left out of `sh.c`, and comes back from Ace's file in 11.7.2.
+- **2027-01-01, The typing, as built (11.7.2).** (Claude.) Sizes and times: `reports/11.7.2.md`.
+  - `PS1` gets its default only in a terminal. Why: with `-c` and scripts every program would find it in its variables.
+  - The test in a pty is one of its own, `sh-typing`, and not in `posix`. Why: that one takes 27 of its 30 s on the board.

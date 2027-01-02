@@ -2,21 +2,25 @@
 // it (sh_parse.c) and runs each pipeline: built-ins inside the shell,
 // programs with posix_spawn. In an interactive shell each pipeline gets
 // its own process group, which holds the terminal while it runs, so Ctrl-C
-// stops all of it and never the shell. `sh -c` (system()) runs a command
+// stops all of it and never the shell, which ignores it. `sh -c` (system()) runs a command
 // string non-interactively, with $0, $1... from its arguments, and `sh FILE`
 // the lines of a file.
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <unistd.h>
 
 #include "sh.h"
 #include "sh_alias.h"
+#include "sh_edit.h"
 
 #define EXIT_CANNOT_RUN 126   // found, but not a program it can run
 #define EXIT_NOT_FOUND  127
@@ -90,7 +94,7 @@ static char expanded_input[SH_LINE_MAX];   // input with its aliases expanded
 static sh_aliases_t aliases;
 static job_t jobs[JOBS_MAX];
 static int last_status;   // $?
-static bool interactive;   // stdin is a terminal: prompt, and hand it to each job (false until 11.7.2)
+static bool interactive;   // stdin is a terminal: prompt, and hand it to each job
 static bool exit_asked;    // the exit built-in ran; main returns last_status
 static bool interrupted;   // the last foreground pipeline was stopped by Ctrl-C
 static bool in_rc;         // running .shrc: stop its line at a Ctrl-C
@@ -456,10 +460,17 @@ static pid_t spawn_cmd(const expanded_t *e, const int fds[3], int pgid, int *sta
         // Job control (a group per pipeline) only for a user at a
         // terminal; otherwise everything stays in the shell's group, so a
         // Ctrl-C that stops whoever ran it (system(), a pipeline) stops it all.
+        // The shell ignores Ctrl-C, which in Unix a child inherits: not this one.
         if (err == 0 && interactive)
-            err = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP);
+            err = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF);
         if (err == 0 && interactive)
             err = posix_spawnattr_setpgroup(&attr, pgid);
+        if (err == 0 && interactive) {
+            sigset_t interrupt;
+            sigemptyset(&interrupt);
+            sigaddset(&interrupt, SIGINT);
+            err = posix_spawnattr_setsigdefault(&attr, &interrupt);
+        }
         pid_t pid;
         if (err == 0)
             err = posix_spawn(&pid, path, &actions, &attr, e->argv, environ);
@@ -701,6 +712,8 @@ static void run_pipeline(const sh_pipeline_t *pl)
     } else {
         int pids[SH_CMDS_MAX], started, last_pid;
         int status = 0;
+        struct termios before;   // a program may leave the terminal changed, above all at a crash
+        bool put_back = interactive && !pl->background && tcgetattr(0, &before) == 0;
         fflush(stdout);
         int pgid = start_pipeline(e, pl->count, pl->background, pids, &started, &last_pid, &status);
         if (started > 0 && pl->background) {
@@ -715,7 +728,9 @@ static void run_pipeline(const sh_pipeline_t *pl)
                     status = exit_status(wstatus);
             }
             if (interactive)
-                tcsetpgrp(0, 0);
+                tcsetpgrp(0, getpgrp());
+            if (put_back)
+                tcsetattr(0, TCSANOW, &before);
             int m = end_message(status);
             if (last_pid != 0 && m >= 0)
                 fprintf(stderr, "%s\n", end_messages[m].message);
@@ -728,6 +743,69 @@ static void run_pipeline(const sh_pipeline_t *pl)
 }
 
 // --- The loop ---------------------------------------------------------------
+
+static void prompt_text(char *prompt, size_t size)
+{
+    char cwd[PATH_MAX_SH];
+    if (getcwd(cwd, sizeof cwd) == NULL)
+        strcpy(cwd, "?");
+    const char *ps1 = getenv("PS1");
+    sh_prompt(ps1 != NULL ? ps1 : "", cwd, prompt, size);
+}
+
+static void edit_out(void *ctx, const char *text, size_t len)
+{
+    (void)ctx;
+    write(1, text, len);
+}
+
+// Read a line with the line editor: the terminal in raw mode while typing,
+// back to line mode while commands run. Without ISIG the editor gets Ctrl-C,
+// and clears the line. False at end of input (Ctrl-D, or no terminal any more).
+static bool read_line_edited(void)
+{
+    static sh_edit_t ed;
+    static bool ready;
+    if (!ready) {
+        sh_edit_init(&ed, edit_out, NULL);
+        ready = true;
+    }
+    char prompt[PATH_MAX_SH + 64];
+    prompt_text(prompt, sizeof prompt);
+
+    struct termios cooked, raw;
+    if (tcgetattr(0, &cooked) != 0) {
+        fprintf(stderr, "sh: the terminal: %s\n", strerror(errno));
+        return false;
+    }
+    raw = cooked;
+    raw.c_lflag &= ~(tcflag_t)(ICANON | ECHO | ISIG);
+    raw.c_cc[VMIN] = 1;
+    raw.c_cc[VTIME] = 0;
+    tcsetattr(0, TCSANOW, &raw);
+
+    fflush(stdout);
+    struct winsize ws;
+    sh_edit_set_columns(&ed, ioctl(0, TIOCGWINSZ, &ws) == 0 ? ws.ws_col : 0);
+    sh_edit_begin(&ed, prompt);
+    sh_edit_result_t r = EDIT_MORE;
+    while (r == EDIT_MORE) {
+        unsigned char c;
+        if (read(0, &c, 1) != 1) {
+            r = EDIT_EOF;
+            break;
+        }
+        r = sh_edit_key(&ed, c);
+    }
+    tcsetattr(0, TCSANOW, &cooked);
+    if (r == EDIT_EOF)
+        return false;
+    size_t len = strlen(ed.line);   // at most SH_LINE_MAX - 2: room for '\n'
+    memcpy(input, ed.line, len);
+    input[len] = '\n';
+    input[len + 1] = '\0';
+    return true;
+}
 
 // Read one line of f into input. One that is too long is skipped, with a
 // message, and where names it there, as in run_line. False at end of input.
@@ -909,15 +987,23 @@ int main(int argc, char **argv)
         vars.count = argc - 2;
         return run_script(argv[1]);
     }
-    if (interactive)
+    interactive = isatty(0);
+    if (interactive) {
+        setenv("PS1", "\\w$ ", 0);
+        // The shell holds the terminal while no program does, and ignores the
+        // Ctrl-C that comes between two lines.
+        signal(SIGINT, SIG_IGN);
+        if (tcsetpgrp(0, getpgrp()) != 0)
+            fprintf(stderr, "sh: Ctrl-C won't stop programs: %s\n", strerror(errno));
         run_rc();
+    }
     // A program reads what comes after its own line, so nothing of it may
     // wait in a buffer here.
     setvbuf(stdin, NULL, _IONBF, 0);
 
     for (;;) {
         reap_jobs();
-        if (!read_line(stdin, NULL))
+        if (!(interactive ? read_line_edited() : read_line(stdin, NULL)))
             break;
         run_line(input, NULL);
         if (exit_asked)

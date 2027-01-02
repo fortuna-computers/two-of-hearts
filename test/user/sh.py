@@ -1,4 +1,5 @@
-"""The program sh, on both: with -c, with a script, and lines from its input. How a line is read: test/pc/sh-parts.c.
+"""The program sh, on both: with -c, with a script, lines from its input, and typed in the program terminal. How a line is
+read: test/pc/sh-parts.c. All that it does in a terminal: test/kernel/sh-typing.c.
 system, popen and scripts that a program starts, compared with Linux: test/programs/posix-system.c."""
 import importlib.util
 import time
@@ -7,9 +8,16 @@ from pathlib import Path
 from pc_link import WRITE, Refused
 from pc_link.user_test import check, program_file, soon
 
-spec = importlib.util.spec_from_file_location("shell_tests", Path(__file__).with_name("shell.py"))
-shell = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(shell)
+
+def load(name):
+    """Another file of tests, for what it has."""
+    spec = importlib.util.spec_from_file_location(f"{name}_tests", Path(__file__).with_name(f"{name}.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+shell, terminal = load("shell"), load("terminal")
 
 SH, BIN_SH = "/rom/bin/sh", "/bin/sh"  # the second is what system() starts
 CHILD = "/tmp/bin/child"  # its words: test/programs/posix-children.h and posix-programs.c
@@ -231,12 +239,16 @@ def test_ended_by_force(computer):
 def test_background(computer):
     put_programs(computer)
     program = start(computer, pipes=("input", "output", "error"))
-    program.input.write(b"cat >f &\necho on\n")  # its input ends at once, and isn't that of sh
-    number = program.wait_output("]\n", soon())
-    program.wait_output("on\n", soon())
-    wait_running(computer, 0, "/tmp/bin/cat")
-    program.input.write(b"\nchild wait &\n")
-    program.wait_output(f"{number.strip()} done  cat\n", soon())
+    program.input.write(b"cat >f &\n")  # its input ends at once, and isn't that of sh
+    number = program.wait_output("]\n", soon()).strip()
+    # Before which line sh hears of the end is a matter of moments, so it gets lines until it says so.
+    limit = time.monotonic() + soon()
+    said = ""
+    while f"{number} done  cat\n" not in said:
+        check(time.monotonic() < limit, f"it said {said!r}, and not that {number} is done")
+        program.input.write(b"echo on\n")
+        said += program.wait_output("on\n", soon())
+    program.input.write(b"child wait &\n")
     program.wait_output("w", soon())
     program.input.write(b"exit 2\n")
     end = program.wait(soon())  # its output goes on with the one that is left
@@ -263,12 +275,12 @@ def test_ctrl_c(computer):
             wait_running(computer, 0, path)
 
 
-def stack_used(computer, program):
-    with computer.open_database(f"/proc/{program.number}/threads") as threads:
-        numbers = [name for name in threads.keys() if name.isdigit()]
+def stack_used(computer, number):
+    with computer.open_database(f"/proc/{number}/threads") as threads:
+        each = [name for name in threads.keys() if name.isdigit()]
     used = []
-    for number in numbers:
-        with computer.open_database(f"/proc/{program.number}/threads/{number}/info") as info:
+    for thread in each:
+        with computer.open_database(f"/proc/{number}/threads/{thread}/info") as info:
             used.append(info["stack_used"])
     return max(used)
 
@@ -280,7 +292,28 @@ def test_stack(computer):
     program = start(computer, pipes=("input", "output", "error"))
     program.input.write(f"echo {words}{' | cat' * 7}\n".encode())
     program.wait_output(f"{words}\n", soon())
-    used = stack_used(computer, program)
+    used = stack_used(computer, program.number)
     program.input.close()
     check_program(program, "")
     check(used < 32 * 1024, f"it used {used} bytes")
+
+
+def test_terminal(computer):
+    """On the monitor and with the keyboard: a command, Tab, an arrow, `exit`. Tab and the editor leave most of the stack."""
+    put_programs(computer)
+    with terminal.terminal_with(computer, SH, folder="/tmp", env={"PATH": "/tmp/bin:/rom/bin"}) as program:
+        terminal.wait_screen(computer, "/tmp$", (6, 0))
+        computer.type("ech")
+        computer.press("TB")
+        computer.type("ab\n")
+        terminal.wait_screen(computer, "/tmp$ echo ab\nab\n/tmp$", (6, 2))
+        computer.press("UP")
+        terminal.wait_screen(computer, "/tmp$ echo ab\nab\n/tmp$ echo ab", (13, 2))
+        computer.press("BS")
+        computer.type("c\n")
+        terminal.wait_screen(computer, "/tmp$ echo ab\nab\n/tmp$ echo ac\nac\n/tmp$", (6, 4))
+        [number] = list_running(computer, SH)
+        used = stack_used(computer, number)
+        check(used < 40 * 1024, f"it used {used} bytes")  # on the PC 20 KB more than on the board
+        computer.type("exit 3\n")
+        terminal.check_end(program, 3)

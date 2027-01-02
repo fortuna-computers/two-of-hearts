@@ -1390,3 +1390,11 @@
   title: "`sh -c`, scripts, and commands from a pipe"
   parent: "11.7"
   done: 2027-01-01
+- id: "11.7.2"
+  title: "`sh` in a terminal: the prompt, editing the line, Tab, jobs and `.shrc`"
+  parent: "11.7"
+  done: 2027-01-01
+- id: "11.7"
+  title: "`sh`, the shell of Ace of Clubs, ported, for the programs that call one: the first program on the POSIX library"
+  parent: "11"
+  done: 2027-01-01

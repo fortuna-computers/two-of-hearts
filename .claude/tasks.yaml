@@ -171,16 +171,6 @@
     - id: "11.6"
       title: git
       needs: ["8.3"]
-    - id: "11.7"
-      title: "`sh`, the shell of Ace of Clubs, ported, for the programs that call one: the first program on the POSIX library"
-      designed: true
-      design: .claude/modules/apps/sh.md
-      subtasks:
-        - id: "11.7.2"
-          title: "`sh` in a terminal: the prompt, editing the line, Tab, jobs and `.shrc`"
-          planned: true
-          model: opus
-          needs: ["7.30.2", "11.7.1"]
     - id: "11.8"
       title: "Coreutils"
       designed: true

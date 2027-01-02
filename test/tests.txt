@@ -127,6 +127,7 @@ posix               test/kernel/posix.c                 fresh
 posix-programs      test/kernel/posix-programs.c        fresh
 posix-signals       test/kernel/posix-signals.c         not-threads fresh
 posix-terminal      test/kernel/posix-terminal.c        not-threads fresh
+sh-typing           test/kernel/sh-typing.c             not-threads fresh
 posix-threads       test/kernel/posix-threads.c         fresh
 process-shared      test/kernel/process-shared.c        skip
 drivers             test/kernel/drivers.c               fresh

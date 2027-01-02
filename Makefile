@@ -168,6 +168,7 @@ LIBRARIES_posix-vfork    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-system   := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-echo     := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-cat      := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_sh-typing      := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
@@ -215,7 +216,7 @@ LIBRARIES_terminal-core   := core.1 base2h.1 res2h.1
 LIBRARIES_terminal-speed  := core.1 base2h.1 res2h.1
 LIBRARIES_terminal-inside := core.1 base2h.1 res2h.1
 LIBRARIES_shell-child     := core.1 base2h.1 res2h.1
-C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_posix-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-% LIBRARIES_terminal-% LIBRARIES_shell-%,$(.VARIABLES)))
+C_PROGRAMS := $(patsubst LIBRARIES_%,%,$(filter LIBRARIES_c-% LIBRARIES_posix-% LIBRARIES_library-% LIBRARIES_soundfiles-% LIBRARIES_try-% LIBRARIES_terminal-% LIBRARIES_shell-% LIBRARIES_sh-%,$(.VARIABLES)))
 # -fno-builtin: these tests are of the library's functions, not of what GCC does in their place.
 C_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS)) -nostdinc -fno-builtin
 
@@ -265,6 +266,9 @@ ON_LINUX_posix-terminal := python3 test/programs/posix-terminal.py
 $(BUILD)/test/posix-terminal-linux.h: test/programs/posix-terminal.py
 $(foreach name,$(POSIX_PROGRAMS),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/programs/$(name).o: C_PROGRAM_CFLAGS += $(ALL_OF_MUSL)))
 $(foreach name,$(POSIX_PROGRAMS),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/programs/$(name).o: $(BUILD)/test/$(name)-linux.h))
+
+# Ported too, but with nothing to compare.
+$(BUILD)/test/programs/sh-typing.o $(NANO)/programs/sh-typing.o: C_PROGRAM_CFLAGS += $(ALL_OF_MUSL)
 
 # What vfork must put back is most when the compiler keeps the most in registers.
 $(BUILD)/test/programs/posix-vfork.o $(NANO)/programs/posix-vfork.o: C_PROGRAM_CFLAGS += -O2
@@ -431,9 +435,10 @@ SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/win
             test/pc/rom.sh test/pc/init.py test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
             test/pc/pc-link-run.sh test/pc/database-text.py test/pc/c-library.sh \
             test/pc/library-names.sh test/pc/c-library-names.sh
-# The terminal's core, the shell's reading of a line and its typing, and what `sh` does with a line, alone, with the PC's own C library: no kernel, and GCC's checks
-# of memory.
-ALONE    := $(BUILD)/test/pc/terminal $(BUILD)/test/pc/shell-words $(BUILD)/test/pc/shell-typing $(BUILD)/test/pc/sh-parts
+# The terminal's core, the shell's reading of a line and its typing, and what `sh` does with a line and its typing, alone, with the
+# PC's own C library: no kernel, and GCC's checks of memory.
+ALONE    := $(BUILD)/test/pc/terminal $(BUILD)/test/pc/shell-words $(BUILD)/test/pc/shell-typing $(BUILD)/test/pc/sh-parts \
+            $(BUILD)/test/pc/sh-edit
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
@@ -542,7 +547,8 @@ $(BUILD)/test/pc/shell-words: $(call alone-objects,test/pc/shell-words.c program
 $(BUILD)/test/pc/shell-typing: $(call alone-objects,test/pc/shell-typing.c $(SHELL_TYPING_FILES))
 $(BUILD)/alone/test/pc/shell-typing.o $(BUILD)/alone/kshell/%.o: CFLAGS += $(SHELL_INCLUDES)
 $(BUILD)/test/pc/sh-parts: $(call alone-objects,test/pc/sh-parts.c $(wildcard programs/sh/sh_*.c))
-$(BUILD)/alone/test/pc/sh-parts.o $(BUILD)/alone/programs/sh/%.o: CFLAGS += -D_GNU_SOURCE
+$(BUILD)/test/pc/sh-edit: $(call alone-objects,test/pc/sh-edit.c programs/sh/sh_edit.c programs/sh/sh_complete.c)
+$(BUILD)/alone/test/pc/sh-parts.o $(BUILD)/alone/test/pc/sh-edit.o $(BUILD)/alone/programs/sh/%.o: CFLAGS += -D_GNU_SOURCE
 $(ALONE):
 	@mkdir -p $(@D)
 	$(CC) $(ALONE_CHECKS) $(ALONE_LDFLAGS) -o $@ $^

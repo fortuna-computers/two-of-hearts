@@ -52,16 +52,21 @@ def wait_text(computer, text):
 
 
 @contextlib.contextmanager
-def terminal(computer, *arguments):
-    """Runs the program of the tests in it. What it leaves on the screen is removed."""
-    computer.write_file(INSIDE, program_file("terminal-inside"))
+def terminal_with(computer, *arguments, **options):
+    """Runs a program in it. What it leaves on the screen is removed."""
     try:
-        yield computer.start_program(TERMINAL, INSIDE, *arguments, pipes=("error",))
+        yield computer.start_program(TERMINAL, *arguments, pipes=("error",), **options)
     finally:
         computer.change("screen.text_mode", "no")
         screen = Screen(computer)
         with computer.open_block("/dev/screen/text", WRITE) as text:
             text.write(0, struct.pack("<HBB", ord(" "), GRAY, BLACK) * len(screen.cells))
+
+
+def terminal(computer, *arguments):
+    """With the program of the tests."""
+    computer.write_file(INSIDE, program_file("terminal-inside"))
+    return terminal_with(computer, INSIDE, *arguments)
 
 
 def check_end(program, result):

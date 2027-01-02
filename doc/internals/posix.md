@@ -437,4 +437,7 @@ So the Nano is compared too. `test/programs/posix-compare.h` has what they use:
 - A new program needs only its line in the `Makefile`, such as
   `LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1`, and the include of its header.
 
+`sh` in a terminal is the largest user of the last part: `test/kernel/sh-typing.c` starts `test/programs/sh-typing.c`, which makes
+a pty, types in it and checks what comes, without Linux.
+
 `test/pc/library-names.sh` compares `names.txt` with what the library exports.
