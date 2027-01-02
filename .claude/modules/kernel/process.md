@@ -154,6 +154,9 @@ All are built: `doc/internals/calls.md`, `process.md`. The pointer that `thread_
   - The locks use the turns of `waits.h`. Why: they already give the order of arrival, the limits and the stop.
   - `res_wait` with no streams sleeps by itself, without the resolver, and always ends with `ERROR_TIME_LIMIT`, as `stream_wait` does. Why: a test can have programs without the resolver.
   - `last_holder_died` can be NULL. Why: an empty block used as a mutex may guard nothing that can be half done.
+- **2027-01-01, A free lock is taken without `waits.h` (7.37).** (Claude.)
+  - Only if nobody is counted as waiting; else it goes through the turns, as before. Why: the order of arrival stays, and a free lock with its giving back takes 53 us on the Nano, not 78.
+  - Four `HeldLock`s are static and used again. Why: `mem_alloc` with `mem_free` takes 4.5 us there, and free memory doesn't depend on whether a lock was ever taken.
 
 - **2026-12-29, Small choices of `signals` (7.8.3.1).** (Claude.)
   - The time of the end by force is a field of the `Process`, which the thread `process` looks at. The plan had a list of numbers and times. Why: it can't reach another program with the same number, and needs no memory.
