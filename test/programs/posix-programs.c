@@ -396,17 +396,9 @@ static pid_t start_waiting(void)
     return start_waiting_at(CHILD);
 }
 
-/* `kill` comes with 8.3.1.4. */
 static void send(pid_t to, int signal)
 {
-#ifdef ON_LINUX
     MUST(kill(to, signal) == 0);
-#else
-    MUST((signal == SIGTERM   ? b2h_process_stop(to)
-          : signal == SIGKILL ? b2h_process_end(to)
-          : signal == SIGTSTP ? b2h_process_pause(to)
-                              : b2h_process_continue(to)) == OK);
-#endif
 }
 
 static pid_t start_exit(char *result)
@@ -488,7 +480,7 @@ static void changes(void)
 
     one = start_waiting();
     send(one, SIGKILL);
-    SAY_OURS("by force: signal 15", "by force: %s", end_of(one)); /* until `kill` tells which one it was (8.3.1.4) */
+    SAY("by force: %s", end_of(one));
     SAY("crashed: %s", run(CHILD, NULL, (char *[]){ "child", "crash", NULL }, environ));
 }
 
@@ -559,7 +551,7 @@ static void pipes(void)
     each[1] = start_piped(ends[1][0], 1, (char *[]){ "child", "exit", "0", NULL });
     MUST(close(ends[1][0]) == 0 && close(ends[1][1]) == 0);
     SAY("the last: %s", end_of(each[1]));
-    SAY_OURS("the first: signal 15", "the first: %s", end_of(each[0])); /* SIGPIPE comes with 8.3.1.4 */
+    SAY_OURS("the first: signal 15", "the first: %s", end_of(each[0])); /* the kernel tells only that it was stopped */
 }
 
 static int compare(void)

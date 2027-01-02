@@ -1,23 +1,21 @@
 /* posix.1: what it does before main. */
-#include "posix.h"
+#include "signals.h"
 
-#include <stdio.h>
-#include <stdlib.h>
+#include <signal.h>
 
-#include "gate.h"
-
-/* As a "stop" does to a program that reads no signals, so its parent hears `stopped`. It will be SIGPIPE (8.3.1.4). */
-static void end_itself(void)
+/* If it returns, the write is EPIPE. */
+static void no_reader(void)
 {
-    char path[32];
-
-    snprintf(path, sizeof path, "/proc/%d", process_own()->number);
-    res2h_remove(path);
-    _Exit(1); /* not without memory for that */
+    raise(SIGPIPE);
 }
 
 /* Called by library_entry (library/shared/gate.c). */
 __attribute__((visibility("hidden"))) void library_begin(void)
 {
-    descriptors_set_hooks(&(DescriptorHooks){ .no_reader = end_itself });
+    descriptors_set_hooks(&(DescriptorHooks){
+        .no_reader = no_reader,
+        .begin = signals_begin_wait,
+        .again = signals_repeat_wait,
+        .sleep_on = signals_repeat_sleep,
+    });
 }

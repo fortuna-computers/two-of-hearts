@@ -13,15 +13,17 @@ How it works: `doc/internals/c-library.md`.
 | `third_party/compiler-rt/` | LLVM's 23.1.8, unchanged: `double` and 64 bits on the Nano |
 | `library/files.mk` | The libraries of `/rom/lib`, and the files of each, also those for one processor |
 | `library/c/start.c` | Linked into each program that uses the library: from `program_entry` to `exit` |
-| `library/c/lock.c`, `errno.c` | What musl needs inside: the locks, and the `errno` of each thread |
+| `library/c/lock.c`, `locks.h`, `errno.c` | What musl needs inside: the locks, with what the signals of `posix.1` ask of them, and the `errno` of each thread |
+| `library/c/waits.h` | Inside `core.1`: when a signal ends a read, a write or a sleep |
 | `library/c/pages.h`, `pages.c`, `malloc.c` | The pages under `malloc`, from `memory_more`; and the names of `malloc` |
 | `library/c/no-files.c` | The `__uflow` that `strtol` never calls, hidden; `core.1` has the real one |
 | `library/c/core.c` | What `core.1` does at the start: writing the buffers at the end |
 | `library/c/descriptors.h`, `descriptors.c`, `errors.h`, `errors.c` | The numbers of open files, and `Error` as `errno`. Exported, for 8.3 |
-| `library/posix/` | `posix.1`: `begin.c` (the hooks of the table), `descriptor.c`, `pipe.c`, `path.c`, `own.c`, `stat.c`, `folder.c`, `listing.c`, `link.c`; starting programs: `start.c`, `start.h`, `script.c`, `spawn.c`, `exec.c`, `vfork.c` with `vfork-*.S`, `shell.c`, `children.c`, `wait.c`, `group.c`, `foreground.c`; and `names.txt`, what it exports. How it works: `doc/internals/posix.md` |
-| `third_party/musl/src/misc/`, `src/unistd/`, `src/dirent/` | In `posix.1`: `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort` |
+| `library/posix/` | `posix.1`: `begin.c` (the hooks of the table), `descriptor.c`, `pipe.c`, `path.c`, `own.c`, `stat.c`, `folder.c`, `listing.c`, `link.c`; starting programs: `start.c`, `start.h`, `script.c`, `spawn.c`, `exec.c`, `vfork.c` with `vfork-*.S`, `shell.c`, `children.c`, `wait.c`, `group.c`, `foreground.c`; signals: `signal.c`, `kill.c`, `signal-wait.c`, `signals.h`; and `names.txt`, what it exports. How it works: `doc/internals/posix.md` |
+| `third_party/musl/src/signal/`, `src/misc/`, `src/unistd/`, `src/dirent/` | In `posix.1`: the sets of signals, `siginterrupt`, `sigsetjmp`; `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort` |
 | `test/programs/posix-compare.h`, `posix-descriptors.c`, `posix-files.c`, `test/kernel/posix.c` | The comparison with Linux, and the programs that use it |
 | `test/kernel/posix-programs.c`; `test/programs/posix-children.h`, `posix-programs.c`, `posix-vfork.c`, `posix-system.c` | The same for starting programs, in a test of its own: with `posix` it passed the board's 30 s |
+| `test/kernel/posix-signals.c`, `test/programs/posix-signals.c` | The same for signals, also a test of its own |
 | `test/programs/posix-sh.c` | The small `/bin/sh` of the PC's tests, until the real shell |
 | `library/c/abort.c`, `assert.c` | In `res2h.1`: a crash, and the line before it |
 | `third_party/musl/src/math/`, `MATH` in `library/files.mk` | `math.1`: unchanged, with the files that each processor has of its own |

@@ -1,4 +1,5 @@
 /* posix.1: what a new program gets, and its start. All ways to start one end here. */
+#include "signals.h"
 #include "start.h"
 
 #include <stdio.h>
@@ -24,11 +25,17 @@ bool in_new_program(void)
 
 int new_program_begin(void)
 {
-    if (descriptors_begin_copy() < 0) /* waits for the other threads */
-        return errno;
+    signals_hold(); /* their functions are the parent's: they must not see the copy */
+    if (descriptors_begin_copy() < 0) { /* waits for the other threads */
+        const int error = errno;
+
+        signals_release();
+        return error;
+    }
     parents_folder = strdup(b2h_program_folder());
     if (!parents_folder) {
         descriptors_end_copy();
+        signals_release();
         return ENOMEM;
     }
     new_group = PARENTS_GROUP;
@@ -44,6 +51,7 @@ void new_program_end(void)
     parents_folder = NULL;
     busy_thread = 0;
     descriptors_end_copy();
+    signals_release();
 }
 
 void new_program_set_group(pid_t group)

@@ -10,6 +10,7 @@ in parts: this page says what is there now.
 - [Starting programs](#starting-programs)
 - [Waiting for them](#waiting-for-them)
 - [Groups](#groups)
+- [Signals](#signals)
 - [Ctrl-C](#ctrl-c)
 - [A program that uses it](#a-program-that-uses-it)
 - [What differs from Linux](#what-differs-from-linux)
@@ -21,7 +22,9 @@ in parts: this page says what is there now.
 | Header | |
 |---|---|
 | `fcntl.h` | `open`, `openat`, `creat`, `fcntl` |
-| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `fsync`, `fdatasync`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `truncate`, `unlink`, `rmdir`, `link`, `symlink`, `readlink`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid` |
+| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `fsync`, `fdatasync`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `truncate`, `unlink`, `rmdir`, `link`, `symlink`, `readlink`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid`, `pause` |
+| `signal.h` | all but `sigqueue`, `pthread_sigmask`, `pthread_kill`, `psiginfo`, and the old `sighold`, `sigignore`, `sigpause`, `sigrelse`, `sigset` and `bsd_signal` |
+| `setjmp.h` | `sigsetjmp`, `siglongjmp`; the rest is in the C library |
 | `spawn.h` | all of it |
 | `sys/wait.h` | `wait`, `waitpid`, `waitid`, `wait3`, `wait4` |
 | `stdio.h` | `popen`, `pclose`; the rest is in the C library |
@@ -35,7 +38,7 @@ in parts: this page says what is there now.
 The headers are musl's, and have all of POSIX: a program that calls anything else compiles, and the linker then says
 which function is missing. What is standard C is in the [C library](c-library.md).
 
-On the Nano it takes 31 KB of a program's memory, and its file has 41 KB.
+On the Nano it takes 41 KB of a program's memory, and its file has 53 KB.
 
 ## Descriptors
 
@@ -51,8 +54,9 @@ They are [those of `core.1`](c-library.md#descriptors), so `fopen`, `printf` and
 - **A folder** can be opened only to read. Reading it is `EISDIR`; `dup`, `fcntl`, `fsync` and `close` take it.
 - **`readv` and `writev`** are one read or write for the kernel, so what others write doesn't come in between. They
   need memory for all the parts together.
-- **A write that nobody will read**, in a pipe whose readers have closed, ends the program, and its parent hears
-  `stopped`. So `yes | head` ends. `printf` does it too. Our own programs get an error.
+- **A write that nobody will read**, in a pipe whose readers have closed, is `SIGPIPE`, which ends the program unless it
+  [says otherwise](#signals); then the write is `EPIPE`. So `yes | head` ends. `printf` does it too. Our own programs get
+  an error.
 
 On the Nano `dup2` takes about 1 us, and a `read` of 1 byte from `/dev/null` 51 us, where `res2h_stream_read` takes 42.
 
@@ -164,13 +168,16 @@ The kernel says only how a program ended, so the status is made from it:
 |---|---|
 | a result | finished, with its last 8 bits |
 | crashed | `SIGSEGV` |
+| stopped, after this program sent it a signal that ends, with `kill` | the last one of those |
 | stopped, while it was in the [list of the terminal](#ctrl-c) by this library | `SIGINT` |
 | stopped | `SIGTERM` |
-| paused, with `WUNTRACED` | `SIGTSTP` |
+| paused, with `WUNTRACED` | the signal that this program paused it with, or `SIGTSTP` |
 | goes on, with `WCONTINUED` | continued |
 
 - Waiting for a group (0, or a negative number but -1) looks at each of its children again every 20 ms.
 - `waitid` needs `WEXITED` among its options, and has no `WNOWAIT`: `EINVAL`.
+- A signal whose function runs meanwhile ends the wait with `EINTR`, unless it has `SA_RESTART`.
+- Inside [the function of a signal](#inside-a-function), a wait for a child that hasn't ended can't end: `EDEADLK`.
 - What a child used isn't known: `wait3` and `wait4` give zeros.
 
 ## Groups
@@ -178,6 +185,66 @@ The kernel says only how a program ended, so the status is made from it:
 The kernel has no groups of programs. Each program knows only those that it made, with `setpgid` or
 `POSIX_SPAWN_SETPGROUP`, of itself and its children. At the start its group is its own number, and nothing tells a child in
 which group its parent put it. `setsid` only makes a group.
+
+## Signals
+
+The kernel has only [messages](process.md#signals): "stop", the changes of the children, and any other text. The library
+makes signals of them with [`b2h_signal_on`](../developer/b2h-signal.md#b2h_signal_on).
+
+**A program that asks for nothing** never opens its `signals`, and "stop" ends it without any code. It begins to listen when it first gives a
+signal a function, ignores one that would do something, or blocks one. This first time must be in the main thread: in
+another it is `EINVAL`. From then on:
+
+| Comes | Is |
+|---|---|
+| the name of a signal, such as `SIGHUP` | that one |
+| "stop" from the same program right after such a name | nothing: it is the same signal, for who doesn't listen |
+| "stop" from the kernel, as [Ctrl-C](#ctrl-c) is | `SIGINT` |
+| "stop" from another program | `SIGTERM` |
+| "continue" | `SIGCONT` |
+| a child ended, was paused or goes on | `SIGCHLD` |
+| any other text | nothing |
+
+**Without a function** `SIGCHLD`, `SIGCONT`, `SIGURG` and `SIGWINCH` do nothing; `SIGSTOP`, `SIGTSTP`, `SIGTTIN` and `SIGTTOU`
+pause the program; all others end it, and its parent hears `stopped`.
+
+**`kill`** sends to another program:
+
+| Signal | What |
+|---|---|
+| 0 | nothing: only looks whether it is there |
+| `SIGTERM` | "stop" |
+| `SIGKILL` | the end by force |
+| those that pause | the pause, also if the program has a function for it |
+| `SIGCONT` | the end of the pause. If it isn't paused, its name |
+| `SIGCHLD`, `SIGURG`, `SIGWINCH` | its name |
+| any other | its name, and then "stop" |
+
+- When the other program has [no more room](process.md#signals) `kill` tries for a second for each of the two, and then is `EAGAIN`.
+- A group is [what this program knows of it](#groups). `kill(-1, ...)`, every program of the computer, is `EPERM`.
+- `raise`, and `kill` of the program itself, act before they return, in the thread that calls.
+
+**Blocked signals** wait, once each. The mask is the whole program's, not one for each thread. `sigwait` and its
+companions take them from there.
+
+**Waits.** When a function has run, `read`, `write` and `waitpid` go on if each that ran had `SA_RESTART`, and otherwise are `EINTR`.
+`sleep`, `nanosleep`, `pause`, `sigsuspend` and `sigtimedwait` always end. A signal that is ignored or blocked ends none.
+`pause`, `sigsuspend` and `sigwait` look again every 50 ms, since a signal that comes right before a wait of the kernel
+doesn't end it.
+
+### Inside a function
+
+- It runs in the main thread, wherever that is, except for `raise`.
+- **It may call anything of this library and of the C library**, also `malloc`: while the main thread has one of their locks, the
+  function waits until it is given back. Only what the program was doing with the same `FILE`, or with its own variables, may be half done.
+- No other signal from outside runs a function until this one returns; then they come. Those of `raise` do.
+- **It may leave by `siglongjmp`**, with a place of `sigsetjmp(place, 1)`, which also puts the mask back. After `longjmp` no other
+  signal comes.
+- While a new program is prepared, which includes the lines of `vfork`'s child, no function runs. What those lines change
+  with `signal`, `sigaction` and `sigprocmask` is only the child's, so it is lost: a new program inherits nothing of it.
+
+Listening costs time in each call that uses a lock, such as `malloc` and `dup2`: on the Nano `dup2` then takes
+3.4 us in place of 1.1. `raise` with its function takes 26 us.
 
 ## Ctrl-C
 
@@ -229,7 +296,17 @@ nothing of it.
 | `getsid` of a child | this program's number | its session's |
 | `vfork`, `posix_spawn` in the lines of `vfork`'s child | `EINVAL` | work |
 | Changing the folder for a child while this program's own was removed | `ENOENT` | works |
-| A child ended by force | `SIGTERM`, until `kill` is there | `SIGKILL` |
+| How a child ended by its own `raise`, by `SIGPIPE`, or by the `kill` of a third program | `SIGTERM` | that signal |
+| `SIGINT` sent by a program that doesn't use this library | `SIGTERM` | `SIGINT` |
+| A function for `SIGSEGV`, `SIGBUS`, `SIGFPE` or `SIGILL` | runs only with `raise` or `kill`. At a real crash the program ends, and the log has the functions | runs |
+| A function for `SIGABRT` | the same: `abort` is a crash | runs |
+| A function for `SIGTSTP`, and `kill` with it | the program is paused, and the function doesn't run | the function runs |
+| `SIGCHLD` ignored, or with `SA_NOCLDWAIT` | the children must be waited for all the same | they vanish |
+| `system` | changes no signal meanwhile | ignores `SIGINT` and `SIGQUIT`, and blocks `SIGCHLD` |
+| The same signal several times while it is blocked, from `SIGRTMIN` on | once | each time |
+| The third argument of a function with `SA_SIGINFO` | NULL | what the processor was doing |
+| `sigaltstack` | kept and given back; functions run on the usual stack | used |
+| More than about 200 messages while a function runs, or while this program doesn't wait | the end of a child can be lost, which the log says; waiting for it then never ends | can't happen |
 | The messages of `getopt` | musl's words | glibc's words |
 | `optind` when the last option lacks its value | one past the end, as POSIX says | the end |
 
@@ -237,7 +314,7 @@ nothing of it.
 
 | File | |
 |---|---|
-| `library/posix/begin.c` | before `main`: what happens when nobody reads |
+| `library/posix/begin.c` | before `main`: what the C library does when nobody reads, and at interruptions |
 | `library/posix/descriptor.c`, `pipe.c` | opening, reading, writing, `dup`, `fcntl`; pipes |
 | `library/posix/path.c` | a path from the current folder, and its errors; following links; what is at a path |
 | `library/posix/stat.c`, `folder.c`, `listing.c`, `link.c` | what a thing is, and its marks; creating and removing, and the current folder; `readdir`; links |
@@ -246,9 +323,11 @@ nothing of it.
 | `library/posix/spawn.c`, `exec.c`, `shell.c` | `posix_spawn`; `exec`; `system` and `popen` |
 | `library/posix/vfork.c`, `vfork-*.S` | `vfork`, and its jump for each processor |
 | `library/posix/children.c`, `wait.c`, `group.c`, `foreground.c` | what is known of each child; waiting; groups; the terminal's list |
+| `library/posix/signal.c`, `kill.c`, `signal-wait.c`, `signals.h` | what each signal does, and the mask; sending; `pause`, `sigwait` and the jumps |
 | `library/posix/own.c` | the program's numbers and its end |
 | `library/posix/posix.h` | for these files only |
 | `library/posix/names.txt` | all the names that it exports, in order |
+| `third_party/musl/src/signal/` | the sets, `siginterrupt` and `sigsetjmp`, unchanged |
 | `third_party/musl/src/misc/`, `src/unistd/`, `src/dirent/` | `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort`, unchanged |
 
 - Every function gives -1 and `errno`, which comes from the kernel's [`Error`](drivers.md#errors) by `error_to_errno`.
@@ -256,7 +335,7 @@ nothing of it.
 
 ## Tests
 
-`test/kernel/posix.c` and `posix-programs.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
+`test/kernel/posix.c`, `posix-programs.c` and `posix-signals.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
 
 1. When the tests are built, the same program is compiled for the PC's own Linux and its C library (`-DON_LINUX`), and run. It
    writes a line for each call, such as `close(4): -1 EBADF`, in a new folder of `/tmp`.

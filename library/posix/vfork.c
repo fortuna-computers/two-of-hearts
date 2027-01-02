@@ -1,6 +1,7 @@
 /* posix.1: vfork. This program runs the child's lines itself, on its own stack, until exec or _exit; then vfork returns
  * once more. So a variable that those lines change stays changed, and they must not return from the function that called
  * vfork. The jump is in vfork-*.S. */
+#include "signals.h"
 #include "start.h"
 
 #include "calls.h"
@@ -52,6 +53,7 @@ static _Noreturn void leave(int number)
     const Saved registers = saved; /* from new_program_end on, another thread may be in vfork */
 
     in_lines = false;
+    signals_end_child_lines();
     new_program_end();
     vfork_jump(&registers, number);
 }

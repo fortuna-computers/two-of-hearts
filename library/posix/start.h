@@ -2,10 +2,13 @@
 #ifndef POSIX_START_H
 #define POSIX_START_H
 
+#include <signal.h>
 #include <stdbool.h>
 #include <sys/types.h>
 
 #include "posix.h"
+
+#include "../base2h/process.h"
 
 /* The functions that give an int give 0 or a number of <errno.h>, unless they say something else. */
 
@@ -88,11 +91,20 @@ int child_of_group(pid_t group, int after);
 #define ANY_CHILD 0
 int child_take_ended(int number, int *result);
 
-/* The signal that stopped it, as far as this program can know. */
+/* This program is about to send it a signal. */
+void child_sent(int number, int signal);
+
+/* The signal that stopped it, or paused it, as far as this program can know. */
 int child_stop_signal(int number);
+int child_pause_signal(int number);
 
 /* After its end was told: also out of the list of the terminal. */
 void child_forget(int number);
+
+/* ---- Waiting: wait.c ---- */
+
+/* What SIGCHLD and waitid tell of it. */
+void fill_child_info(siginfo_t *info, const B2hChange *change);
 
 /* ---- The list of the terminal: foreground.c ---- */
 

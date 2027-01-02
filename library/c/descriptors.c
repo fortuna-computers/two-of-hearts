@@ -13,6 +13,7 @@
 #include "features.h"
 #include "folder-key.h"
 #include "lock.h"
+#include "waits.h"
 
 #define FIRST_SIZE 16
 
@@ -276,6 +277,17 @@ static uint32_t limit_of(const Opened *opened)
 static bool goes_again(Error e)
 {
     return e == ERROR_INTERRUPTED && hooks.again && hooks.again();
+}
+
+void wait_begins(void)
+{
+    if (hooks.begin)
+        hooks.begin();
+}
+
+bool sleep_was_interrupted(Error e)
+{
+    return hooks.sleep_on ? !hooks.sleep_on() : e == ERROR_INTERRUPTED;
 }
 
 /* ---- Opening and closing ---- */
@@ -542,6 +554,7 @@ ssize_t descriptor_read(int number, void *to, size_t size)
     const uint32_t limit = limit_of(&opened);
     Error e;
 
+    wait_begins();
     do
         e = res2h_stream_read(opened.stream, to, size < SSIZE_MAX ? size : SSIZE_MAX, &got, limit);
     while (goes_again(e));
@@ -566,6 +579,7 @@ ssize_t descriptor_write(int number, const void *from, size_t size)
     Error e = opened.move_to_end ? res2h_stream_move(opened.stream, 0, FROM_END, NULL) : OK;
 
     if (e == OK) {
+        wait_begins();
         do
             e = res2h_stream_write(opened.stream, from, size < SSIZE_MAX ? size : SSIZE_MAX, &written, limit);
         while (goes_again(e));

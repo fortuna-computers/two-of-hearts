@@ -77,7 +77,9 @@ int descriptor_next_given(int from, Stream **stream);
 /* For the POSIX library, before main. Each can be NULL. */
 typedef struct {
     void (*no_reader)(void); /* before the EPIPE of a write that nobody will read */
-    bool (*again)(void);     /* an interruption ended a call before it did anything: true repeats it */
+    void (*begin)(void);     /* before a read, a write or a sleep, which may wait */
+    bool (*again)(void);     /* an interruption ended a read or a write before it did anything: true repeats it */
+    bool (*sleep_on)(void);  /* after each piece of a sleep, also if nothing interrupted it: true goes on with the rest */
 } DescriptorHooks;
 
 void descriptors_set_hooks(const DescriptorHooks *wanted);

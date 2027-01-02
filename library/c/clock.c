@@ -10,6 +10,7 @@
 #include "../res2h/res2h.h"
 #include "errors.h"
 #include "gate.h"
+#include "waits.h"
 
 #define SECOND_US INT64_C(1000000)
 #define LONGEST_US (INT64_MAX / 2) /* so that adding the time now doesn't overflow */
@@ -143,6 +144,7 @@ clock_t clock(void)
 /* Until this clock says so. left: how much was missing when a signal came. */
 static Error sleep_until(clockid_t clock, int64_t end_us, int64_t *left_us)
 {
+    wait_begins();
     for (;;) {
         int64_t now;
         Error e = read_clock(clock, &now);
@@ -154,12 +156,12 @@ static Error sleep_until(clockid_t clock, int64_t end_us, int64_t *left_us)
         int64_t ms = (*left_us + 999) / 1000;
 
         e = res2h_wait(NULL, 0, ms < PIECE_MS ? (uint32_t)ms : PIECE_MS);
-        if (e == ERROR_INTERRUPTED) {
+        if (sleep_was_interrupted(e)) {
             if (read_clock(clock, &now) == OK)
                 *left_us = end_us > now ? end_us - now : 0;
-            return e;
+            return ERROR_INTERRUPTED;
         }
-        if (e != OK && e != ERROR_TIME_LIMIT)
+        if (e != OK && e != ERROR_TIME_LIMIT && e != ERROR_INTERRUPTED)
             return e;
     }
 }

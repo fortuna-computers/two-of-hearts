@@ -117,11 +117,6 @@
         - id: "8.3.1"
           title: "`posix.1` begins, with what `sh` needs: files and folders, processes, signals, the terminal"
           subtasks:
-            - id: "8.3.1.4"
-              title: "`posix.1`: signals"
-              planned: true
-              model: opus
-              needs: ["8.3.1.3"]
             - id: "8.3.1.5"
               title: "`posix.1`: the terminal (`termios`, `/dev/tty`, `tcsetpgrp`)"
               planned: true

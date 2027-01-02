@@ -4,6 +4,7 @@
 #include <sys/resource.h>
 #include <sys/wait.h>
 
+#include "signals.h"
 #include "start.h"
 
 #include "../base2h/process.h"
@@ -20,7 +21,7 @@
 static int status_of(const B2hChange *change)
 {
     if (change->type == B2H_CHILD_PAUSED)
-        return STATUS_PAUSED(SIGTSTP);
+        return STATUS_PAUSED(child_pause_signal(change->end.number));
     if (change->type == B2H_CHILD_CONTINUED)
         return STATUS_CONTINUED;
     switch (change->end.how) {
@@ -31,7 +32,7 @@ static int status_of(const B2hChange *change)
     return STATUS_STOPPED(child_stop_signal(change->end.number));
 }
 
-/* One child, or ANY_CHILD. Its number; 0: nothing until the limit; -1, and errno. */
+/* One child, or ANY_CHILD. Its number; 0: nothing until the limit, which is 0 or FOREVER; -1, and errno. */
 static pid_t wait_one(int number, int options, int *status, uint32_t limit_ms)
 {
     const bool changes = options & (WUNTRACED | WCONTINUED);
@@ -47,8 +48,12 @@ static pid_t wait_one(int number, int options, int *status, uint32_t limit_ms)
         Error e = changes ? b2h_process_wait_change(number, &change, limit_ms)
                           : b2h_process_wait(number, &change.end, limit_ms);
 
+        if (e == ERROR_TIME_LIMIT && limit_ms == FOREVER) /* in a signal's function: signals_cannot_come */
+            return failed(EDEADLK);
         if (e == ERROR_TIME_LIMIT)
             return 0;
+        if (e == ERROR_INTERRUPTED && signals_repeat_wait())
+            continue;
         if (e == ERROR_NOT_FOUND)
             return failed(ECHILD);
         if (e != OK)
@@ -84,7 +89,11 @@ static pid_t wait_group(pid_t group, int options, int *status)
             return failed(ECHILD);
         if (options & WNOHANG)
             return 0;
+        if (signals_cannot_come())
+            return failed(EDEADLK);
         sleep_ms(LOOK_AGAIN_MS);
+        if (!signals_repeat_wait())
+            return failed(EINTR);
     }
 }
 
@@ -97,6 +106,7 @@ PUBLIC pid_t waitpid(pid_t which, int *status, int options)
         return failed(EINVAL);
     if (in_child_lines())
         return failed(ECHILD); /* they are the parent's */
+    signals_begin_wait();
     if (which > 0 || which == -1)
         found = wait_one(which > 0 ? which : ANY_CHILD, options, &found_status, options & WNOHANG ? 0 : FOREVER);
     else
@@ -147,6 +157,11 @@ static void fill_info(siginfo_t *info, pid_t number, int status)
         info->si_code = CLD_KILLED;
         info->si_status = WTERMSIG(status);
     }
+}
+
+void fill_child_info(siginfo_t *info, const B2hChange *change)
+{
+    fill_info(info, change->end.number, status_of(change));
 }
 
 /* base2h gives each end once, and with every other change: so WEXITED must be there, and WNOWAIT can't. */

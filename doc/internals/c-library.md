@@ -84,9 +84,9 @@ Of standard C, these functions aren't there yet:
 | | Comes with |
 |---|---|
 | `math.h` for `long double`, and `complex.h` | 8.2.6 |
-| `signal`, `raise`, `system`, `threads.h` | 8.3 |
+| `threads.h` | 8.3.3 |
 
-`test/pc/c17-functions.txt` has each of them by name. `stdatomic.h` isn't
+`signal`, `raise` and `system` are in the [POSIX library](posix.md). `test/pc/c17-functions.txt` has each of them by name. `stdatomic.h` isn't
 among musl's headers: it is the compiler's own.
 
 ## What differs from standard C
@@ -346,7 +346,7 @@ and so does the [POSIX library](posix.md): they are exported for it. After an er
 | `descriptors_ask_all` | puts in the table all that the program was started with |
 | `descriptors_begin_copy`, `descriptors_end_copy` | between them, what this thread does is on a copy of the table, for [a new program](posix.md#starting-programs); other threads don't see it |
 | `descriptor_next_given` | goes through the numbers that a new program gets |
-| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and after an interruption |
+| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and when an interruption ends a read, a write or a sleep |
 
 - **At most 1,024**, and the next one is `EMFILE`.
 - **0, 1 and 2** are asked of `base2h` when first used. One that wasn't given is `/dev/null`.
@@ -360,7 +360,7 @@ and so does the [POSIX library](posix.md): they are exported for it. After an er
 - **A write that goes in only in part** says how much, and the error comes with the next one.
 - **Closing a number ends the calls of other threads on it**, with `EBADF`.
 - The table has a lock, which isn't held while a call waits. As `malloc`, they aren't for a function of
-  `process_on_signal`.
+  `process_on_signal`, but for those [of the POSIX library](posix.md#inside-a-function).
 
 ## Errors
 
@@ -377,7 +377,7 @@ no better one is `EIO`. A new error of the kernel doesn't compile until it has a
   A thread that has to wait for another sleeps 1 ms and tries again (`library/c/lock.c`).
 - **A function of [`process_on_signal`](process.md#being-interrupted) must not call those**, nor what uses them, such as
   `strdup`. The thread that it interrupts may be inside `malloc`, with its lock, and the function would wait for it
-  forever.
+  forever. The POSIX library knows when that is so, by `library/c/locks.h`, and [runs its functions later](posix.md#inside-a-function).
 
 ## Where the arithmetic comes from
 

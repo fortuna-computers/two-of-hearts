@@ -1374,3 +1374,7 @@
   title: "Our own shell, first version: much like DOS, it only runs commands"
   parent: "11"
   done: 2027-01-01
+- id: "8.3.1.4"
+  title: "`posix.1`: signals"
+  parent: "8.3.1"
+  done: 2027-01-01

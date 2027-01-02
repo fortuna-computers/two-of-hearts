@@ -1,7 +1,7 @@
 /* posix.1: what base2h doesn't know of the children: their groups, and why they stopped. */
+#include "signals.h"
 #include "start.h"
 
-#include <signal.h>
 #include <stdlib.h>
 
 #define INVENTED_FIRST 1000000000 /* the kernel's numbers never come so far */
@@ -10,7 +10,8 @@ struct ChildRecord {
     ChildRecord *next;
     int number;
     pid_t group;
-    int signal; /* the last one that this program sent it and that ends a program; 0: none. `kill` will set it (8.3.1.4) */
+    int signal;       /* the last one that this program sent it and that ends a program; 0: none */
+    int pause_signal; /* the same of those that pause */
     bool in_foreground;
     bool ended; /* it never was a program */
     int result;
@@ -150,6 +151,30 @@ int child_take_ended(int number, int *result)
     __unlock(lock);
     free(child);
     return taken;
+}
+
+void child_sent(int number, int signal)
+{
+    __lock(lock);
+
+    ChildRecord *child = find(number);
+
+    if (child && signal_default(signal) == SIGNAL_ENDS)
+        child->signal = signal;
+    else if (child && signal_default(signal) == SIGNAL_PAUSES)
+        child->pause_signal = signal;
+    __unlock(lock);
+}
+
+int child_pause_signal(int number)
+{
+    __lock(lock);
+
+    const ChildRecord *child = find(number);
+    const int signal = child && child->pause_signal ? child->pause_signal : SIGTSTP;
+
+    __unlock(lock);
+    return signal;
 }
 
 int child_stop_signal(int number)
