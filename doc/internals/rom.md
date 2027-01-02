@@ -64,8 +64,12 @@ The [shell tools](../user/tools.md), such as `ls`, are one program each too, but
   paths on a stack of 64 KB.
 - Each change of ours in others' files has a comment with `Two of Hearts:`, so that
   `grep -rn "Two of Hearts:" third_party/sbase` lists them.
-- **For the PC's Linux** the same files are compiled to `build/pc/tools-linux/`. `test/user/tools.py` runs about 700 command lines
-  there and in the emulator, and both must give the same output and result. To test one more, add a line to its tables. One
+- **Made files**: `bc.c`, which `bison` makes of `bc.y`, and `getconf.h` are in the repository, so the build calls neither.
+  The `Makefile` has an empty rule for it, or `make` would call `yacc`. The commands: `third_party/sbase/README.md`.
+- **`bc.library`**, what `bc -l` reads, goes to `/rom/lib/bc.library` (`BC_LIBRARY`).
+- **Starting programs**: there is no `fork`, so they use [`vfork`](posix.md#starting-programs), and wait for the child.
+- **For the PC's Linux** the same files are compiled to `build/pc/tools-linux/`. `test/user/tools.py` and
+  `tools-files.py` run about 1,000 command lines there and in the emulator, and both must give the same output and result. To test one more, add a line to its tables. One
   that differs on purpose is a `Differs`, with our answer and the reason. The Nano runs only its `smoke` test.
 
 ## The script

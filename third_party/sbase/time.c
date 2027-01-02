@@ -39,9 +39,10 @@ main(int argc, char *argv[])
 	if ((r0 = times(&tms)) == (clock_t)-1)
 		eprintf("times:");
 
-	switch ((pid = fork())) {
+	/* Two of Hearts: vfork, since there is no fork. */
+	switch ((pid = vfork())) {
 	case -1:
-		eprintf("fork:");
+		eprintf("vfork:");
 	case 0:
 		execvp(argv[0], argv);
 		savederrno = errno;

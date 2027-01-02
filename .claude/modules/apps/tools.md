@@ -9,11 +9,24 @@ What they do: `doc/user/tools.md`. How they are built and tested: `doc/internals
 | File | |
 |---|---|
 | `programs/tools.mk` | The names, the files and the flags. The rules are in the `Makefile`, beside those of `/rom/bin` |
-| `programs/tools/port.h` | What comes before each file of others: `PATH_MAX` |
-| `third_party/sbase/` | sbase, with our changes marked `Two of Hearts:` |
+| `programs/tools/port.h` | What comes before each file of others: `PATH_MAX`, and where `bc.library` is |
+| `third_party/sbase/` | sbase, with our changes marked `Two of Hearts:`, listed below |
 | `rom/bin/` | Links: `[` to `test` |
 | `test/user/tools.py` | The tables of command lines, compared with Linux, what depends on the computer, and the board's smoke test |
+| `test/user/tools-files.py` | The same for `cp`, `mv`, `find`, `xargs` and `tar`, in an emulator of its own |
 | `test/tools-linux.c` | Linked into the tools that the PC runs: UTF-8, as here |
+
+Our changes in sbase:
+
+| File | |
+|---|---|
+| `od.c` | `-t x1` reads the size |
+| `find.c`, `xargs.c`, `time.c`, `setsid.c` | `vfork`. `find` and `xargs` count the arguments as our kernel does |
+| `bc.y` | `dc` is the child, `bc` waits for it. `bc.c` is made of it |
+| `tar.c` | `vfork`, waits for the filter and fails with it; no `mknod` |
+| `ls.c` | colors; the paths of `-R` in `malloc` |
+| `libutil/cp.c` | the paths in `malloc`, no `mknod`, no folder into itself |
+| `libutil/fnck.c` | its two `stat`s aren't on the stack of each level |
 
 ## Decisions
 

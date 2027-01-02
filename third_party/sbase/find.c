@@ -243,9 +243,10 @@ spawn(char *argv[])
 	 * the middle of a line. */
 	fflush(stdout);
 
-	switch((pid = fork())) {
+	/* Two of Hearts: vfork, since there is no fork. */
+	switch((pid = vfork())) {
 	case -1:
-		eprintf("fork:");
+		eprintf("vfork:");
 	case 0:
 		execvp(*argv, argv);
 		weprintf("exec %s failed:", *argv);
@@ -1085,6 +1086,8 @@ main(int argc, char **argv)
 
 	if ((argmax = sysconf(_SC_ARG_MAX)) == (size_t)-1)
 		argmax = _POSIX_ARG_MAX;
+	/* Two of Hearts: the kernel also counts the current folder, and a little more. */
+	argmax -= PATH_MAX + 256;
 
 	if (clock_gettime(CLOCK_REALTIME, &start) < 0)
 		weprintf("clock_gettime() failed:");

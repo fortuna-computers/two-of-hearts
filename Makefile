@@ -379,6 +379,9 @@ $(1)/bin/shell: $(SHELL_KSHELL_FILES:%.c=$(1)/bin/objects/shell/shared/%.o)
 $(1)/bin/init: $(1)/bin/objects/shell/words.o $(1)/bin/objects/shell/shared/kernel/utilities/utf8.o
 endef
 
+# make itself would call yacc for a .c beside a .y, such as bc.c, which is committed.
+%.c: %.y
+
 # $(eval $(call tool-rule,FOLDER,COMPILER,LINKER'S FLAGS,TOOL,AFTER THE FILES)): FOLDER/bin/TOOL, of sbase.
 define tool-rule
 $(1)/bin/$(4): $(patsubst %.c,$(1)/bin/objects/%.o,$(call sbase-file,$(4))) $(1)/bin/objects/c-start.o $(1)/bin/objects/sbase.a $(TOOL_LIBRARIES:%=$(1)/lib/%)
@@ -412,14 +415,15 @@ ROM_PROGRAMS_BUILT := $(ROM_BIN_NAMES:%=$(BUILD)/bin/%)
 LINUX_TOOLS := $(SBASE_TOOLS:%=$(BUILD)/tools-linux/%)
 $(BUILD)/tools-linux/objects/%.o: %.c Makefile programs/tools.mk
 	@mkdir -p $(@D)
-	$(CC) -std=gnu17 -O1 -g $(SBASE_CFLAGS) -MMD -MP -c -o $@ $<
+	$(CC) -std=gnu17 -O1 -g $(SBASE_CFLAGS) -DBC_LIBRARY='"$(CURDIR)/$(BC_LIBRARY)"' -MMD -MP -c -o $@ $<
 $(foreach tool,$(SBASE_TOOLS),$(eval $(BUILD)/tools-linux/$(tool): $(patsubst %.c,$(BUILD)/tools-linux/objects/%.o,$(call sbase-file,$(tool)))))
 $(LINUX_TOOLS): $(SBASE_SHARED_FILES:%.c=$(BUILD)/tools-linux/objects/%.o) $(BUILD)/tools-linux/objects/test/tools-linux.o
 	$(CC) -Wl,--gc-sections -o $@ $^ -lm
 
 # What the build puts in both images of /rom, for make-rom.py.
 ROM_ADDED := $(foreach name,$(LIBRARY_NAMES),--add lib/$(name)=$(BUILD)/lib/$(name)) \
-             $(foreach name,$(ROM_BIN_NAMES),--add bin/$(name)=$(BUILD)/bin/$(name))
+             $(foreach name,$(ROM_BIN_NAMES),--add bin/$(name)=$(BUILD)/bin/$(name)) \
+             --add lib/bc.library=$(BC_LIBRARY)
 
 # The tables of iconv, the same for both platforms.
 TABLES_BUILT := $(ICONV_TABLES:%=$(BUILD)/iconv/%)
@@ -730,6 +734,7 @@ PROTECT_PROGRAMS := $(if $(filter 0,$(PROTECTION)),0,1)
 # What the image of /rom has besides the folder rom: PATH=FILE, as make-rom.py takes it.
 NANO_ROM_FILES := $(foreach name,$(LIBRARY_NAMES),lib/$(name)=$(CURDIR)/$(NANO)/lib/small/$(name)) \
                   $(foreach name,$(ROM_BIN_NAMES),bin/$(name)=$(CURDIR)/$(NANO)/bin/small/$(name)) \
+                  lib/bc.library=$(CURDIR)/$(BC_LIBRARY) \
                   $(foreach name,$(ICONV_TABLES),lib/iconv/$(name)=$(CURDIR)/$(BUILD)/iconv/$(name))
 
 # $(call idf,PROJECT,FOLDER,ACTIONS): IDF's build tool. IDF keeps the options it has already

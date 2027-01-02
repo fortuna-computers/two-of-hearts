@@ -226,9 +226,10 @@ spawn(void)
 	}
 
 dospawn:
-	switch (fork()) {
+	/* Two of Hearts: vfork, since there is no fork. */
+	switch (vfork()) {
 	case -1:
-		eprintf("fork:");
+		eprintf("vfork:");
 	case 0:
 		execvp(*cmd, cmd);
 		savederrno = errno;
@@ -250,7 +251,7 @@ int
 main(int argc, char *argv[])
 {
 	int ret = 0, leftover = 0, i, j;
-	size_t argsz, argmaxsz;
+	size_t argsz, argmaxsz, kernelmax;
 	size_t arglen, a;
 	char *arg = "";
 	char *replstr;
@@ -259,6 +260,7 @@ main(int argc, char *argv[])
 		argmaxsz = _POSIX_ARG_MAX;
 	/* Leave some room for environment variables */
 	argmaxsz -= 4096;
+	kernelmax = argmaxsz;
 	cmd = emalloc(NARGS * sizeof(*cmd));
 
 	ARGBEGIN {
@@ -315,7 +317,9 @@ main(int argc, char *argv[])
 		}
 		while (leftover || (arg = poparg())) {
 			arglen = strlen(arg);
-			if (argsz + arglen >= argmaxsz || i >= NARGS - 1) {
+			/* Two of Hearts: the kernel also counts the address of each argument. */
+			if (argsz + arglen >= argmaxsz || i >= NARGS - 1 ||
+			    argsz + arglen + (i + 2) * sizeof(*cmd) >= kernelmax) {
 				if (xflag || arglen >= argmaxsz || leftover)
 					eprintf("insufficient argument space\n");
 				leftover = 1;

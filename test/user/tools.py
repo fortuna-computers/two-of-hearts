@@ -1,5 +1,6 @@
 """The tools of /rom/bin (programs/tools.mk), such as ls and grep. Most are compared with the same sources compiled for the
-PC's own Linux: each line of a table runs there and here, with sh -c, and must give the same. The board has only test_smoke."""
+PC's own Linux: each line of a table runs there and here, with sh -c, and must give the same. The board has only test_smoke. Those that copy,
+find and pack files are in tools-files.py."""
 import os
 import re
 import subprocess
@@ -102,9 +103,9 @@ def compare(computer, *lines):
     check(not wrong, f"{len(wrong)} of {len(lines)} differ:\n" + "\n".join(wrong))
 
 
-def says(computer, line, output, result=0, error=b"", **variables):
+def says(computer, line, output, result=0, error=b"", folder="/tmp", **variables):
     """For what depends on the computer: output is a regular expression."""
-    found = run_here(computer, line, **variables)
+    found = run_here(computer, line, folder, **variables)
     check(re.fullmatch(output.encode(), found[0]) and found[1] == result and re.fullmatch(error, found[2]), f"{line}: {found}")
 
 
@@ -323,6 +324,90 @@ def test_conditions(computer):
         "env true", "env false", "env true a b", "env false --help")
 
 
+# ---- bc ----
+
+@only_emulator
+@not_threads
+def test_bc(computer):
+    def bc(text, arguments=""):
+        return f"printf '{text}\\n' | bc {arguments}".rstrip()
+
+    compare(
+        computer, bc("1+2"), bc("2^200"), bc("7/2"), bc("scale=5; 7/2; 1/3"), bc("7%%4; -7%%4"), bc("2*(3+4)-5"), bc("sqrt(2)"), bc("scale=20; sqrt(2)"), bc("length(12345); scale(1.234)"), bc("1.5*1.5"),
+        bc("obase=16; 255; obase=2; 5"), bc("ibase=16; FF"), bc("a=5; a+1; a"), bc("a=1; a+=2; a; a*=5; a; a++; a; --a"), bc("a[3]=7; a[3]+1; a[2]"), bc("1<2"), bc("if (1<2) 5"), bc("if (2<1) 5\\n6"), bc("for (i=0; i<3; i++) i"),
+        bc("i=0; while (i<3) { i; i=i+1 }"), bc("while (1) { i=i+1; if (i>3) break; i }"), bc('"text"; 5'), bc('print "a", 5'), bc("print 5"), bc("1/0"), bc("1/0\\n2+2"), bc("1+\\n2+2"), bc("(\\n3"), bc("abc"), bc("$"), bc("quit\\n5"), bc("1; quit; 5"),
+        bc("define f(x) {\\nreturn (x*x)\\n}\\nf(5)"), bc("define f(n) {\\nauto r\\nif (n<2) return (1)\\nr=f(n-1)\\nreturn (n*r)\\n}\\nf(30)"), bc("define f() {\\n5\\n}\\nf()"), bc("return (1)"), bc("break"), bc("/* a comment */ 5"), bc(""), bc("1;2;3"),
+        bc("scale=10; s(1); c(1); e(1); l(2); a(1)", "-l"), bc("4*a(1)", "-l"), bc("j(0,1)", "-l"), bc("scale", "-l"), bc("1+2", "-c"), bc("x=3; x^2", "-c"), bc("1", "-x"), bc("1+1", "-s"), bc("ab=5; ab+1", "-s"), Differs(bc("5", "-p none"), "", 143, True),  # SIGPIPE ends it: here that is SIGTERM.
+       
+        "echo '2+3' >sum; echo 4*5 | bc sum", "bc sum sum <empty", "bc none <empty", "echo 5 | bc none", "bc <empty", "echo '2^1000' | bc | cksum", "echo '2^200' | bc | cat", "echo 'quit' >sum; echo 5 | bc sum", "printf 5 | bc", "seq 100 | bc | cksum",
+        "echo 1 + 1 | bc; echo 2 + 2 | bc", "echo '1+' | bc -p none")
+
+
+@only_emulator
+@not_threads
+def test_bc_waits(computer):
+    """Nothing of it is left when it ends, also after an error that ends it."""
+    for line in ("echo 1 | bc", "bc none <a", "echo 1 | bc none", "echo quit | bc"):
+        says(computer, f"ls /proc | wc -l >a; {line} >b 2>c; ls /proc | wc -l | cmp a -", "")
+
+
+# ---- Others that start programs ----
+
+@only_emulator
+@not_threads
+def test_starting(computer):
+    compare(
+        computer, "setsid echo a | cat", "setsid -f echo a b | cat", "setsid", "setsid -x", "setsid -f none", "setsid -f ./letters", "setsid -f false", "setsid /bin/sh -c 'sleep 1; echo later' | cat",
+        "env time echo a", "env time false", "env time /bin/sh -c 'exit 7'", "env time none", "env time ./letters", "env time", "env time -p echo b", "env time -x", 
+        # SIGPIPE ends yes: here that is SIGTERM, which sh tells of.
+        Differs("echo 'env time yes 2>text; echo $? >code' >script; /bin/sh script | head -n 1; cat code; head -n 1 text", "y\n143\nCommand terminated by signal 15\n", 0, True),
+       
+        Differs("getconf PATH", "/bin\n"), "getconf NONE", "getconf", "getconf a b c", "getconf -x", "getconf _POSIX_PATH_MAX", "getconf CHAR_BIT", "getconf INT_MAX", "getconf LONG_MAX .", "getconf -v x INT_MAX", "getconf NAME_MAX none", "getconf _POSIX_ARG_MAX")
+    times = rb"real \d+\.\d{6}\nuser 0\.000000\nsys 0\.000000\n"
+    says(computer, "env time sleep 1", "", 0, times.replace(rb"\d+", b"1", 1))
+    says(computer, "env time none", "", 127, rb"time: execvp none: .*\n" + times)
+    says(computer, "getconf PATH_MAX /; getconf PAGESIZE", r"1024\n4096\n")
+
+
+# ---- Colors ----
+
+INK = {"folder": 4, "link": 6, "program": 2, "plain": 7}
+
+
+def inks(computer, line, **variables):
+    """The color of the first letter of each row, with the line in the terminal."""
+    start = computer.start_program("/rom/bin/terminal", SH, "-c", line, folder="/tmp/colors", env={**VARIABLES, "PATH": "/rom/bin", **variables}, pipes=("error",))
+    check(start.wait(soon()).result == 0, line)
+    with computer.open_database("/dev/screen/settings") as settings:
+        columns = settings["text_columns"]
+    with computer.open_block("/dev/screen/text") as text:
+        cells = text.read(0, 4 * columns * 20)
+    rows = [cells[at:at + 4 * columns] for at in range(0, len(cells), 4 * columns)]
+    found = {}
+    for row in rows:
+        letters = [(chr(int.from_bytes(row[i:i + 2], "little")), row[i + 2]) for i in range(0, len(row), 4)]
+        words = "".join(letter for letter, _ in letters).split(" ->")[0].split()
+        if words:
+            at = "".join(letter for letter, _ in letters).index(words[-1])
+            found[words[-1]] = letters[at][1]
+    computer.change("screen.text_mode", "no")
+    return found
+
+
+@only_emulator
+@not_threads
+def test_colors(computer):
+    computer.make_folder("/tmp/colors")
+    says(computer, "mkdir folder; ln -s plain link; echo a >plain; echo a >program; chmod +x program", "", folder="/tmp/colors")
+    for line in ("ls", "ls -l", "ls -d folder link plain program", "ls -F | cat; ls"):
+        found = {name: ink for name, ink in inks(computer, line).items() if name in INK}
+        check(found == INK, f"{line}: {found}")
+    check(set(inks(computer, "ls | cat").values()) == {7}, "none in a pipe")
+    check(set(inks(computer, "ls", NO_COLOR="1").values()) == {7}, "none with NO_COLOR")
+    says(computer, "ls", "folder\nlink\nplain\nprogram\n", folder="/tmp/colors")
+    check("null" in inks(computer, "ls /dev | grep null; ls /dev"), "/dev")
+
+
 # ---- Names, variables, programs ----
 
 @only_emulator
@@ -407,6 +492,9 @@ def test_smoke(computer):
     says(computer, "printf 'b\\na\\n' | sort | sed s/a/x/", "x\nb\n")
     says(computer, "grep -c '^[A-Z].*rom' /rom/readme.txt; wc -c <letters", r"\d+\n", 1, rb".*letters.*\n")
     says(computer, "wc /rom/readme.txt", r" *\d+ +\d+ +\d+ /rom/readme.txt\n")
+    says(computer, "echo '2^70; l(1)' | bc -l", "1180591620717411303424\n0\n")
+    says(computer, "mkdir -p one/two; printf 'b\\na\\n' >letters; cp letters one/two; cp -r one three; find three -type f -exec cat {} ';'", "b\na\n")
+    says(computer, "tar -cf one.tar one; rm -r one three; tar -tf one.tar; echo one.tar | xargs rm", "one\none/two\none/two/letters\n")
     says(computer, "[ a = a ]", "")
     says(computer, "[ a = b ]", "", 1)
     says(computer, "[ a = a", "", 2, rb"\[: no matching \]\n")

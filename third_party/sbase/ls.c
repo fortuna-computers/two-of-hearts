@@ -132,6 +132,38 @@ printname(const char *name)
 	}
 }
 
+/* Two of Hearts: colors, when the output is a terminal and NO_COLOR isn't set. */
+static int
+usecolor(void)
+{
+	static int known, on;
+
+	if (!known) {
+		on = isatty(1) && !getenv("NO_COLOR");
+		known = 1;
+	}
+	return on;
+}
+
+static void
+printcolored(const char *name, mode_t mode)
+{
+	const char *start = "";
+
+	if (usecolor()) {
+		if (S_ISDIR(mode))
+			start = "\033[34m";
+		else if (S_ISLNK(mode))
+			start = "\033[36m";
+		else if (S_ISREG(mode) && (mode & 0111))
+			start = "\033[32m";
+	}
+	fputs(start, stdout);
+	printname(name);
+	if (*start)
+		fputs("\033[0m", stdout);
+}
+
 static void
 output(const struct entry *ent)
 {
@@ -145,7 +177,7 @@ output(const struct entry *ent)
 	if (iflag)
 		printf("%lu ", (unsigned long)ent->ino);
 	if (!lflag) {
-		printname(ent->name);
+		printcolored(ent->name, ent->mode);
 		puts(indicator(ent->mode));
 		return;
 	}
@@ -208,7 +240,7 @@ output(const struct entry *ent)
 	else
 		printf("%10lu ", (unsigned long)ent->size);
 	printf("%s ", buf);
-	printname(ent->name);
+	printcolored(ent->name, ent->mode);
 	fputs(indicator(ent->mode), stdout);
 	if (S_ISLNK(ent->mode)) {
 		if ((len = readlink(ent->name, buf, sizeof(buf) - 1)) < 0)
@@ -248,7 +280,7 @@ lsdir(const char *path, const struct entry *dir)
 	struct entry *ent, *ents = NULL;
 	struct dirent *d;
 	size_t i, n = 0;
-	char prefix[PATH_MAX];
+	char *prefix; /* Two of Hearts: not on the stack, as cwd below: with -R each level of folders has its own */
 
 	if (!(dp = opendir(dir->name))) {
 		ret = 1;
@@ -268,7 +300,7 @@ lsdir(const char *path, const struct entry *dir)
 
 		ents = ereallocarray(ents, ++n, sizeof(*ents));
 		mkent(&ents[n - 1], estrdup(d->d_name), Fflag || iflag ||
-		    lflag || pflag || Rflag || sort, Lflag);
+		    lflag || pflag || Rflag || sort || usecolor(), Lflag);
 	}
 
 	closedir(dp);
@@ -285,6 +317,7 @@ lsdir(const char *path, const struct entry *dir)
 		output(&ents[i]);
 
 	if (Rflag) {
+		prefix = emalloc(PATH_MAX);
 		if (snprintf(prefix, PATH_MAX, "%s%s/", path, dir->name) >=
 		    PATH_MAX)
 			eprintf("path too long: %s%s\n", path, dir->name);
@@ -299,6 +332,7 @@ lsdir(const char *path, const struct entry *dir)
 
 			ls(prefix, ent, 1);
 		}
+		free(prefix);
 	}
 
 	for (i = 0; i < n; ++i)
@@ -331,7 +365,7 @@ static void
 ls(const char *path, const struct entry *ent, int listdir)
 {
 	int treeind;
-	char cwd[PATH_MAX];
+	char *cwd;
 
 	if (!listdir) {
 		output(ent);
@@ -343,6 +377,7 @@ ls(const char *path, const struct entry *ent, int listdir)
 			return;
 		}
 
+		cwd = emalloc(PATH_MAX);
 		if (!getcwd(cwd, PATH_MAX))
 			eprintf("getcwd:");
 
@@ -356,6 +391,7 @@ ls(const char *path, const struct entry *ent, int listdir)
 
 		if (chdir(cwd) < 0)
 			eprintf("chdir %s:", cwd);
+		free(cwd);
 	}
 }
 

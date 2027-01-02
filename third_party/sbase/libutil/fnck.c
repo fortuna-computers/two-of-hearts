@@ -3,16 +3,23 @@
 
 #include "../util.h"
 
+/* Two of Hearts: not in fnck, which is on the stack once for each level of folders of cp, with these two. */
+static int __attribute__((noinline))
+samefile(const char *a, const char *b)
+{
+	struct stat sta, stb;
+
+	return !stat(a, &sta)
+	    && !stat(b, &stb)
+	    && sta.st_dev == stb.st_dev
+	    && sta.st_ino == stb.st_ino;
+}
+
 void
 fnck(const char *a, const char *b,
      int (*fn)(const char *, const char *, int), int depth)
 {
-	struct stat sta, stb;
-
-	if (!stat(a, &sta)
-	    && !stat(b, &stb)
-	    && sta.st_dev == stb.st_dev
-	    && sta.st_ino == stb.st_ino) {
+	if (samefile(a, b)) {
 		weprintf("%s -> %s: same file\n", a, b);
 		return;
 	}

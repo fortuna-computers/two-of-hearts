@@ -1,4 +1,6 @@
 %{
+#include <sys/wait.h>
+
 #include <libgen.h>
 #include <unistd.h>
 
@@ -35,6 +37,8 @@ static int yyerror(char *);
 static int yylex(void);
 
 static void quit(void);
+static int finish(void);
+static void atend(void);
 static char *code(char *, ...);
 static char *forcode(Macro *, char *, char *, char *, char *);
 static char *whilecode(Macro *, char *, char *);
@@ -61,6 +65,7 @@ static Macro macros[NESTED_MAX];
 int cflag, dflag, lflag, sflag;
 
 static char *dcprog = "dc";
+static pid_t dcpid;
 
 %}
 
@@ -547,7 +552,9 @@ var(char *s)
 static void
 quit(void)
 {
-	exit(nerr > 0 ? 1 : 0);
+	int result = finish();
+
+	exit(nerr > 0 ? 1 : result);
 }
 
 static void
@@ -807,36 +814,57 @@ repeat:
 	return 0;
 }
 
+/* Two of Hearts: upstream the child of fork goes on as bc, and the parent becomes dc. There is no fork, so here dc is
+ * the child, of vfork, and bc waits for it at the end. */
 static void
 spawn(void)
 {
 	int fds[2];
 	char *par = sflag ? "-i" : NULL;
-	char errmsg[] = "bc:error execing dc\n";
 
 	if (pipe(fds) < 0)
 		eprintf("creating pipe:");
 
-	switch (fork()) {
+	switch ((dcpid = vfork())) {
 	case -1:
-		eprintf("forking dc:");
+		dcpid = 0;
+		eprintf("starting dc:");
 	case 0:
-		close(1);
-		dup(fds[1]);
+		dup2(fds[0], 0);
 		close(fds[0]);
-		close(fds[1]);
-		break;
-	default:
-		close(0);
-		dup(fds[0]);
-		close(fds[0]);
-		close(fds[1]);
+		close(fds[1]); /* or dc would never see the end */
 		execlp(dcprog, "dc", par, (char *) NULL);
-
-		/* it shouldn't happen */
-		write(3, errmsg, sizeof(errmsg)-1);
-		_Exit(2);
+		weprintf("starting %s:", dcprog);
+		_exit(2);
 	}
+	dup2(fds[1], 1);
+	close(fds[0]);
+	close(fds[1]);
+	atexit(atend);
+}
+
+/* Lets dc end, and gives its result. */
+static int
+finish(void)
+{
+	pid_t pid = dcpid;
+	int status;
+
+	if (!pid)
+		return 0;
+	dcpid = 0;
+	fflush(stdout);
+	close(1);
+	if (waitpid(pid, &status, 0) < 0 || !WIFEXITED(status))
+		return 1;
+	return WEXITSTATUS(status);
+}
+
+/* After an error that ends bc, which has its own result. */
+static void
+atend(void)
+{
+	finish();
 }
 
 static void
@@ -912,7 +940,7 @@ main(int argc, char *argv[])
 	if (!cflag)
 		spawn();
 	if (lflag)
-		bc(PREFIX "/share/misc/bc.library");
+		bc(BC_LIBRARY); /* Two of Hearts: see programs/tools/port.h */
 
 	while (*argv)
 		bc(*argv++);

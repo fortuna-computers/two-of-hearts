@@ -2,6 +2,7 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/types.h>
+#include <sys/wait.h>
 #ifndef major
 #include <sys/sysmacros.h>
 #endif
@@ -96,6 +97,31 @@ popdirtime(void)
 	return NULL;
 }
 
+/* Two of Hearts: vfork, since there is no fork, and the filter's number is kept for finishfilter. */
+static pid_t filterpid;
+
+/* The filter reads from in and writes to out. unused is the end of the pipe that stays here. */
+static void
+startfilter(int in, int out, int unused, const char *tool, const char *flags)
+{
+	switch ((filterpid = vfork())) {
+	case -1:
+		eprintf("vfork:");
+	case 0:
+		dup2(in, 0);
+		dup2(out, 1);
+		if (in != 0)
+			close(in);
+		if (out != 1)
+			close(out);
+		close(unused);
+
+		execlp(tool, tool, flags, NULL);
+		weprintf("execlp %s:", tool);
+		_exit(1);
+	}
+}
+
 static int
 comp(int fd, const char *tool, const char *flags)
 {
@@ -103,20 +129,7 @@ comp(int fd, const char *tool, const char *flags)
 
 	if (pipe(fds) < 0)
 		eprintf("pipe:");
-
-	switch (fork()) {
-	case -1:
-		eprintf("fork:");
-	case 0:
-		dup2(fd, 1);
-		dup2(fds[0], 0);
-		close(fds[0]);
-		close(fds[1]);
-
-		execlp(tool, tool, flags, NULL);
-		weprintf("execlp %s:", tool);
-		_exit(1);
-	}
+	startfilter(fds[0], fd, fds[1], tool, flags);
 	close(fds[0]);
 	return fds[1];
 }
@@ -128,22 +141,27 @@ decomp(int fd, const char *tool, const char *flags)
 
 	if (pipe(fds) < 0)
 		eprintf("pipe:");
-
-	switch (fork()) {
-	case -1:
-		eprintf("fork:");
-	case 0:
-		dup2(fd, 0);
-		dup2(fds[1], 1);
-		close(fds[0]);
-		close(fds[1]);
-
-		execlp(tool, tool, flags, NULL);
-		weprintf("execlp %s:", tool);
-		_exit(1);
-	}
+	startfilter(fd, fds[1], fds[0], tool, flags);
 	close(fds[1]);
 	return fds[0];
+}
+
+/* Two of Hearts: waits for the filter, which may still be writing the archive, and fails if it failed. What tar
+ * didn't read after the end of the archive is read first, or the filter would fail for it. */
+static void
+finishfilter(char mode)
+{
+	char buf[BLKSIZ];
+	int status;
+
+	if (mode != 'c')
+		while (read(tarfd, buf, sizeof(buf)) > 0)
+			;
+	close(tarfd);
+	if (waitpid(filterpid, &status, 0) < 0)
+		eprintf("waitpid %s:", filtertool);
+	if (!WIFEXITED(status) || WEXITSTATUS(status))
+		eprintf("%s failed\n", filtertool);
 }
 
 static ssize_t
@@ -281,7 +299,7 @@ unarchive(char *fname, ssize_t l, char b[BLKSIZ])
 	struct header *h = (struct header *)b;
 	struct timespec times[2];
 	char lname[101], *tmp, *p;
-	long mode, major, minor, type, mtime, uid, gid;
+	long mode, mtime, uid, gid;
 	int  fd = -1, lnk = h->type == SYMLINK;
 
 	if (!mflag && ((mtime = strtol(h->mtime, &p, 8)) < 0 || *p != '\0'))
@@ -320,22 +338,11 @@ unarchive(char *fname, ssize_t l, char b[BLKSIZ])
 		break;
 	case CHARDEV:
 	case BLOCKDEV:
-		if ((mode = strtol(h->mode, &p, 8)) < 0 || *p != '\0')
-			eprintf("strtol %s: invalid mode\n", h->mode);
-		if ((major = strtol(h->major, &p, 8)) < 0 || *p != '\0')
-			eprintf("strtol %s: invalid major device\n", h->major);
-		if ((minor = strtol(h->minor, &p, 8)) < 0 || *p != '\0')
-			eprintf("strtol %s: invalid minor device\n", h->minor);
-		type = (h->type == CHARDEV) ? S_IFCHR : S_IFBLK;
-		if (mknod(fname, type | mode, makedev(major, minor)) < 0)
-			eprintf("mknod %s:", fname);
-		break;
 	case FIFO:
-		if ((mode = strtol(h->mode, &p, 8)) < 0 || *p != '\0')
-			eprintf("strtol %s: invalid mode\n", h->mode);
-		if (mknod(fname, S_IFIFO | mode, 0) < 0)
-			eprintf("mknod %s:", fname);
-		break;
+		/* Two of Hearts: there is no mknod. */
+		weprintf("%s is a device or a pipe, and can't be made\n", fname);
+		recurse_status = 1;
+		return 0;
 	default:
 		eprintf("unsupported tar-filetype %c\n", h->type);
 	}
@@ -657,6 +664,9 @@ main(int argc, char *argv[])
 	default:
 		usage();
 	}
+
+	if (filtertool)
+		finishfilter(mode);
 
 	return recurse_status;
 }

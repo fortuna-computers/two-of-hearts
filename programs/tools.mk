@@ -3,11 +3,11 @@
 
 # From third_party/sbase: each is the file of the same name, but for install, which is xinstall.c.
 SBASE := third_party/sbase
-SBASE_TOOLS := basename cal cat chmod cksum cmp cols comm cut date dc dd dirname du echo ed env expand expr false fold \
-               grep head hostname install join kill ln logger logname ls md5sum mkdir mktemp nice nl nohup od paste \
-               pathchk printenv printf pwd readlink renice rev rm rmdir sed seq sha1sum sha256sum sha512sum sleep sort \
-               split sponge strings sync tail tee test touch tr true tsort tty uname unexpand uniq unlink uudecode \
-               uuencode wc which whoami yes
+SBASE_TOOLS := basename bc cal cat chmod cksum cmp cols comm cp cut date dc dd dirname du echo ed env expand expr \
+               false find fold getconf grep head hostname install join kill ln logger logname ls md5sum mkdir mktemp \
+               mv nice nl nohup od paste pathchk printenv printf pwd readlink renice rev rm rmdir sed seq setsid \
+               sha1sum sha256sum sha512sum sleep sort split sponge strings sync tail tar tee test time touch tr true \
+               tsort tty uname unexpand uniq unlink uudecode uuencode wc which whoami xargs yes
 sbase-file = $(SBASE)/$(if $(filter install,$(1)),xinstall,$(1)).c
 # What they share. In an archive, so that each has only what it uses.
 SBASE_SHARED_FILES := $(wildcard $(SBASE)/libutil/*.c $(SBASE)/libutf/*.c)
@@ -15,6 +15,9 @@ SBASE_SHARED_FILES := $(wildcard $(SBASE)/libutil/*.c $(SBASE)/libutf/*.c)
 # The names as its own Makefile has them. Others' code isn't written for our warnings.
 SBASE_CFLAGS := -w -D_DEFAULT_SOURCE -D_NETBSD_SOURCE -D_BSD_SOURCE -D_XOPEN_SOURCE=700 -D_FILE_OFFSET_BITS=64 \
                 -ffunction-sections -fdata-sections -include programs/tools/port.h
+
+# What bc reads with -l. The tools for the PC's Linux read it where it is.
+BC_LIBRARY := $(SBASE)/bc.library
 
 # All of them. The images of the board, of the emulator and of the tests have these.
 TOOL_NAMES := $(SBASE_TOOLS)

@@ -23,6 +23,23 @@ int cp_vflag  = 0;
 int cp_status = 0;
 int cp_follow;
 
+/* Two of Hearts: the folder that the first level makes. When it is found again among what is copied, a folder is
+ * being copied into itself, which upstream does until the path is too long. */
+static dev_t madedev;
+static ino_t madeino;
+
+static void __attribute__((noinline))
+rememberfolder(const char *path)
+{
+	struct stat st;
+
+	madeino = 0;
+	if (stat(path, &st) == 0) {
+		madedev = st.st_dev;
+		madeino = st.st_ino;
+	}
+}
+
 int
 cp(const char *s1, const char *s2, int depth)
 {
@@ -32,7 +49,8 @@ cp(const char *s1, const char *s2, int depth)
 	struct stat st;
 	struct timespec times[2];
 	ssize_t r;
-	char target[PATH_MAX], ns1[PATH_MAX], ns2[PATH_MAX];
+	/* Two of Hearts: not on the stack, which has 64 KB for all the levels of folders. */
+	char *target, *ns1, *ns2;
 
 	if (cp_follow == 'P' || (cp_follow == 'H' && depth))
 		flags |= AT_SYMLINK_NOFOLLOW;
@@ -52,21 +70,30 @@ cp(const char *s1, const char *s2, int depth)
 		printf("%s -> %s\n", s1, s2);
 
 	if (S_ISLNK(st.st_mode)) {
-		if ((r = readlink(s1, target, sizeof(target) - 1)) >= 0) {
+		target = emalloc(PATH_MAX);
+		if ((r = readlink(s1, target, PATH_MAX - 1)) >= 0) {
 			target[r] = '\0';
 			if (cp_fflag && unlink(s2) < 0 && errno != ENOENT) {
 				weprintf("unlink %s:", s2);
 				cp_status = 1;
+				free(target);
 				return 0;
 			} else if (symlink(target, s2) < 0) {
 				weprintf("symlink %s -> %s:", s2, target);
 				cp_status = 1;
+				free(target);
 				return 0;
 			}
 		}
+		free(target);
 	} else if (S_ISDIR(st.st_mode)) {
 		if (!cp_rflag) {
 			weprintf("%s is a directory\n", s1);
+			cp_status = 1;
+			return 0;
+		}
+		if (depth && madeino && st.st_ino == madeino && st.st_dev == madedev) {
+			weprintf("%s: a folder can't be copied into itself\n", s1);
 			cp_status = 1;
 			return 0;
 		}
@@ -82,35 +109,37 @@ cp(const char *s1, const char *s2, int depth)
 			return 0;
 		}
 
+		if (!depth)
+			rememberfolder(s2);
+
+		ns1 = emalloc(PATH_MAX);
+		ns2 = emalloc(PATH_MAX);
 		while ((d = readdir(dp))) {
 			if (!strcmp(d->d_name, ".") || !strcmp(d->d_name, ".."))
 				continue;
 
-			estrlcpy(ns1, s1, sizeof(ns1));
+			estrlcpy(ns1, s1, PATH_MAX);
 			if (s1[strlen(s1) - 1] != '/')
-				estrlcat(ns1, "/", sizeof(ns1));
-			estrlcat(ns1, d->d_name, sizeof(ns1));
+				estrlcat(ns1, "/", PATH_MAX);
+			estrlcat(ns1, d->d_name, PATH_MAX);
 
-			estrlcpy(ns2, s2, sizeof(ns2));
+			estrlcpy(ns2, s2, PATH_MAX);
 			if (s2[strlen(s2) - 1] != '/')
-				estrlcat(ns2, "/", sizeof(ns2));
-			estrlcat(ns2, d->d_name, sizeof(ns2));
+				estrlcat(ns2, "/", PATH_MAX);
+			estrlcat(ns2, d->d_name, PATH_MAX);
 
 			fnck(ns1, ns2, cp, depth + 1);
 		}
 
+		free(ns1);
+		free(ns2);
 		closedir(dp);
 	} else if (cp_aflag && (S_ISBLK(st.st_mode) || S_ISCHR(st.st_mode) ||
 	           S_ISSOCK(st.st_mode) || S_ISFIFO(st.st_mode))) {
-		if (cp_fflag && unlink(s2) < 0 && errno != ENOENT) {
-			weprintf("unlink %s:", s2);
-			cp_status = 1;
-			return 0;
-		} else if (mknod(s2, st.st_mode, st.st_rdev) < 0) {
-			weprintf("mknod %s:", s2);
-			cp_status = 1;
-			return 0;
-		}
+		/* Two of Hearts: there is no mknod. */
+		weprintf("%s is a device, a pipe or a socket, and can't be copied\n", s1);
+		cp_status = 1;
+		return 0;
 	} else {
 		if ((f1 = open(s1, O_RDONLY)) < 0) {
 			weprintf("open %s:", s1);

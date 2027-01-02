@@ -8,4 +8,9 @@
 #undef PATH_MAX
 #define PATH_MAX 1024
 
+/* What `bc -l` reads. Those for the PC's Linux have it from the Makefile. */
+#ifndef BC_LIBRARY
+#define BC_LIBRARY "/rom/lib/bc.library"
+#endif
+
 #endif

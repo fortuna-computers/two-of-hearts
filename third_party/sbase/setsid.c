@@ -29,17 +29,21 @@ main(int argc, char *argv[])
 		usage();
 
 	if (fflag || getpgrp() == getpid()) {
-		switch (fork()) {
+		/* Two of Hearts: vfork, since there is no fork. The child goes on below, and this one returns
+		 * here when it has become cmd, or has ended. So the child must not call exit. */
+		switch (vfork()) {
 		case -1:
-			eprintf("fork:");
+			eprintf("vfork:");
 		case 0:
 			break;
 		default:
 			return 0;
 		}
 	}
-	if (setsid() < 0)
-		eprintf("setsid:");
+	if (setsid() < 0) {
+		weprintf("setsid:");
+		_exit(1);
+	}
 	execvp(argv[0], argv);
 	savederrno = errno;
 	weprintf("execvp %s:", argv[0]);

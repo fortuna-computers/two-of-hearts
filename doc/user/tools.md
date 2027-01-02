@@ -19,6 +19,11 @@ option shows the usage.
 - [Comparing and checking](#comparing-and-checking)
 - [Calculating and conditions](#calculating-and-conditions)
 - [Programs and the computer](#programs-and-the-computer)
+- [Colors of ls](#colors-of-ls)
+- [Finding, and running](#finding-and-running)
+- [Archives](#archives)
+- [bc](#bc)
+- [Deep folders](#deep-folders)
 - [What is different here](#what-is-different-here)
 
 Without a FILE, or with `-` as one, those that read texts read their input. They end with 0 if all went well. `grep`, `cmp`
@@ -30,14 +35,17 @@ and `test` give 1 for "no" and 2 for an error. Texts are UTF-8.
 |---|---|---|
 | `basename` | the last part of a path, without the SUFFIX | `basename PATH [SUFFIX]` |
 | `chmod` | changes who may write and run a file ([only two marks](#what-is-different-here)) | `chmod [-R] MODE FILE...` |
+| `cp` | copies files, and with `-r` [folders](#deep-folders) | `cp [-afipv] [-R [-H \| -L \| -P]] SOURCE... DEST` |
 | `dd` | copies in blocks, and converts | `dd [if=FILE] [of=FILE] [bs=N] [count=N] [skip=N] [seek=N] [conv=LIST]` |
 | `dirname` | a path without its last part | `dirname PATH` |
 | `du` | how much room files and folders take | `du [-a \| -s] [-d DEPTH] [-h] [-k] [-H \| -L \| -P] [-x] [FILE...]` |
+| `find` | finds files in folders by name, type, size or date, and runs programs on them ([examples](#finding-and-running)) | `find [-H \| -L] PATH... [EXPRESSION]` |
 | `install` | copies, with the mode, and makes folders | `install [-m MODE] [-D] SOURCE... DEST`, `install [-m MODE] -t DEST SOURCE...`, `install [-m MODE] -d DIR...` |
 | `ln` | makes links: always with `-s` here | `ln [-f] -s TARGET [NAME]`, `ln [-f] -s TARGET... DIR` |
-| `ls` | lists folders, a name in each line | `ls [-1AacdFfHhiLlnpqRrtUu] [FILE...]` |
+| `ls` | lists folders, a name in each line, [with colors](#colors-of-ls) | `ls [-1AacdFfHhiLlnpqRrtUu] [FILE...]` |
 | `mkdir` | makes folders | `mkdir [-p] [-m MODE] NAME...` |
 | `mktemp` | makes a file or a folder (`-d`) with a name that nobody has | `mktemp [-dqtu] [-p DIR] [TEMPLATE]` |
+| `mv` | moves or renames; to another card it copies, then removes | `mv [-f] SOURCE... DEST` |
 | `pathchk` | whether a path could be used | `pathchk [-pP] PATH...` |
 | `pwd` | the current folder | `pwd [-L \| -P]` |
 | `readlink` | where a link leads | `readlink [-f] [-n] PATH` |
@@ -45,6 +53,7 @@ and `test` give 1 for "no" and 2 for an error. Texts are UTF-8.
 | `rmdir` | removes empty folders | `rmdir [-p] DIR...` |
 | `split` | cuts a file into several | `split [-a N] [-b SIZE \| -l LINES] [-d] [FILE [PREFIX]]` |
 | `sync` | does [nothing](#what-is-different-here) | `sync` |
+| `tar` | joins files and folders in one [archive](#archives), lists it, and takes them out | `tar c [-C DIR] [-f FILE] [-h] [-v] PATH...`, `tar x\|t [-C DIR] [-f FILE] [-m] [-v] [FILE...]` |
 | `touch` | makes a file, or changes its date | `touch [-acm] [-d TIME \| -r FILE \| -t TIME \| -T SECONDS] FILE...` |
 | `unlink` | removes one file | `unlink FILE` |
 | `which` | where a program is | `which [-a] NAME...` |
@@ -90,6 +99,7 @@ and `test` give 1 for "no" and 2 for an error. Texts are UTF-8.
 
 | Tool | | Usage |
 |---|---|---|
+| `bc` | a calculator that one writes to as in mathematics, with as many digits as one wants ([more](#bc)) | `bc [-cdls] [-p DC] [FILE...]` |
 | `cal` | a calendar | `cal [-1 \| -3 \| -y \| -n N] [-s \| -m \| -f DAY] [-c COLUMNS] [[MONTH] YEAR]` |
 | `dc` | a calculator with a stack and as many digits as one wants | `dc [-i] [FILE...]` |
 | `expr` | calculates, compares and takes texts apart | `expr EXPRESSION` |
@@ -104,6 +114,7 @@ and `test` give 1 for "no" and 2 for an error. Texts are UTF-8.
 | `date` | the date, and sets it | `date [-u] [-d SECONDS] [+FORMAT \| MMDDhhmm[[CC]YY]]` |
 | `echo` | writes its arguments | `echo [-n] [TEXT...]` |
 | `env` | starts a program with other variables, or shows them | `env [-i] [-u NAME]... [NAME=VALUE]... [PROGRAM [ARG...]]` |
+| `getconf` | a limit of the system, such as `PATH_MAX /` | `getconf NAME [PATH]` |
 | `hostname` | the computer's name | `hostname` |
 | `kill` | sends a signal to programs, by their numbers | `kill [-s NAME \| -N \| -NAME] NUMBER...`, `kill -l [N]` |
 | `logger` | writes a line in [the log](pc-link.md#log) | `logger [-is] [-p PRIORITY] [-t TAG] [MESSAGE...]` |
@@ -112,13 +123,83 @@ and `test` give 1 for "no" and 2 for an error. Texts are UTF-8.
 | `nohup` | starts a program that goes on when the terminal closes | `nohup PROGRAM [ARG...]` |
 | `printenv` | variables | `printenv [NAME...]` |
 | `printf` | writes by a format | `printf FORMAT [ARG...]` |
+| `setsid` | starts a program in a group of its own, and doesn't wait for it | `setsid [-f] PROGRAM [ARG...]` |
 | `sleep` | waits | `sleep SECONDS` |
+| `time` | runs a program, and says how long it took | `time [-p] PROGRAM [ARG...]` |
 | `tty` | the terminal of its input | `tty` |
 | `uname` | the system | `uname [-amnrsv]` |
+| `xargs` | runs a program with the words that it reads as arguments ([examples](#finding-and-running)) | `xargs [-0prtx] [-E END] [-I TEXT] [-n N] [-P N] [-s BYTES] [PROGRAM [ARG...]]` |
 | `yes` | writes the same line until somebody ends it | `yes [TEXT]` |
+
+## Colors of ls
+
+In a terminal, folders are blue, links cyan and programs green. In a pipe or a file there are no colors, nor with
+`NO_COLOR` set, as in `env NO_COLOR=1 ls`. They take time on a card, since each file must be looked at: 1.1 s for 100 files,
+and 0.3 without them.
+
+## Finding, and running
+
+```sh
+find /sd/music -name '*.mp3'                     # in all the folders below
+find . -type f -newer notes.txt                  # files changed after this one
+find . -name .git -prune -o -type f -print       # but not those in folders called .git
+find . -name '*.txt' -exec grep -l music {} ';'  # a grep for each file
+find . -name '*.txt' -exec grep -l music {} +    # as few greps as possible
+find . -name '*.txt' -print0 | xargs -0 wc -l    # the same by xargs, also with spaces in the names
+seq 9 | xargs -n 3 echo                          # three in each line
+ls | grep wav | xargs -I @ cp @ /sd/old/@        # @ is the name
+```
+
+A program gets at most 16 KB of arguments and variables together, so with many names `xargs` and `-exec ... +` start it
+several times.
+
+`xargs` ends with 123 if a program failed, 124 if one gave 255, 125 if one was stopped, 126 if it can't be run, and 127 if
+it isn't there.
+
+## Archives
+
+```sh
+tar cf songs.tar songs      # makes it
+tar tf songs.tar            # lists it
+tar xf songs.tar -C /sd/old # takes all out there
+tar xf songs.tar songs/one.mp3
+```
+
+The archives are those of other systems, both ways. What is different:
+
+- A name may have up to 1,023 bytes, and the target of a link 99: a longer one is cut.
+- Devices and pipes in an archive are left out, with an error, and the rest comes out.
+- A hard link in it, which our cards don't have, ends `tar` with an error.
+- `-z` and the other letters for compressed archives need the program of that name, such as `gzip`, which isn't there yet.
+
+## bc
+
+```sh
+echo '2^200' | bc
+echo 'scale=20; 1/7' | bc
+echo '4*a(1)' | bc -l       # with s, c, a, l, e and j: sine, cosine, arctangent, logarithm, exponential, Bessel
+```
+
+Without `-l`, `scale`, the number of digits after the point, is 0 at first. Names have one letter, but with `-s`. It
+translates what it reads for [`dc`](#calculating-and-conditions), which does the calculating: `-c` shows the
+translation. `bc` ends with 1 after a mistake in what it read; a division by zero only says so.
+
+## Deep folders
+
+100 folders inside each other work in all the tools. With more, those that go into folders may run out of their stack of
+64 KB, and end as a [crash](../internals/process.md): on the Nano `du`, `rm -r` and `tar` did at 200, and `cp -r`, `find` and
+`ls -R` still worked. What was removed or copied until then stays so. To remove deeper ones, move a folder from the
+middle out of it with `mv` first, and remove both.
+
+On a card, 100 inside each other take `cp -r` and `rm -r` some 80 s each, since each path is followed from its start.
 
 ## What is different here
 
+- **`time`** knows only the real time: `user` and `sys` are always 0. It takes a program, not a whole pipe.
+- **`cp -p`** keeps the date, and the two marks that `chmod` changes.
+- **`cp`** doesn't copy devices, pipes and sockets with `-a`: it is an error. Without `-a` or `-r` it reads them as files.
+- **`mv`** has no question before it writes over a file.
+- **`setsid`** makes a group, which Ctrl-C doesn't reach; there are no sessions.
 - **`sync`** saves nothing: each program saves its own files, when it closes them.
 - **`ln`** without `-s` is an error, since our cards have no hard links. With `-f` it has by then removed the file that was
   there.
@@ -133,6 +214,7 @@ What they lack, beside the GNU tools:
 - `ls` has no columns: `ls | cols` does it.
 - `od -x` and the other numbers have spaces in front and not zeros. `od` has no `-c`: `-t c` does it.
 - `date -d` and `touch -T` take seconds since 1970, and `touch -d` a date such as `2027-01-02T12:00:00`.
+- `find` has no `-maxdepth`, `-delete` or `-iname`.
 - `sleep` takes only whole seconds.
 - `tail` of several files, sent to a file, writes their names after the texts.
 
