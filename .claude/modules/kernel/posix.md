@@ -25,7 +25,7 @@ How it works: `doc/internals/c-library.md`.
 | `test/kernel/posix-programs.c`; `test/programs/posix-children.h`, `posix-programs.c`, `posix-vfork.c`, `posix-system.c` | The same for starting programs, in a test of its own: with `posix` it passed the board's 30 s |
 | `test/kernel/posix-signals.c`, `test/programs/posix-signals.c` | The same for signals, also a test of its own |
 | `test/kernel/posix-terminal.c`, `test/programs/posix-terminal.c`, `posix-terminal.py`, `test/user/posix.py` | The same for the terminal, whose other side the program asks to type; and a program that asks for a key under our shell |
-| `test/programs/posix-sh.c` | The small `/bin/sh` of the PC's tests, until the real shell |
+| `programs/sh/` | The first program on it, which `system` and `popen` start: `modules/apps/sh.md` |
 | `library/c/abort.c`, `assert.c` | In `res2h.1`: a crash, and the line before it |
 | `third_party/musl/src/math/`, `MATH` in `library/files.mk` | `math.1`: unchanged, with the files that each processor has of its own |
 | `third_party/musl/src/fenv/` | In `core.1`: the marks and the rounding of each processor, which `math.1` asks |

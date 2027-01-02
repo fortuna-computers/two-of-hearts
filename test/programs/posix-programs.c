@@ -592,17 +592,14 @@ static int text_program(void)
 {
     char *const args[] = { "x", "say", NULL };
 
-    /* Linux's posix_spawnp doesn't give it to the shell, as its execvp does. Ours has none yet, or the tests' one. */
+    /* Linux's posix_spawnp doesn't give it to the shell, as its execvp does. */
     make_text("/tmp/text", "exit 3\n", 0755);
     MUST(setenv("PATH", "/tmp", 1) == 0);
 
     pid_t started;
     const int error = posix_spawnp(&started, "text", NULL, NULL, args, environ);
 
-    if (access("/bin/sh", X_OK) < 0)
-        MUST(error == ENOENT);
-    else
-        MUST(error == 0 && strcmp(end_of(started), "result 2") == 0); /* the small one can't do files */
+    MUST(error == 0 && strcmp(end_of(started), "result 3") == 0);
     MUST(posix_spawn(&started, "/tmp/text", NULL, NULL, args, environ) == ENOEXEC && unlink("/tmp/text") == 0);
 
     make_text("/tmp/text", "#!/usr/bin/env none\n", 0755);

@@ -4,7 +4,17 @@
 
 ## Code map
 
-Nothing is built yet. 11.7.1 begins the map, and 11.7.2 adds its files.
+How it behaves: `doc/user/sh.md`. The typing isn't there yet: 11.7.2 adds `sh_edit.*` and `sh_complete.*`, and what `sh.c` lost of it.
+
+| File | |
+|---|---|
+| `programs/sh/sh.c` | Its own commands, jobs, starting a pipeline, `-c`, scripts and its input. `interactive` is always false until 11.7.2; `run_rc` waits for it |
+| `programs/sh/sh.h` | The limits, and what the next two do |
+| `programs/sh/sh_parse.c`, `sh_expand.c` | A line into pipelines; `$` and quotes, `NAME=value`, the prompt |
+| `programs/sh/sh_alias.c`, `sh_alias.h` | Aliases |
+| `test/pc/sh-parts.c` | Ace's tests of these parts, alone |
+| `test/user/sh.py` | The program, on both |
+| `test/programs/posix-echo.c`, `posix-cat.c` | What the tests run, until the coreutils |
 
 ## Decisions
 

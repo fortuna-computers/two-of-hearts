@@ -166,7 +166,8 @@ LIBRARIES_posix-signals  := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-terminal := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-vfork    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-system   := posix.1 core.1 base2h.1 res2h.1
-LIBRARIES_posix-sh       := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-echo     := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-cat      := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
@@ -318,15 +319,19 @@ LIBRARIES_init := core.1 base2h.1 res2h.1
 LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1
 LIBRARIES_terminal := core.1 base2h.1 res2h.1
 LIBRARIES_shell    := core.1 base2h.1 res2h.1
+LIBRARIES_sh       := posix.1 core.1 base2h.1 res2h.1
 
 ROM_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                      -iquote kernel -iquote library
+
+# A ported program, with posix.1, sees all that musl's headers have.
+ported = $(filter posix.1,$(LIBRARIES_$(1)))
 
 # $(eval $(call rom-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,PROGRAM,AFTER THE FILES)): FOLDER/bin/PROGRAM.
 define rom-program-rules
 $(1)/bin/objects/$(5)/%.o: programs/$(5)/%.c Makefile | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
 	@mkdir -p $$(@D)
-	$(3) $$(ROM_PROGRAM_CFLAGS) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+	$(3) $$(ROM_PROGRAM_CFLAGS) $(if $(call ported,$(5)),$$(ALL_OF_MUSL)) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
 
 $(1)/bin/$(5): $(patsubst programs/%.c,$(1)/bin/objects/%.o,$(wildcard programs/$(5)/*.c)) $(1)/bin/objects/c-start.o $(LIBRARIES_$(5):%=$(1)/lib/%)
 	$(3) $$(PROGRAM_LDFLAGS) $(4) -o $$@ $$(filter %.o,$$^) -L$(1)/lib $$(foreach name,$$(LIBRARIES_$(5)),$$(call library-flags,$$(name))) $(6)
@@ -426,9 +431,9 @@ SCRIPTS  := test/pc/log.sh test/pc/emulator.sh test/pc/screenshot.sh test/pc/win
             test/pc/rom.sh test/pc/init.py test/pc/pc-link.py test/pc/pc-link-tool.sh test/pc/pc-link-files.py \
             test/pc/pc-link-run.sh test/pc/database-text.py test/pc/c-library.sh \
             test/pc/library-names.sh test/pc/c-library-names.sh
-# The terminal's core, and the shell's reading of a line and its typing, alone, with the PC's own C library: no kernel, and GCC's checks
+# The terminal's core, the shell's reading of a line and its typing, and what `sh` does with a line, alone, with the PC's own C library: no kernel, and GCC's checks
 # of memory.
-ALONE    := $(BUILD)/test/pc/terminal $(BUILD)/test/pc/shell-words $(BUILD)/test/pc/shell-typing
+ALONE    := $(BUILD)/test/pc/terminal $(BUILD)/test/pc/shell-words $(BUILD)/test/pc/shell-typing $(BUILD)/test/pc/sh-parts
 # Only with the small LIMITS. Run by test/small/memory.sh.
 MEASURED := $(BUILD)/test/small/memory
 KERNEL_WITHOUT_MAIN := $(filter-out $(BUILD)/kernel/main.o,$(KERNEL))
@@ -490,11 +495,11 @@ $(BUILD)/rom.img: $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
 	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) $(call add-tables,$(ICONV_TABLES)) rom $@
 
 # The tests' own. iconv doesn't find hkscs, until test/kernel/c-text.c puts it on the card.
-# It has a small /bin/sh, until the real one (11.7).
-$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(BUILD)/test/programs/posix-sh.prog $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
+# It has small echo and cat, for what the tests run with /bin/sh, until the coreutils (11.8).
+$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(BUILD)/test/programs/posix-echo.prog $(BUILD)/test/programs/posix-cat.prog $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
 	@mkdir -p $(@D)
 	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) $(call add-tables,$(filter-out hkscs,$(ICONV_TABLES))) \
-	    --add bin/sh=$(BUILD)/test/programs/posix-sh.prog --add lib/hkscs=$(BUILD)/iconv/hkscs --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
+	    --add bin/echo=$(BUILD)/test/programs/posix-echo.prog --add bin/cat=$(BUILD)/test/programs/posix-cat.prog --add lib/hkscs=$(BUILD)/iconv/hkscs --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
 
 # Written with the image. The test checks that it has the image it was built for.
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
@@ -536,6 +541,8 @@ $(BUILD)/test/pc/terminal: ALONE_LDFLAGS := -Wl,--wrap=malloc,--wrap=calloc
 $(BUILD)/test/pc/shell-words: $(call alone-objects,test/pc/shell-words.c programs/shell/words.c)
 $(BUILD)/test/pc/shell-typing: $(call alone-objects,test/pc/shell-typing.c $(SHELL_TYPING_FILES))
 $(BUILD)/alone/test/pc/shell-typing.o $(BUILD)/alone/kshell/%.o: CFLAGS += $(SHELL_INCLUDES)
+$(BUILD)/test/pc/sh-parts: $(call alone-objects,test/pc/sh-parts.c $(wildcard programs/sh/sh_*.c))
+$(BUILD)/alone/test/pc/sh-parts.o $(BUILD)/alone/programs/sh/%.o: CFLAGS += -D_GNU_SOURCE
 $(ALONE):
 	@mkdir -p $(@D)
 	$(CC) $(ALONE_CHECKS) $(ALONE_LDFLAGS) -o $@ $^

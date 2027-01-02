@@ -124,7 +124,8 @@ Nano.
   script's path and the script's arguments. A script may be started by another, 4 in all, and then `ELOOP`.
 - There is no `/usr`, so the library itself does `#!/usr/bin/env lua`: it looks for `lua` in the `PATH` that the child gets.
 - A file that is neither is `ENOEXEC`, but the four functions above give it to `/bin/sh`.
-- A program without one of its libraries is `ENOENT`, and the log names the library.
+- A program without one of its libraries is `ENOENT`, and so is a script whose first line names a program that isn't there. The log
+  names what is missing.
 
 **`posix_spawn`** does its actions on a copy of the table of descriptors, in order, so nothing changes here, nor for other
 threads. Of the attributes only `POSIX_SPAWN_SETPGROUP` and `POSIX_SPAWN_SETSID` do something, a
@@ -154,8 +155,7 @@ if (child == 0) {
 
 `fork` can't exist: it needs memory at the same addresses twice.
 
-**`system` and `popen`** need `/bin/sh`, which comes with 11.7. Without it `system` gives the status of a 127, `system(NULL)`
-is 0, and `popen` fails with `ENOENT`.
+**`system` and `popen`** start [`/bin/sh`](../user/sh.md), which is always there.
 
 On the Nano `posix_spawn` with `waitpid` takes 48 ms for a small program with this library, and `b2h_process_start` with
 `b2h_process_wait` 43 ms for the same one, both the average of 10. 3 ms of the difference are those 32 ms, once.
@@ -430,8 +430,8 @@ So the Nano is compared too. `test/programs/posix-compare.h` has what they use:
 - Nothing that changes from run to run may be in a line, such as the number of a program or a time.
 - What Linux can't tell, such as what was handed over as `3`, has a letter as its argument, and runs only on our system.
 - Those that start programs also have `posix-children.h`: the program is its own child, by a link `child`.
-- The PC's tests have a small `/bin/sh` in their `/rom`, `posix-sh.c`; the board has none yet, so there `posix-system.c` only checks
-  what happens without it.
+- `posix-system.c` runs our [`/bin/sh`](../user/sh.md), and compares it with Linux's. `echo` and `cat` are the small `posix-echo.c` and
+  `posix-cat.c`, until there are real ones: in the `/rom` of the PC's tests, and for the board in `/tmp/bin`.
 - `posix-terminal.c` runs in a terminal, and asks its other side to type and to change the size. On Linux that is
   `posix-terminal.py`, for which the `Makefile` has `ON_LINUX_posix-terminal`; on our system, `test/kernel/posix-terminal.c`.
 - A new program needs only its line in the `Makefile`, such as

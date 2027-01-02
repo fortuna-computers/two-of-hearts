@@ -12,6 +12,7 @@ When it is turned on it opens [the shell](user/shell.md): type `help`.
   - [play](user/play.md)
   - [terminal](user/terminal.md)
   - [shell](user/shell.md)
+  - [sh](user/sh.md)
   - [PC tool](user/pc-link.md)
   - [Two of Hearts API calls](user/api.md)
 - [Developer documentation](developer/README.md): how to write programs, and the reference of our libraries

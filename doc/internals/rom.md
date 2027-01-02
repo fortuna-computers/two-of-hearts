@@ -33,11 +33,14 @@ On the Nano it is in [a partition of the flash](nano.md#the-flash), which has ro
 
 ## The programs
 
-`/rom/bin` has the system's programs, such as [`init`](init.md), [`play`](../user/play.md), [`terminal`](../user/terminal.md) and [`shell`](../user/shell.md), without an ending in their names. Each folder
+`/rom/bin` has the system's programs, such as [`init`](init.md), [`play`](../user/play.md), [`terminal`](../user/terminal.md), [`shell`](../user/shell.md) and [`sh`](../user/sh.md), without an ending in their names. Each folder
 of `programs/` is one, `programs/play/`, with all its `.c` files. To add another:
 
 1. Put its files in a new folder.
 2. Name [the libraries](c-library.md#the-libraries) that it uses in the `Makefile`: `LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1`.
+
+A program that names `posix.1`, as `sh` does, is a [ported one](posix.md#a-program-that-uses-it), and sees all that is in
+musl's headers.
 
 One with [the terminal's core](../developer/terminal.md#using-it) inside is also named in `terminal-rules` of the
 `Makefile`, as `terminal` is. `shell` has files of [kshell](kernel-kshell.md) inside, which `SHELL_KSHELL_FILES` names, and `init` has the shell's `words.c`.

@@ -176,12 +176,6 @@
       designed: true
       design: .claude/modules/apps/sh.md
       subtasks:
-        - id: "11.7.1"
-          title: "`sh -c`, scripts, and commands from a pipe"
-          planned: true
-          model: opus
-          needs: ["8.2.4", "8.3.1"]
-          conflicts_with: ["7.30.2", "11.3"]
         - id: "11.7.2"
           title: "`sh` in a terminal: the prompt, editing the line, Tab, jobs and `.shrc`"
           planned: true

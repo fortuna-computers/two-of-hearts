@@ -1386,3 +1386,7 @@
   title: "`posix.1` begins, with what `sh` needs: files and folders, processes, signals, the terminal"
   parent: "8.3"
   done: 2027-01-01
+- id: "11.7.1"
+  title: "`sh -c`, scripts, and commands from a pipe"
+  parent: "11.7"
+  done: 2027-01-01

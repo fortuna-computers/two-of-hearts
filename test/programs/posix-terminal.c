@@ -742,7 +742,12 @@ int main(int argument_count, char **args)
         return child(argument_count, args);
 #ifndef ON_LINUX
     if (argument_count > 1 && args[1][0])
-        return args[1][0] == 'o' ? ours() : args[1][0] == 'k' ? ask_key() : times();
+        switch (args[1][0]) {
+        case 'o': return ours();
+        case 'k': return ask_key();
+        case 's': return system(args[2]); /* for test/user/sh.py */
+        default: return times();
+        }
 #endif
     return compare();
 }

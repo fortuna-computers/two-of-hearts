@@ -1,5 +1,5 @@
-/* system and popen of posix.1, compared with Linux, whose shell is a real one; ours is posix-sh.c, in the tests' image
- * of /rom. The board's image has none yet, so there only the letter 'n' runs: what happens without it. */
+/* system and popen of posix.1, and scripts, with our /bin/sh (programs/sh), compared with Linux and its own. `echo` and
+ * `cat` are posix-echo.c and posix-cat.c: in the tests' image of /rom, or for the board in /tmp/bin. */
 #ifndef ON_LINUX
 #include "posix-system-linux.h"
 #define ITSELF "/tmp/posix-system.prog"
@@ -29,7 +29,7 @@ static void commands(void)
     MUST(dup2(file, 1) == 1);
     SAY("echo: %s", status_text(system("echo a  b")));
     MUST(dup2(old, 1) == 1 && close(old) == 0 && close(file) == 0);
-    SAY_OURS("a  b|", "%s", text_of("out")); /* a real shell takes one of the spaces away */
+    SAY("%s", text_of("out"));
     MUST(unlink("out") == 0);
     CALL(wait(NULL));
 }
@@ -78,32 +78,42 @@ static void pipes(void)
     SAY("the next number: %d", dup(0));
 }
 
+/* The shell as the program of a script, and for a text that names none. */
+static void scripts(void)
+{
+    char *const args[] = { "./text", "a b", "c", NULL };
+    const int old = dup(1), out = open("out", O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0644);
+
+    MUST(dup2(out, 1) == 1 && close(out) == 0);
+    make_text("script", "#!/bin/sh\necho $0 $2 $#\nexit 4\necho never\n", 0755);
+    SAY("a script: %s", status_text(system("./script 'a b' c")));
+    make_text("text", "echo $1 $#\nexit 5\n", 0755);
+
+    const pid_t child = vfork();
+
+    if (child == 0) {
+        execvp(args[0], args);
+        _exit(99);
+    }
+    SAY("a text: %s", end_of(child));
+    MUST(dup2(old, 1) == 1 && close(old) == 0);
+    SAY("written: %s", text_of("out"));
+    MUST(unlink("out") == 0 && unlink("script") == 0 && unlink("text") == 0);
+}
+
 static int compare(void)
 {
+#ifndef ON_LINUX
+    MUST(setenv("PATH", "/rom/bin:/tmp/bin", 1) == 0);
+#endif
     compare_begin();
     commands();
     pipes();
+    scripts();
     return compare_end();
 }
 
-#ifndef ON_LINUX
-static int without_shell(void)
+int main(void)
 {
-    if (access("/bin/sh", F_OK) == 0)
-        return 0;
-    MUST(system(NULL) == 0 && strcmp(status_text(system("exit 0")), "result 127") == 0);
-    MUST(popen("exit 0", "r") == NULL && errno == ENOENT && popen("exit 0", "w") == NULL && dup(0) == 3);
-    return 0;
-}
-#endif
-
-int main(int count, char **args)
-{
-#ifndef ON_LINUX
-    if (count > 1 && args[1][0] == 'n')
-        return without_shell();
-#endif
-    (void)count;
-    (void)args;
     return compare();
 }

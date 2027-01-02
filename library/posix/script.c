@@ -1,6 +1,8 @@
 /* posix.1: which file is started: names looked for in PATH, and scripts, whose first line names a program. */
 #include "start.h"
+#include "../base2h/log.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -140,6 +142,18 @@ static void add_args(ProgramFile *file, const char *first, const char *second, c
         file->args[1] = second;
 }
 
+/* The error is the same as for a file that isn't there, so the log says which of the two it was. */
+static int tell_missing(const char *script, const char *program, int error)
+{
+    char text[200];
+
+    if (error == ENOENT) {
+        snprintf(text, sizeof text, "cannot start %.80s: no program %.80s, which its first line names", script, program);
+        b2h_log(text);
+    }
+    return error;
+}
+
 /* The script at `path` becomes the program of its first line, at *path, with more arguments. */
 static int follow_script(const StartPlan *plan, ProgramFile *file, char *line, char **path)
 {
@@ -157,7 +171,7 @@ static int follow_script(const StartPlan *plan, ProgramFile *file, char *line, c
         argument = NULL;
         error = find_in_folders(name, path_of(plan->env), &program);
         if (error)
-            return error;
+            return tell_missing(script, name, error);
         keep(file, program);
     }
     add_args(file, name, argument, script);
@@ -191,6 +205,8 @@ int find_program_file(const StartPlan *plan, ProgramFile *file)
 
     if (!path || !full)
         return ENOMEM;
+    const char *script = NULL; /* the one that names `path` */
+
     for (int scripts = 0;; scripts++) {
         char *line = keep(file, malloc(LINE_SIZE + 1));
 
@@ -202,11 +218,12 @@ int find_program_file(const StartPlan *plan, ProgramFile *file)
         if (!error)
             error = read_start(full, line);
         if (error)
-            return error;
+            return script ? tell_missing(script, path, error) : error;
         if (strncmp(line, "#!", 2) != 0)
             break;
         if (scripts == SCRIPTS_MOST)
             return ELOOP;
+        script = path;
         error = follow_script(plan, file, line, &path);
         if (error)
             return error;
