@@ -79,6 +79,11 @@ All are built: `doc/internals/calls.md`, `process.md`. The pointer that `thread_
 
 ## Decisions
 
+- **2027-01-01, A thread on a stack that the program gives, as built (7.36).** (Claude.) Why it exists is in `posix.md`, "`pthread_create` gives its thread the stack (8.3.3, 7.36)".
+  - On the Nano an address in such a stack is checked as any other memory of the program. Why: it may be in a mapped block that another thread closes, and the kernel would then write to memory that isn't the program's.
+  - `code_stack_has` is false for it, so the platform decides whether a thread waits at its end for the calls of others. Why: on the PC the thread has another stack, which does go away.
+  - A fault with `sp` below it is a `stack overflow`; with `sp` above it, not. Nothing looks at each call.
+  - The memory is filled first, so that `stack_used` is known: 0.085 ms for 64 KB.
 - **2026-12-31, The libraries of a program, as built (8.5.3).** (Claude.) What was decided before is in `posix.md`, "Libraries are in `/rom/lib`, then `/sd/lib` (8.5)" and those after it.
   - `CodeFile` has a second name, `path`. Why: a library can be named `core.1` by one file and `/sd/lib/core.1` by another, and the loader, which compares names, must see one library.
   - The user tests start the emulator with an empty card. Why: `/sd/lib` needs one. On the Nano `user/programs` writes `user-test.1` to the user's card, and removes it.
