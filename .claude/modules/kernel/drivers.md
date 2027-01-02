@@ -232,7 +232,7 @@ What all drivers share, and the interface of each device type. What it does: `do
   - `nvs_flash_init` isn't needed.
   - Measured: the C6 and `wifi` take 94.7 KB of internal RAM, which leaves 262 KB in the test; joining takes none, and three restarts of `c6` lose none. Joined in 2.9 s, an address in 3.9. The OS's program takes 1,700,576 bytes of its 2 MB.
 - **2026-12-31, How the network's speed is measured (5.10.5).** (Claude's.)
-  - By hand, with a mark of its own, `by-hand`. Why: it takes a minute and checks no speed, and with `skip` the board's build would leave it out.
+  - By hand, with a mark of its own, `by-hand`. Why: it takes a minute and checks no speed, and without a mark the board's build would leave it out.
   - One thread in the test does everything, woken by each event. Why: the calls never wait, so a second thread would only add a lock.
 - **2027-01-01, Packets that arrived over Wi-Fi are copied to the PSRAM (`CONFIG_LWIP_L2_TO_L3_COPY`).** (Andre.) Why: `esp_hosted` leaves each in the internal RAM until the program reads it, 69 KB for a full connection, and with three the C6 fell silent and the network was gone. Now three take nothing. The cost: one more copy, which three runs each way didn't show in the speed (numbers in `reports/5.10.5.md`). Ethernet wasn't looked into.
 - **2027-01-01, The computer's name on the Nano (7.15.10).** (Claude's.)
