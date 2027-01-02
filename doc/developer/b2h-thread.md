@@ -34,7 +34,7 @@ Taking a lock, giving it back and closing it are functions of [res2h.h](res2h.md
 - A program that has waited for a child, or reads its signals, doesn't see "stop" while it waits for a thread, but only
   [when it next waits for a child or reads them](b2h-process.md#waiting-for-the-children).
 - Each thread has a stack of 64 KB and its own `errno`.
-- **A lock takes time**: on the Nano about 79 us to take it and give it back. Take it once for a whole step, not for each
+- **A lock takes time**: on the Nano about 53 us to take it and give it back. Take it once for a whole step, not for each
   number that is added.
 
 ## b2h_thread_start

@@ -1422,3 +1422,7 @@
   title: "`posix.1`: the `at` functions, dates, free space, `pread`, and a `stat` with one search"
   parent: "8.3.2"
   done: 2027-01-01
+- id: "7.37"
+  title: "Why `res_lock` with `res_unlock` takes 79 us on the Nano: measure it, and take out what is easy"
+  parent: "7"
+  done: 2027-01-01

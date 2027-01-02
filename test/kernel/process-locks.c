@@ -43,10 +43,12 @@ typedef struct {
     uint32_t limit_ms;
     Error error;
     int place; /* the how manieth got it */
+    bool keeps; /* until let_go */
     atomic_bool over;
 } Waiting;
 
 static atomic_int got_it;
+static atomic_bool let_go;
 
 static void wait_for_it(void *arg)
 {
@@ -56,6 +58,8 @@ static void wait_for_it(void *arg)
     w->error = resource_lock(&own, w->open, "", w->limit_ms, &died);
     if (w->error == OK) {
         w->place = atomic_fetch_add(&got_it, 1);
+        while (w->keeps && !atomic_load(&let_go))
+            thread_sleep(1);
         CHECK(!died && resource_unlock(w->open) == OK);
     }
     atomic_store(&w->over, true);
@@ -92,6 +96,50 @@ static void test_order(void)
     WAIT_SOON(atomic_load(&waiting[0].over));
     CHECK(waiting[0].error == ERROR_TIME_LIMIT && resource_unlock(open) == OK);
     resolver_close(open);
+}
+
+/* Who gives it back and wants it again at once comes after one that waited, also if that one hasn't run yet. */
+static void test_again_at_once(void)
+{
+    static Waiting waiting;
+    OpenResource *open = open_thing(FILE_PATH);
+    bool died;
+
+    for (int i = 0; i < 20; i++) {
+        atomic_store(&let_go, false);
+        waiting = (Waiting){ .open = open, .limit_ms = FOREVER, .keeps = true };
+        CHECK(try_lock(open, &died) == OK);
+        CHECK(thread_create("waiting", wait_for_it, &waiting, 16 * KB, PRIORITY_NORMAL));
+        thread_sleep(20); /* until it waits */
+        CHECK(resource_unlock(open) == OK && try_lock(open, &died) == ERROR_TIME_LIMIT);
+        atomic_store(&let_go, true);
+        WAIT_SOON(atomic_load(&waiting.over));
+        CHECK(waiting.error == OK);
+    }
+    resolver_close(open);
+}
+
+/* More at once than locks.c has spares. */
+static void test_many(void)
+{
+    static const char *const paths[] = { FILE_PATH, OTHER_PATH, BLOCK_PATH, "/tmp", "/shared", "/proc", "/" };
+    enum { MANY = sizeof paths / sizeof paths[0] };
+    OpenResource *open[MANY];
+    bool died;
+
+    for (int round = 0; round < 2; round++) {
+        for (int i = 0; i < MANY; i++) {
+            open[i] = open_thing(paths[i]);
+            CHECK(try_lock(open[i], &died) == OK && !died);
+        }
+        for (int i = 0; i < MANY; i++) {
+            int which = round == 0 ? i : MANY - 1 - i;
+
+            CHECK(try_lock(open[which], &died) == ERROR_BAD_REQUEST && resource_unlock(open[which]) == OK);
+            CHECK(resource_unlock(open[which]) == ERROR_BAD_REQUEST);
+            resolver_close(open[which]);
+        }
+    }
 }
 
 /* The same thing by two paths, and another one. */
@@ -270,6 +318,8 @@ void kernel_main(void)
     check_works("a", FILE_PATH, "");
     size_t before = settled_memory();
     test_order();
+    test_again_at_once();
+    test_many();
     test_which();
     test_threads();
     test_holder_ends();

@@ -273,6 +273,8 @@ if (res_lock(HANDLE(block), FOREVER, &died) == OK) {
 - **If a thread or program ends with it**, in any way, also by finishing, the lock is free again, and the next one to
   take it is told, once, by `last_holder_died`: what it guards may be half changed. This is forgotten if nobody has the
   thing open meanwhile.
+- **On the Nano a free lock takes 53 us**, to take it and give it back. Most of it goes to the kernel's own
+  [locks](platform.md): 3.1 us for each, 14 times on the way.
 - Nobody looks for deadlocks: two threads that each wait for the lock of the other wait until their limits, or forever.
 
 ## What a program inherits

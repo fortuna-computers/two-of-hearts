@@ -7,10 +7,12 @@
 #include "resolver/places.h"
 #include "resolver/waits.h"
 
+#define SPARES 4
+
 /* It exists while somebody has the lock or waits for it. */
 typedef struct HeldLock HeldLock;
 struct HeldLock {
-    OpenResource *open;
+    OpenResource *open;     /* NULL: a spare that isn't used */
     bool turn;              /* taken; see waits.h, which keeps the order of those that wait */
     const Process *process; /* the holder */
     const Thread *thread;   /* the same; NULL: nobody, or one that is still counted in `waiting` */
@@ -19,8 +21,11 @@ struct HeldLock {
     HeldLock *next;
 };
 
-static Lock list_lock; /* covers the list and all in it but `turn`, and each places_holder_died */
+/* Covers the list, the spares and all in them, and each places_holder_died. But `turn` is covered by the lock of
+ * waits.c while somebody is counted in `waiting`: nobody else looks at it there. */
+static Lock list_lock;
 static HeldLock *first;
+static HeldLock spares[SPARES]; /* used first: mem_alloc with mem_free takes 4.5 us on the Nano */
 
 void locks_init(void)
 {
@@ -38,13 +43,21 @@ static HeldLock *find(const OpenResource *open)
     return l;
 }
 
+static HeldLock *new_or_spare(void)
+{
+    for (int i = 0; i < SPARES; i++)
+        if (!spares[i].open)
+            return &spares[i];
+    return mem_alloc(sizeof(HeldLock));
+}
+
 static HeldLock *find_or_add(OpenResource *open)
 {
     HeldLock *l = find(open);
 
     if (l)
         return l;
-    l = mem_alloc(sizeof *l);
+    l = new_or_spare();
     if (l) {
         *l = (HeldLock){ .open = open, .next = first };
         first = l;
@@ -61,7 +74,10 @@ static void remove_if_unused(HeldLock *l)
     while (*link != l)
         link = &(*link)->next;
     *link = l->next;
-    mem_free(l);
+    if (l >= spares && l < spares + SPARES)
+        l->open = NULL;
+    else
+        mem_free(l);
 }
 
 static void give_back(HeldLock *l, bool died)
@@ -69,7 +85,8 @@ static void give_back(HeldLock *l, bool died)
     if (died)
         *places_holder_died(l->open) = true;
     l->thread = NULL;
-    turn_end(&l->turn);
+    if (l->waiting > 0)
+        turn_end(&l->turn);
     remove_if_unused(l);
 }
 
@@ -88,41 +105,60 @@ static Error wait_turn(HeldLock *l, uint32_t limit_ms)
     return e;
 }
 
+/* With the lock. It has the turn. */
+static void become_holder(HeldLock *l, const Process *process, const char *path, bool *last_holder_died)
+{
+    bool *died = places_holder_died(l->open);
+
+    l->process = process;
+    l->thread = thread_self();
+    look_path(l->path, path);
+    *last_holder_died = *died;
+    *died = false;
+}
+
+/* After those that came before. It is counted in `waiting`. */
+static Error take_in_turn(HeldLock *l, const Process *process, const char *path, uint32_t limit_ms,
+                          bool *last_holder_died)
+{
+    Error e = wait_turn(l, limit_ms);
+
+    lock(&list_lock);
+    l->waiting--;
+    if (e == OK)
+        become_holder(l, process, path, last_holder_died);
+    remove_if_unused(l);
+    unlock(&list_lock);
+    return e;
+}
+
 Error resource_lock(const Process *process, OpenResource *open, const char *path, uint32_t limit_ms,
                     bool *last_holder_died)
 {
-    const Thread *self = thread_self();
+    bool must_wait = false;
     Error e = OK;
 
     *last_holder_died = false;
     lock(&list_lock);
     HeldLock *l = find_or_add(open);
-    if (!l)
+    if (!l) {
         e = ERROR_NO_MEMORY;
-    else if (l->thread == self)
+    } else if (l->thread == thread_self()) {
         e = ERROR_BAD_REQUEST;
-    else
+    } else if (l->thread || l->waiting > 0) {
+        must_wait = true;
         l->waiting++; /* so it stays */
-    unlock(&list_lock);
-    if (e != OK)
-        return e;
-
-    e = wait_turn(l, limit_ms);
-    if (e == OK)
-        places_hold(open); /* or another thing could get its address, and with it this lock */
-    lock(&list_lock);
-    l->waiting--;
-    if (e == OK) {
-        bool *died = places_holder_died(open);
-
-        l->process = process;
-        l->thread = self;
-        look_path(l->path, path);
-        *last_holder_died = *died;
-        *died = false;
+    } else { /* free: without waits.c, whose four locks take 12 us on the Nano */
+        l->turn = true;
+        become_holder(l, process, path, last_holder_died);
     }
-    remove_if_unused(l);
     unlock(&list_lock);
+
+    if (must_wait)
+        e = take_in_turn(l, process, path, limit_ms, last_holder_died);
+    if (e == OK)
+        places_hold(open); /* or another thing could get its address, and with it this lock. Until here the caller
+                            * has it open */
     return e;
 }
 
