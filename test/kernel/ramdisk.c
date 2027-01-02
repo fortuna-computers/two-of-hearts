@@ -323,7 +323,7 @@ static Error stop_there(Names *names, const char *name, const Details *details)
 static void test_list(void)
 {
     Listing listing = { .names.add = count_name };
-    Names removing = { remove_name }, stopping = { stop_there };
+    Names removing = { .add = remove_name }, stopping = { .add = stop_there };
     OpenResource *open;
     Resource *list;
     char path[40];

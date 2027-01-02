@@ -374,6 +374,7 @@ void db_keys_end(Keys *keys);
 - `db_keys_next` gives the next value and its name, until `ERROR_KEYS_END`. `name` can be NULL; `NAME_SIZE` bytes
   are enough for any file. Before the first call, `value->text` and `value->text_size` say where a text may go.
 - `db_keys_enter` goes into the list or object just given, with a listing of its own, to be ended too.
+- In a folder, `inside` can be the name of a file: all its values for the time of one, as they are at that moment.
 
 ```c fragment
 Keys *files;

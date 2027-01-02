@@ -196,7 +196,7 @@ or object is shown with its names; the key `/` is all of it:
 kshell> do resolver get /tmp a.txt/size
 12
 kshell> do resolver get /tmp a.txt
-object: type, size, date, executable, read_only
+object: type, size, date, executable, read_only, id, device
 ```
 
 Its action `read` takes what a [stream](stream.md) has now: one message, or up to 256 bytes. It never waits,
@@ -412,8 +412,15 @@ typedef struct {
 } Details;
 ```
 
-`list` leaves `id` 0, since finding it may take long. What `id` and `device` mean is in
+`list` of a whole folder leaves `id` 0, since finding it may take long. What `id` and `device` mean is in
 [Which file it is](folder.md#which-file-it-is). What isn't a file or folder has 0 in both.
+
+```c fragment
+void names_tell(Names *names, const Details *details);
+```
+
+From `list` of one name in a folder: the details of that name, so that who asked reads its values from them, and not
+with a `get` for each. [`folder_list_fields`](folder.md#folder_list_fields) calls it. Without it, each value is asked for.
 
 ## For the kernel
 

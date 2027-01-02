@@ -1410,3 +1410,7 @@
   title: "The pty tells the programs in front of a new size: `resized`"
   parent: "8.3.2"
   done: 2027-01-01
+- id: "8.3.2.1"
+  title: "The values of one name in a folder, with one search, for a faster `stat`"
+  parent: "8.3.2"
+  done: 2027-01-01

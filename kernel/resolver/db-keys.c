@@ -32,7 +32,7 @@ struct Keys {
     char *inside; /* the key that this goes through */
     bool is_folder, is_list;
     bool ended;
-    bool has_details; /* `inside` is what a folder's list told about, and these are its values */
+    bool has_details; /* `inside` is a name in a folder, and these are its values, but for `to` */
     Details details;
 
     Piece *first, *last; /* of an object */
@@ -85,6 +85,14 @@ static Error add_item(Names *names, const char *name, const Details *details)
     return OK;
 }
 
+static void keep_details(Names *names, const Details *details)
+{
+    Keys *k = (Keys *)names;
+
+    k->has_details = true;
+    k->details = *details;
+}
+
 /* Without the Database, which has no lock here. */
 static void free_keys(Keys *k)
 {
@@ -106,7 +114,7 @@ static Error create(Database *db, const char *inside, Keys **keys)
 
     if (!k)
         return ERROR_NO_MEMORY;
-    *k = (Keys){ .names.add = add_item, .db = db,
+    *k = (Keys){ .names = { .add = add_item, .tell = keep_details }, .db = db,
                  .inside = node_text(NULL, inside, strlen(inside)) };
     lock_init(&k->lock);
     *keys = k;
@@ -127,8 +135,27 @@ static Error finish(Keys *k, Error e, Keys **keys)
     return OK;
 }
 
+/* Is this only the name of something in a folder? Then it is an object, if it is there. */
+static bool is_name_in_folder(const Database *db, const Resource *resource, const char *inside)
+{
+    return resource->type == RESOURCE_FOLDER && inside && *inside && !strchr(inside, '/') &&
+           overlay_is_untouched(&db->overlay, inside);
+}
+
+/* With one search for the name, whose list also tells its details. */
+static Error start_name(Database *db, Resource *resource, const char *inside, Keys **keys)
+{
+    Keys *k;
+    Error e = create(db, inside, &k);
+
+    return e == OK ? finish(k, overlay_list(&db->overlay, resource, inside, &k->names), keys) : e;
+}
+
 static Error start(Database *db, Resource *resource, const char *inside, Keys **keys)
 {
+    if (is_name_in_folder(db, resource, inside))
+        return start_name(db, resource, inside, keys);
+
     DbValue value = { 0 };
     Keys *k;
     Error e = overlay_get(&db->overlay, resource, inside, &value);
@@ -154,8 +181,6 @@ static Error start_details(Database *db, const char *inside, const Details *deta
 
     if (e != OK)
         return e;
-    k->has_details = true;
-    k->details = *details;
     return finish(k, folder_list_fields(details, &k->names), keys);
 }
 

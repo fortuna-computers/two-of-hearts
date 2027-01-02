@@ -693,7 +693,7 @@ static void test_action(void)
     CHECK(answers(path, "u", 8, OK, "\"\u00e9...")); /* not in the middle of a character */
     CHECK(answers(path, "x", 200, ERROR_NOT_FOUND, ""));
     CHECK(answers("/tmp", "music/type", 200, OK, "\"folder\""));
-    CHECK(answers("/tmp", "music", 200, OK, "object: type, date, read_only"));
+    CHECK(answers("/tmp", "music", 200, OK, "object: type, date, read_only, id, device"));
     CHECK(answers("/dev/fake/stream", "x", 200, ERROR_WRONG_TYPE, ""));
 }
 

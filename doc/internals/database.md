@@ -158,6 +158,8 @@ while (e == OK && (e = db_keys_next(files, name, sizeof name, &value)) == OK)
   meanwhile is skipped, and a new one isn't seen. A list is read by position, until there is none.
 - In a folder, the details of each file come with its name, so [`db_keys_enter`](#db_keys_enter) doesn't search the
   folder again; only `to` of a link does. A file removed meanwhile may still come. 10,000 files take less than 1 MB.
+- The values of one name in a folder, `db_keys_start(db, "song.mp3", &details)`, also cost one search, and are those of
+  that moment. They have [`id` and `device`](folder.md#which-file-it-is) too.
 - The name is as it is, without `~0` or `~1`. A key made from it needs [them](#keys); `db_keys_enter` doesn't.
 - A listing goes on after `db_close`, with what the module has then.
 

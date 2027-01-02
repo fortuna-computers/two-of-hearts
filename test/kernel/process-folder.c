@@ -148,6 +148,7 @@ static void test_names(void)
     CHECK(type_error(db, key_of(a, "/size")) == ERROR_NOT_FOUND);
     CHECK(type_error(db, key_of(c + 1, "")) == ERROR_NOT_FOUND);
     CHECK(type_error(db, zero + strlen("/proc/")) == ERROR_NOT_FOUND);
+    CHECK(strcmp(names_inside(db, key_of(a, "")), "type date read_only ") == 0);
     CHECK(db_close(db) == OK);
 
     db = open_db(path_of(a, ""), OPEN_READ);

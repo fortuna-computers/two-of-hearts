@@ -23,23 +23,30 @@ static inline Error open_error(const char *path, unsigned how)
     return e;
 }
 
-/* The names in a folder or database, with a space after each. */
-static inline const char *names_in(const char *path)
+/* The names inside a key of a folder or database, with a space after each. */
+static inline const char *names_inside(Database *db, const char *inside)
 {
     static char all[512];
     char name[64], text[64];
-    Database *db = open_db(path, OPEN_READ);
     Keys *keys;
     DbValue value = { .text = text, .text_size = sizeof text };
 
     all[0] = '\0';
-    CHECK(db_keys_start(db, "", &keys) == OK);
+    CHECK(db_keys_start(db, inside, &keys) == OK);
     while (db_keys_next(keys, name, sizeof name, &value) == OK) {
         strncat(all, name, sizeof all - strlen(all) - 1);
         strncat(all, " ", sizeof all - strlen(all) - 1);
         value.text_size = sizeof text;
     }
     db_keys_end(keys);
+    return all;
+}
+
+static inline const char *names_in(const char *path)
+{
+    Database *db = open_db(path, OPEN_READ);
+    const char *all = names_inside(db, "");
+
     CHECK(db_close(db) == OK);
     return all;
 }

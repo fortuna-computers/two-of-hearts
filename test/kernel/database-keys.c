@@ -361,7 +361,7 @@ static void test_folder(void)
     create_file("/tmp/a/2");
     create_file("/tmp/a/3");
     db = open_db("/tmp/a", OPEN_WRITE);
-    CHECK(names_are(db, "", "1 2 3 ") && names_are(db, "1", "type size date executable read_only "));
+    CHECK(names_are(db, "", "1 2 3 ") && names_are(db, "1", "type size date executable read_only id device "));
     CHECK(start_error(db, "1/size") == ERROR_WRONG_TYPE && start_error(db, "4") == ERROR_NOT_FOUND);
 
     /* What was changed here is seen, also after the names were taken. */
@@ -384,7 +384,7 @@ static void test_folder(void)
     CHECK(db_close(db) == OK && next_is(keys, "3", DB_OBJECT));
     CHECK(next_error(keys) == ERROR_KEYS_END);
     db_keys_end(keys);
-    CHECK(names_are(tmp, "a", "type date read_only ") && db_close(tmp) == OK);
+    CHECK(names_are(tmp, "a", "type date read_only id device ") && db_close(tmp) == OK);
 
     /* Changed by others meanwhile. What was removed may still come. */
     tmp = open_db("/tmp", OPEN_WRITE);
@@ -404,6 +404,100 @@ static void test_folder(void)
     /* A folder that has only `list`. */
     db = open_db("/", OPEN_READ);
     CHECK(names_are(db, "", "bin dev home lib tmp ") && names_are(db, "tmp", "type date read_only "));
+    CHECK(db_close(db) == OK);
+}
+
+/* ---- One name in a folder ---- */
+
+/* Each value that the list gives is the one that its key has. Returns how many they are. */
+static int same_as_by_key(Database *db, const char *name)
+{
+    char field[32], key[64], text[64], text2[64];
+    DbValue value = { .text = text, .text_size = sizeof text }, by_key;
+    Keys *keys = start(db, name);
+    int count = 0;
+
+    while (db_keys_next(keys, field, sizeof field, &value) == OK) {
+        snprintf(key, sizeof key, "%s/%s", name, field);
+        CHECK(type_is(db, key, value.type));
+        by_key = (DbValue){ 0 };
+        if (value.type == DB_TEXT)
+            CHECK(db_get_text(db, key, text2, sizeof text2, NULL) == OK && strcmp(text, text2) == 0);
+        else if (value.type == DB_INT)
+            CHECK(db_get_int(db, key, &by_key.integer) == OK && by_key.integer == value.integer);
+        else
+            CHECK(db_get_bool(db, key, &by_key.boolean) == OK && by_key.boolean == value.boolean);
+        count++;
+    }
+    db_keys_end(keys);
+    return count;
+}
+
+/* A search for each start, and one more for where a link leads. */
+static void test_one_search(void)
+{
+    Database *db = open_db("/dev/fake/many", OPEN_WRITE);
+
+    CHECK(db_set_empty(db, "link", DB_OBJECT) == OK && db_set_text(db, "link/type", "link") == OK);
+    CHECK(db_set_text(db, "link/to", "/tmp/many/1") == OK && db_flush(db) == OK);
+    atomic_store(&asked, 0);
+    CHECK(names_are(db, "7", "type size date executable read_only id device ") && atomic_load(&asked) == 1);
+    CHECK(names_are(db, "link", "type date read_only to id device ") && atomic_load(&asked) == 3);
+    CHECK(start_error(db, "none") == ERROR_NOT_FOUND && atomic_load(&asked) == 4);
+    CHECK(start_error(db, "7/size") == ERROR_WRONG_TYPE && start_error(db, "7/none") == ERROR_NOT_FOUND);
+    CHECK(start_error(db, "7/") != OK && start_error(db, "a~b") == ERROR_BAD_REQUEST);
+    CHECK(start_error(db, NULL) == ERROR_BAD_REQUEST);
+    CHECK(same_as_by_key(db, "7") == 7 && same_as_by_key(db, "link") == 6);
+    CHECK(db_remove(db, "link") == OK && db_close(db) == OK);
+}
+
+/* The list has what was there at its start. */
+static void test_one_changes(void)
+{
+    Database *tmp = open_db("/tmp", OPEN_WRITE), *other = open_db("/tmp", OPEN_WRITE);
+    DbValue value = { 0 };
+    char name[32], text[32];
+    int count = 0;
+
+    create_file("/tmp/one");
+    create_file("/tmp/id"); /* as a name it is like any other */
+    CHECK(names_are(tmp, "id", "type size date executable read_only id device "));
+
+    /* Not flushed: without what only the module knows. */
+    CHECK(db_set_bool(tmp, "one/executable", true) == OK);
+    CHECK(names_are(tmp, "one", "type size date executable read_only ") && same_as_by_key(tmp, "one") == 5);
+    CHECK(names_are(tmp, "id", "type size date executable read_only id device "));
+    CHECK(db_flush(tmp) == OK);
+    CHECK(names_are(tmp, "one", "type size date executable read_only id device "));
+
+    /* Changed here in the middle, and not flushed. */
+    Keys *keys = start(tmp, "one");
+    CHECK(next_is(keys, "type", DB_TEXT) && db_set_bool(tmp, "one/executable", false) == OK);
+    CHECK(next_int(keys, "size", 0) && next_is(keys, "date", DB_TEXT));
+    CHECK(db_keys_next(keys, name, sizeof name, &value) == OK && !value.boolean);
+    CHECK(next_is(keys, "read_only", DB_BOOL) && next_error(keys) == ERROR_KEYS_END);
+    db_keys_end(keys);
+    db_undo(tmp);
+
+    /* Removed by another in the middle. */
+    keys = start(tmp, "one");
+    CHECK(next_is(keys, "type", DB_TEXT));
+    CHECK(db_remove(other, "one") == OK && db_flush(other) == OK);
+    value = (DbValue){ .text = text, .text_size = sizeof text };
+    while (db_keys_next(keys, NULL, 0, &value) == OK)
+        count++;
+    CHECK(count == 6 && next_error(keys) == ERROR_KEYS_END);
+    db_keys_end(keys);
+    CHECK(start_error(tmp, "one") == ERROR_NOT_FOUND);
+    CHECK(db_remove(tmp, "one") == ERROR_NOT_FOUND && db_remove(tmp, "id") == OK);
+    CHECK(db_close(tmp) == OK && db_close(other) == OK);
+
+    /* What has no `id`. */
+    Database *db = open_db("/", OPEN_READ);
+    CHECK(names_are(db, "dev", "type date read_only ") && names_are(db, "bin", "type date read_only to "));
+    CHECK(db_close(db) == OK);
+    db = open_db("/dev", OPEN_READ);
+    CHECK(names_are(db, "fake", "type date read_only ") && start_error(db, "none") == ERROR_NOT_FOUND);
     CHECK(db_close(db) == OK);
 }
 
@@ -703,6 +797,8 @@ void kernel_main(void)
     test_device_gone();
     test_large_folder();
     test_folder();
+    test_one_search();
+    test_one_changes();
     test_move();
     test_move_files();
     test_move_between();

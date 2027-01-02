@@ -149,6 +149,8 @@ static void test_values(Database *shared)
           type_error(shared, "s/read_only") == ERROR_NOT_FOUND &&
           type_error(shared, "s/id") == ERROR_NOT_FOUND &&
           type_error(shared, "none") == ERROR_NOT_FOUND);
+    CHECK(lists(keys_of(shared, "f"), "type date read_only id device "));
+    CHECK(lists(keys_of(shared, "l"), "type date read_only to id device "));
     CHECK(type_error(shared, "f/id") == OK && type_error(shared, "l/device") == OK);
 
     /* The size is that of now, also for who began to go through it before. */

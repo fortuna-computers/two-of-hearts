@@ -117,8 +117,7 @@ static Error give_int(DbValue *value, uint64_t integer)
     return OK;
 }
 
-/* These two say which file it is. They are in no list, and nobody can set them. */
-static bool is_identity(const char *field)
+bool folder_is_identity(const char *field)
 {
     return strcmp(field, "id") == 0 || strcmp(field, "device") == 0;
 }
@@ -146,7 +145,7 @@ Error folder_get(const Details *details, const char *target, const char *field, 
     if (strcmp(field, "size") == 0 &&
         (details->type == RESOURCE_FILE || details->type == RESOURCE_BLOCK))
         return give_int(value, details->size);
-    if (is_identity(field) && details->id != 0)
+    if (folder_is_identity(field) && details->id != 0)
         return give_int(value, strcmp(field, "id") == 0 ? details->id : details->device);
     return ERROR_NOT_FOUND;
 }
@@ -168,9 +167,14 @@ Error folder_list_fields(const Details *details, Names *names)
 #undef OF
     Error e = OK;
 
+    names_tell(names, details);
     for (size_t i = 0; i < sizeof fields / sizeof fields[0] && e == OK; i++)
         if (fields[i].of & 1u << details->type)
             e = names_add(names, fields[i].name, NULL);
+    if (e == OK && details->id != 0)
+        e = names_add(names, "id", NULL);
+    if (e == OK && details->id != 0)
+        e = names_add(names, "device", NULL);
     return e;
 }
 
@@ -274,7 +278,7 @@ static Error set_new_field(FolderChange *c, WasSet *was_set, const char *field, 
 /* One of the values of what is created or changed. */
 static Error set_field(FolderChange *c, WasSet *was_set, const char *field, const DbValue *value)
 {
-    if (is_identity(field))
+    if (folder_is_identity(field))
         return ERROR_NOT_SUPPORTED;
     if (strcmp(field, "executable") == 0)
         return read_bool(value, &c->set_executable, &c->executable);

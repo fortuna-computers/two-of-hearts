@@ -14,16 +14,6 @@ struct B2hFolder {
 
 /* ---- Details ---- */
 
-/* The names of the fields of a thing in its folder, and what each is. */
-static const struct {
-    const char *name;
-    DbType type;
-} fields[] = {
-    { "type", DB_TEXT }, { "size", DB_INT }, { "date", DB_TEXT }, { "executable", DB_BOOL }, { "read_only", DB_BOOL },
-};
-
-#define VALUE_SIZE 32 /* of the texts of these fields */
-
 static B2hFileType type_of(const char *text)
 {
     static const char *const names[] = {
@@ -61,27 +51,29 @@ static void clear(B2hFileInfo *item)
     item->executable = item->read_only = false;
 }
 
-static Error read_fields(Entry *entry, B2hFileInfo *info)
+/* Fills the struct from the values of a thing, all but the name, and ends the listing. */
+static Error read_details(Keys *details, B2hFileInfo *item)
 {
-    for (size_t i = 0; i < sizeof fields / sizeof fields[0]; i++) {
-        char key[16] = "/", text[VALUE_SIZE];
-        DbValue value = { .type = fields[i].type, .text = text };
-        const char *at = entry_key(entry, strcat(key, fields[i].name));
-        Error e = fields[i].type == DB_TEXT  ? res2h_db_get_text(entry->folder, at, text, sizeof text, NULL)
-                  : fields[i].type == DB_INT ? res2h_db_get_int(entry->folder, at, &value.integer)
-                                             : res2h_db_get_bool(entry->folder, at, &value.boolean);
+    Error e;
 
-        if (e == OK)
-            take(info, fields[i].name, &value);
-        else if (e != ERROR_NOT_FOUND) /* not everything has all of them */
-            return e;
+    clear(item);
+    for (;;) {
+        /* Room for the longest text of a thing, where a link leads: one that doesn't fit would stop the listing. */
+        char name[64], text[FOLDER_PATH_SIZE];
+        DbValue value = { .text = text, .text_size = sizeof text };
+
+        e = res2h_db_keys_next(details, name, sizeof name, &value);
+        if (e != OK)
+            break;
+        take(item, name, &value);
     }
-    return OK;
+    res2h_db_keys_end(details);
+    return e == ERROR_KEYS_END ? OK : e;
 }
 
 Error b2h_file_info(const char *path, B2hFileInfo *info)
 {
-    char clean[FOLDER_PATH_SIZE], type[VALUE_SIZE];
+    char clean[FOLDER_PATH_SIZE];
     Error e = path[0] == '/' ? path_join(NULL, path, clean) : ERROR_FILE_BAD_NAME;
 
     if (e != OK)
@@ -94,15 +86,17 @@ Error b2h_file_info(const char *path, B2hFileInfo *info)
     }
 
     Entry *entry;
+    Keys *details;
 
     e = entry_open(clean, OPEN_READ, &entry);
     if (e != OK)
         return e;
-    e = entry_type(entry, type, sizeof type);
+    e = res2h_db_keys_start(entry->folder, entry_key(entry, ""), &details);
+    if (e == ERROR_NOT_FOUND)
+        e = ERROR_FILE_NOT_FOUND;
     if (e == OK) {
         strcpy(info->name, strrchr(clean, '/') + 1);
-        clear(info);
-        e = read_fields(entry, info);
+        e = read_details(details, info);
     }
     return entry_close(entry, e);
 }
@@ -147,38 +141,18 @@ Error b2h_folder_open(const char *path, B2hFolder **folder)
     return OK;
 }
 
-/* Fills the struct from the values of the name that was given last. */
-static Error read_details(Keys *keys, B2hFileInfo *item)
-{
-    Keys *details;
-    Error e = res2h_db_keys_enter(keys, &details);
-
-    if (e != OK)
-        return e;
-    clear(item);
-    for (;;) {
-        /* Room for the longest text of a thing, where a link leads: one that doesn't fit would stop the listing. */
-        char name[64], text[FOLDER_PATH_SIZE];
-        DbValue value = { .text = text, .text_size = sizeof text };
-
-        e = res2h_db_keys_next(details, name, sizeof name, &value);
-        if (e != OK)
-            break;
-        take(item, name, &value);
-    }
-    res2h_db_keys_end(details);
-    return e == ERROR_KEYS_END ? OK : e;
-}
-
 Error b2h_folder_next(B2hFolder *folder, B2hFileInfo *item)
 {
     for (;;) {
         char text[1];
+        Keys *details;
         DbValue value = { .text = text }; /* with text_size 0 it isn't written */
         Error e = res2h_db_keys_next(folder->keys, item->name, sizeof item->name, &value);
 
         if (e == OK)
-            e = read_details(folder->keys, item);
+            e = res2h_db_keys_enter(folder->keys, &details);
+        if (e == OK)
+            e = read_details(details, item);
         if (e != ERROR_NOT_FOUND) /* a name that went away in between is left out */
             return e;
     }

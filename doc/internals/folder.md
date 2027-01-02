@@ -50,6 +50,11 @@ the thing:
 
 In a key, a `~` of a name is written `~0`. A missing name or value is `ERROR_NOT_FOUND`.
 
+Each value that is asked for by its key makes the module look for the name again, which is slow on a card. Who wants
+several goes through the values of the name, `db_keys_start(folder, "song.mp3", &keys)`: one search gives them all, and
+only `to` of a link takes another. They are those of that moment: what changes in the file after `db_keys_start` isn't
+seen, and a file removed meanwhile still gives them, all but `to`.
+
 A date may have no fraction of a second, or a shorter one. It goes from the year 1 to 9999. A card keeps
 dates from 1980 to 2107, in steps of 2 seconds: others become the nearest one, and only the
 [last changes](fs.md#exact-dates) are exact.
@@ -62,8 +67,9 @@ whether they are equal means anything: a large `id` comes out negative.
 - `device` is one number for all that is on a card, for `/tmp` and for `/rom`. A card that is taken out and put in
   again gets a new one, and none is used twice.
 - `id` may change when the file is renamed or moved. A link has its own.
-- They are in no listing, since on a card finding the `id` means opening the file. So `db_keys_next` never gives
-  them, and each must be asked for by its key.
+- They are in the listing of one name, `db_keys_start(folder, "song.mp3", &keys)`, but not in what
+  [`db_keys_enter`](database.md#db_keys_enter) gives from the listing of a whole folder: on a card, finding the `id`
+  means opening the file, and that for each one would be slow.
 - Setting one is `ERROR_NOT_SUPPORTED`, from the flush.
 - A name with changes that weren't flushed doesn't have them until the flush: `ERROR_NOT_FOUND`. Neither do the names
   in `/` and `/dev`.
@@ -166,6 +172,14 @@ const char *folder_type_name(ResourceType type);
 
 The type as the field `type` has it, such as `"file"`.
 
+### folder_is_identity
+
+```c fragment
+bool folder_is_identity(const char *field);
+```
+
+Is it `id` or `device`, which [nobody can set](#which-file-it-is)?
+
 ### folder_split
 
 ```c fragment
@@ -191,8 +205,9 @@ or NULL.
 Error folder_list_fields(const Details *details, Names *names);
 ```
 
-The answer to `list` of one name: `type`, `size` and the others that it has. The options of a stream are for its
-module to add.
+The answer to `list` of one name: `type`, `size` and the others that it has; `id` and `device` only if `details->id`
+isn't 0. It also gives the details themselves, with [`names_tell`](resolver.md#names_add), so that nobody has to ask for
+each value. The options of a stream are for its module to add.
 
 ### folder_next_change
 

@@ -10,17 +10,20 @@
 
 #define TARGET_SIZE 1024 /* of a link */
 
-/* Divides a key into the name and what comes after it: "song.mp3" and "size", or "". name has
- * NAME_SIZE bytes. ERROR_FILE_BAD_NAME, or ERROR_NOT_FOUND if there is a third part. */
 /* As in the field `type`: "file". */
 const char *folder_type_name(ResourceType type);
 
+/* `id` or `device`, which say which file it is. Nobody can set them. */
+bool folder_is_identity(const char *field);
+
+/* Divides a key into the name and what comes after it: "song.mp3" and "size", or "". name has
+ * NAME_SIZE bytes. ERROR_FILE_BAD_NAME, or ERROR_NOT_FOUND if there is a third part. */
 Error folder_split(const char *key, char *name, const char **field);
 
 /* The answer to `get`. target: of a link, or NULL. The options of a stream are for its module to tell. */
 Error folder_get(const Details *details, const char *target, const char *field, DbValue *value);
 
-/* The answer to `list` of one name: which fields it has. */
+/* The answer to `list` of one name: which fields it has, and the details, which save who asked another search. */
 Error folder_list_fields(const Details *details, Names *names);
 
 typedef enum { FOLDER_END, FOLDER_CREATE, FOLDER_EDIT, FOLDER_REMOVE, FOLDER_MOVE } FolderAction;

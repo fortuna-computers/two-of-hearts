@@ -259,15 +259,18 @@ static Error load_value(ChangeList *loads, Resource *resource, const char *key)
 typedef struct {
     Names names; /* first */
     const char *parent;
+    bool of_file;     /* the parent is a name in a folder */
     ChangeList *keys; /* only their keys are used */
 } Inside;
 
 static Error add_inside(Names *names, const char *name, const Details *details)
 {
     Inside *inside = (Inside *)names;
-    char *key = db_key_inside(inside->parent, name);
 
     (void)details;
+    if (inside->of_file && folder_is_identity(name))
+        return OK; /* no change can make them, and they may be others after the flush */
+    char *key = db_key_inside(inside->parent, name);
     if (!key)
         return ERROR_NO_MEMORY;
     Error e = changes_add(inside->keys, &(DbChange){ .action = DB_SET, .key = key });
@@ -278,7 +281,8 @@ static Error add_inside(Names *names, const char *name, const Details *details)
 static Error load_items(ChangeList *loads, Resource *resource, const char *parent)
 {
     ChangeList keys = { 0 };
-    Inside inside = { .names.add = add_inside, .parent = parent, .keys = &keys };
+    Inside inside = { .names.add = add_inside, .parent = parent, .keys = &keys,
+                      .of_file = *parent && resource->type == RESOURCE_FOLDER };
 
     Error e = module_list(resource, parent, &inside.names);
     if (e == ERROR_NOT_FOUND || e == ERROR_WRONG_TYPE)

@@ -36,12 +36,20 @@ typedef struct {
 typedef struct Names Names;
 struct Names {
     Error (*add)(Names *names, const char *name, const Details *details);
+    /* Of the thing whose values are listed, when a folder is asked about one name. Can be NULL. */
+    void (*tell)(Names *names, const Details *details);
 };
 
 /* `list` calls it for each name, and stops at an error, which it returns. details can be NULL. */
 static inline Error names_add(Names *names, const char *name, const Details *details)
 {
     return names->add(names, name, details);
+}
+
+static inline void names_tell(Names *names, const Details *details)
+{
+    if (names->tell)
+        names->tell(names, details);
 }
 
 /* What is at a path. The module fills in the functions that this one has; it belongs to the module

@@ -819,11 +819,12 @@ static int64_t uptime(void)
     return us;
 }
 
-/* In the folder `where`: stat of a file, and what `ls -l` does with 100. */
+/* In the folder `where`: stat and b2h_file_info of a file, and what `ls -l` does with 100. */
 static int measure(const char *where)
 {
-    char name[32], text[200];
+    char name[32], path[64], text[200];
     struct stat is;
+    B2hFileInfo info;
     struct dirent *entry;
     DIR *folder;
     int count = 0;
@@ -841,6 +842,12 @@ static int measure(const char *where)
 
     const int64_t looked = uptime();
 
+    snprintf(path, sizeof path, "%s/measure/a-file-50.txt", where);
+    for (int i = 0; i < 100; i++)
+        MUST(b2h_file_info(path, &info) == OK);
+
+    const int64_t told = uptime();
+
     MUST((folder = opendir(".")));
     while (readdir(folder))
         count++;
@@ -854,8 +861,8 @@ static int measure(const char *where)
     const int64_t all = uptime();
 
     MUST(closedir(folder) == 0 && count == 102);
-    snprintf(text, sizeof text, "%s: stat %d us; 100 names %d us, with lstat of each %d us", where,
-             (int)((looked - start) / 100), (int)(listed - looked), (int)(all - listed));
+    snprintf(text, sizeof text, "%s: stat %d us, b2h_file_info %d us; 100 names %d us, with lstat of each %d us", where,
+             (int)((looked - start) / 100), (int)((told - looked) / 100), (int)(listed - told), (int)(all - listed));
     b2h_log(text);
     for (int i = 0; i < 100; i++) {
         snprintf(name, sizeof name, "a-file-%d.txt", i);

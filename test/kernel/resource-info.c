@@ -310,6 +310,29 @@ static void test_changes(void)
     CHECK(same(&now, &(Details){ .type = RESOURCE_FOLDER, .device = before.device }));
 }
 
+/* The list of one name has `id` and `device`, as by their keys. is: what they must be, or NULL. */
+static void check_listed(Database *db, const char *name, const Details *is)
+{
+    static const char *const fields[] = { "id", "device" };
+    char field[32], key[32], text[80];
+    int64_t found[2] = { 0 }, by_key;
+    DbValue value;
+    Keys *keys;
+
+    CHECK(db_keys_start(db, name, &keys) == OK);
+    while (value = (DbValue){ .text = text, .text_size = sizeof text },
+           db_keys_next(keys, field, sizeof field, &value) == OK)
+        for (int i = 0; i < 2; i++)
+            if (strcmp(field, fields[i]) == 0)
+                found[i] = value.integer;
+    db_keys_end(keys);
+    for (int i = 0; i < 2; i++) {
+        snprintf(key, sizeof key, "%s/%s", name, fields[i]);
+        CHECK(found[i] != 0 && db_get_int(db, key, &by_key) == OK && by_key == found[i]);
+    }
+    CHECK(!is || ((uint64_t)found[0] == is->id && (uint64_t)found[1] == is->device));
+}
+
 static void test_identity(void)
 {
     char to[64];
@@ -333,7 +356,12 @@ static void test_identity(void)
     CHECK(db_get_int(db, "link/id", &id) == OK && id != 0 && (uint64_t)id != one.id);
     CHECK(db_get_int(db, "link/device", &device) == OK && (uint64_t)device == one.device);
 
-    /* They are in no list, nor what is entered from one. */
+    /* They are in the list of one name. */
+    check_listed(db, "One.txt", &one);
+    check_listed(db, "inside", NULL);
+    check_listed(db, "link", NULL);
+
+    /* They are not in what is entered from the list of a folder. */
     Keys *names, *fields;
     char name[24], field[32], text[80];
     DbValue value;

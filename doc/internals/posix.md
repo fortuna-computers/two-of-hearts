@@ -94,11 +94,12 @@ On the Nano, of 100 files in one folder:
 
 | | `/tmp` | The card |
 |---|---|---|
-| `stat` of one | 1.3 ms | 34 ms |
-| All the names | 62 ms | 478 ms |
-| The names, with `lstat` of each, as `ls -l` does | 195 ms | 4.2 s |
+| `stat` of one | 1.3 ms | 13 ms |
+| All the names | 59 ms | 450 ms |
+| The names, with `lstat` of each, as `ls -l` does | 189 ms | 1.8 s |
 
-Each of the 8 values that `stat` asks for makes the kernel look for the name in the folder again.
+`stat` makes the kernel look for the name in the folder three times: once for most values, and once each for `id` and
+`device`. Of a link, twice more, for where it leads.
 
 ## Starting programs
 
