@@ -95,6 +95,16 @@
           model: opus
           needs: ["5.8.5", "7.16.4"]
           needs_user: "Andre must be there: to press BOOT, to put the RK302 in pairing mode, to hold it close and then 1 m away (it settles how strong \"close\" is), and to switch it off and on, let it sleep and wake it with a key"
+    - id: "7.36"
+      title: "A thread on a stack that the program gives, which takes no area of memory protection"
+      designed: true
+      planned: true
+      model: opus
+    - id: "7.37"
+      title: "Why `res_lock` with `res_unlock` takes 79 us on the Nano: measure it, and take out what is easy"
+      designed: true
+      planned: true
+      model: opus
 - id: "8"
   title: POSIX layer
   subtasks:
@@ -138,8 +148,53 @@
               needs: ["8.3.2.2", "8.3.2.3"]
         - id: "8.3.3"
           title: "`posix.1`: threads and sockets, and what is left but the rare functions: also locks of files, named pipes, `mmap`, `timer_create`"
-          model: opus
-          needs: ["7.32", "8.3.2", "9.1"]
+          subtasks:
+            - id: "8.3.3.1"
+              title: "`posix.1`: threads, mutexes and conditions"
+              planned: true
+              model: opus
+              needs: ["7.36", "8.3.2"]
+            - id: "8.3.3.2"
+              title: "`posix.1`: read-write locks, semaphores, cancelling, C11's threads"
+              planned: true
+              model: opus
+              needs: ["8.3.3.1"]
+            - id: "8.3.3.3"
+              title: "`posix.1`: TCP sockets"
+              planned: true
+              model: opus
+              needs: ["8.3.2"]
+              conflicts_with: ["8.3.3.1", "8.3.3.2", "8.3.3.7"]
+            - id: "8.3.3.4"
+              title: "`posix.1`: UDP, and the names of the network"
+              planned: true
+              model: opus
+              needs: ["8.3.3.3"]
+              conflicts_with: ["8.3.3.1", "8.3.3.2", "8.3.3.5", "8.3.3.7"]
+            - id: "8.3.3.5"
+              title: "`posix.1`: local sockets and named pipes"
+              planned: true
+              model: opus
+              needs: ["8.3.3.3"]
+              conflicts_with: ["8.3.3.1", "8.3.3.2", "8.3.3.7"]
+            - id: "8.3.3.6"
+              title: "`posix.1`: open files through a local socket (`SCM_RIGHTS`)"
+              planned: true
+              model: opus
+              needs: ["8.3.3.5"]
+              conflicts_with: ["8.3.3.4"]
+            - id: "8.3.3.7"
+              title: "`posix.1`: `mmap`, shared memory and locks of files"
+              planned: true
+              model: opus
+              needs: ["8.3.2"]
+              conflicts_with: ["8.3.3.1", "8.3.3.2"]
+            - id: "8.3.3.8"
+              title: "`posix.1`: `timer_create`"
+              planned: true
+              model: opus
+              needs: ["8.3.3.2"]
+              conflicts_with: ["8.3.3.3", "8.3.3.4", "8.3.3.5", "8.3.3.7"]
     - id: "8.4"
       title: "The shell tools of POSIX (`ls`, `grep`, `sed`, ...): which ones, and from where"
       model: opus

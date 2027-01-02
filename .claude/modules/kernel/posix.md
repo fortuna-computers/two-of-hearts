@@ -420,7 +420,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `kill` with another signal sends its name as a text, such as `SIGHUP`. If the signal would normally end the program, a "stop" follows, which the library on the other side takes as one with the name. Why: a program that handles no signals ends too, and one that does knows which it was. `SIGKILL` ends by force; `SIGSTOP` and `SIGCONT` pause and continue.
   - A function for `SIGSEGV` and the like is accepted, and never runs. The program ends as a crash, and the log has the functions.
   - Giving back a mutex makes it free, and wakes the first in the queue, which tries again. Why: 0.03 s against 18 in the trial (8.7), where it was handed to the first. The cost: when many want it, a thread may wait long.
-  - Named pipes and local sockets are created in `/shared`, with a link at the path asked for.
+  - Named pipes and local sockets are created in `/shared`, with a link at the path asked for. (Since 8.3.3 the stream of a local socket is in its program's own `shared`: "Local sockets: a stream of the server".)
   - There is one user, `user`, number 1000, with the home `/home`. Init creates `/sd/home` if there is a card and it is missing, and sets `HOME=/home` (11.9.3).
   - What `termios` has and our terminal doesn't, such as the speed, is remembered and given back, and changes nothing.
   - `/dev/tty` opens the terminal of the variable `TERMINAL`; without it, an error.
@@ -481,3 +481,16 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `stat` and `access` find `/dev/tty`, since scripts ask for it.
   - `uname` has the name of `/net/settings`, and `syslog` writes in our log.
   - Not discussed (Claude, in the plans): `wordexp` is left out, since musl's needs `fork`; `select` doesn't change the time that it was given; `RLIMIT_AS` is `memory_limit`.
+- **2027-01-01, `pthread_create` gives its thread the stack (8.3.3, 7.36).** (Andre, Claude's pick.) The library takes the stack from `malloc`, and the kernel's `thread_start` gets its address as one more argument. Why: on the Nano each further thread's stack took one of the program's 8 areas of memory protection, which `malloc` and `mmap` share, so with 4 threads `malloc` stopped at 960 KB, and a program that had used all 8 could start none. `pthread_attr_setstack` also needs it. The cost: a stack that overflows damages the program's own memory, where the processor stopped it at once; the library looks at a mark at its bottom, which can miss one. Only for `posix.1`: the threads of `base2h` keep the safer stacks. Rejected: as it was.
+- **2027-01-01, Local sockets: a stream of the server, and streams for each connection (8.3.3).** (Claude's pick, Andre agreed.) The server listens in a stream of messages in its own `/proc/N/shared`, with a link at the path asked for; the client makes the streams of the connection and sends their names there. Why: when the server ends its stream goes too, so the next client hears "refused", as in Unix; in `/shared` it would wait forever. Only programs with `posix.1` speak this. Open files go through one by `res_give` (7.32), in the giver's own `shared`, so that nothing stays behind.
+- **2027-01-01, The third slice of the POSIX library, from planning (8.3.3, 7.36, 7.37).** (Claude's picks, Andre agreed.)
+  - Ten tasks: the kernel's `thread_start`, why `res_lock` is slow, threads and mutexes, the other locks and cancelling, TCP, UDP and names, local sockets and named pipes, passing open files, `mmap` and locks of files, `timer_create`.
+  - Stacks of 64 KB, unless the program asks for another size.
+  - Signals' functions run only in the main thread, so only its mask counts. The others' are remembered. `pthread_kill` of another thread is an error, but for signal 0.
+  - `pthread_cancel` acts at the thread's next waiting call, never in a calculation.
+  - Mutexes and semaphores in memory shared by two programs are an error until something needs them. Those with a name work, up to 4,096, without `sem_getvalue`.
+  - `mmap`: a private mapping is a copy in `malloc`'s memory. Why: it takes no area. Only `MAP_SHARED` of a file or of `shm_open` is a block. Protecting memory, or making it run, is an error.
+  - Locks of files are a table in `/shared` that only ported programs see; those of a dead program don't count. `flock` belongs to the program, not to the open file.
+  - Named pipes are gone after a restart.
+  - POSIX's message queues (`mq_`) are left out until something needs them, as the other rare functions.
+  - Not discussed (Claude, in the plans): the library's queues are guarded by its own small lock, not by `res_lock` as in the trial, so a signal's function can wake a thread; part of a mapping can't be given back; readers go before writers in a read-write lock, as on Linux.
