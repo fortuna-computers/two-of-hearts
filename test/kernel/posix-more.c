@@ -1,9 +1,40 @@
-/* The rest of the files of posix.1, by a program that compares it with Linux (test/programs/posix-compare.h). Apart from
+/* The rest of the files of posix.1, by programs that compare it with Linux (test/programs/posix-compare.h). Apart from
  * posix.c, which is near the board's limit. */
 #include "c-library-tests.h"
 
 #include "fs.h"
 #include "memory-cards.h"
+
+static void test_files(void)
+{
+    use_from_tmp("posix-more-files");
+    for (int i = 0; i < 2; i++) { /* the second time, all files have been there once */
+        const size_t before = settled_memory();
+
+        check_works("c", NULL, NULL);
+        check_works("o", NULL, NULL);
+        check_works(NULL, NULL, NULL); /* what is compared */
+        wait_programs(0);
+        if (i > 0)
+            check_memory(before);
+    }
+}
+
+static void test_names(void)
+{
+    use_from_tmp("posix-names");
+    for (int i = 0; i < 2; i++) {
+        const size_t before = settled_memory();
+
+        check_works("o", NULL, NULL);
+        check_works(NULL, NULL, NULL);
+        wait_programs(0);
+        if (i > 0)
+            check_memory(before);
+    }
+    check_works("t", "/tmp", NULL);
+    check_works("t", "/sd", NULL);
+}
 
 void kernel_main(void)
 {
@@ -18,17 +49,8 @@ void kernel_main(void)
     CHECK(open != NULL);
     resolver_close(open);
 
-    use_from_tmp("posix-more-files");
-    for (int i = 0; i < 2; i++) { /* the second time, all files have been there once */
-        const size_t before = settled_memory();
-
-        check_works("c", NULL, NULL);
-        check_works("o", NULL, NULL);
-        check_works(NULL, NULL, NULL); /* what is compared */
-        wait_programs(0);
-        if (i > 0)
-            check_memory(before);
-    }
+    test_files();
+    test_names();
     drivers_stop();
     test_end();
 }

@@ -10,7 +10,7 @@
 
 struct __dirstream {
     int number;           /* its descriptor */
-    int dots;             /* how many of `.` and `..` were given */
+    long given;           /* how many names, with `.` and `..`, which come first */
     B2hFolder *listing;   /* NULL after rewinddir, until the next name */
     uint64_t path_number; /* of its path, for the numbers of the names */
     B2hFileInfo item;
@@ -28,7 +28,7 @@ static DIR *list_open(int number)
     if (!listing)
         return NULL;
     listing->number = number;
-    listing->dots = 0;
+    listing->given = 0;
     listing->listing = NULL;
     if (descriptor_folder(number, listing->path, sizeof listing->path) &&
         result_of_folder(b2h_folder_open(listing->path, &listing->listing)) == 0) {
@@ -105,13 +105,14 @@ static struct dirent *give(DIR *listing, const char *name, unsigned char type)
     entry->d_off = 0;
     entry->d_reclen = sizeof *entry;
     entry->d_type = type;
+    listing->given++;
     return entry;
 }
 
 PUBLIC struct dirent *readdir(DIR *listing)
 {
-    if (listing->dots < 2)
-        return give(listing, ".." + (listing->dots++ == 0), DT_DIR);
+    if (listing->given < 2)
+        return give(listing, listing->given == 0 ? "." : "..", DT_DIR);
     if (!listing->listing && result_of_folder(b2h_folder_open(listing->path, &listing->listing)) < 0)
         return NULL;
     for (;;) {
@@ -132,5 +133,38 @@ PUBLIC void rewinddir(DIR *listing)
 {
     b2h_folder_close(listing->listing);
     listing->listing = NULL;
-    listing->dots = 0;
+    listing->given = 0;
+}
+
+/* The caller's own memory, and the error as the result. */
+PUBLIC int readdir_r(DIR *restrict listing, struct dirent *restrict to, struct dirent **restrict result)
+{
+    const int before = errno;
+
+    errno = 0;
+
+    const struct dirent *entry = readdir(listing);
+    const int error = errno;
+
+    errno = before;
+    if (entry)
+        *to = *entry;
+    *result = entry ? to : NULL;
+    return error;
+}
+
+/* ---- The place in it ---- */
+
+PUBLIC long telldir(DIR *listing)
+{
+    return listing->given;
+}
+
+/* The kernel only goes forward, so to go back it begins again. */
+PUBLIC void seekdir(DIR *listing, long place)
+{
+    if (place < listing->given)
+        rewinddir(listing);
+    while (listing->given < place && readdir(listing))
+        ;
 }

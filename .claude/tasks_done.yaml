@@ -1426,3 +1426,7 @@
   title: "Why `res_lock` with `res_unlock` takes 79 us on the Nano: measure it, and take out what is easy"
   parent: "7"
   done: 2027-01-01
+- id: "8.3.2.4"
+  title: "`posix.1`: `glob`, walking a tree, temporary files"
+  parent: "8.3.2"
+  done: 2027-01-02

@@ -7,6 +7,7 @@ in parts: this page says what is there now.
 - [What there is](#what-there-is)
 - [Descriptors](#descriptors)
 - [Files and folders](#files-and-folders)
+- [Finding and making names](#finding-and-making-names)
 - [Starting programs](#starting-programs)
 - [Waiting for them](#waiting-for-them)
 - [Groups](#groups)
@@ -34,16 +35,20 @@ in parts: this page says what is there now.
 | `sys/stat.h` | `stat`, `lstat`, `fstat`, `fstatat`, `chmod`, `fchmod`, `lchmod`, `fchmodat`, `umask`, `mkdir`, `mkdirat`, `futimens`, `utimensat` |
 | `sys/time.h`, `utime.h` | `utimes`, `futimes`, `lutimes`, `futimesat`; `utime` |
 | `sys/statvfs.h`, `sys/statfs.h` | `statvfs`, `fstatvfs`; `statfs`, `fstatfs` |
-| `dirent.h` | `opendir`, `fdopendir`, `readdir`, `rewinddir`, `closedir`, `dirfd`, `scandir`, `alphasort` |
+| `dirent.h` | `opendir`, `fdopendir`, `readdir`, `readdir_r`, `rewinddir`, `telldir`, `seekdir`, `closedir`, `dirfd`, `scandir`, `alphasort`, `versionsort` |
+| `glob.h` | `glob`, `globfree` |
+| `ftw.h` | `nftw`, `ftw` |
+| `err.h` | all of it |
 | `sys/uio.h` | `readv`, `writev` |
 | `getopt.h` | `getopt_long`, `getopt_long_only` |
-| `stdlib.h` | `getsubopt`, `realpath`, `system` |
+| `stdlib.h` | `getsubopt`, `realpath`, `system`, `mkstemp`, `mkostemp`, `mkstemps`, `mkostemps`, `mkdtemp`, `mktemp` |
 | `libgen.h` | `basename`, `dirname` |
 
 The headers are musl's, and have all of POSIX: a program that calls anything else compiles, and the linker then says
-which function is missing. What is standard C is in the [C library](c-library.md).
+which function is missing. What is standard C is in the [C library](c-library.md), and so are `tmpfile`, `tmpnam` and `tempnam`.
+`fnmatch` is in [`text.1`](c-library.md#regular-expressions). `wordexp` isn't there.
 
-On the Nano it takes 56 KB of a program's memory, and its file has 69 KB.
+On the Nano it takes 63 KB of a program's memory, and its file has 78 KB.
 
 ## Descriptors
 
@@ -118,6 +123,32 @@ On the Nano, of 100 files in one folder:
 | The names, with `lstat` of each, as `ls -l` does | 152 ms | 0.94 s |
 
 `stat` makes the kernel look for the name in the folder once, for all its values, and for each link once more.
+
+## Finding and making names
+
+`glob`, `nftw`, the temporary names and `err.h` are musl's.
+
+- **The place in a listing**: `telldir` gives how many names were given, with `.` and `..`. `seekdir` passes over names, and to
+  go back it begins the list again. If files came or went meanwhile, a name may be given twice or not at all, as POSIX
+  allows.
+- **Patterns** are in UTF-8: `?` is one character. What isn't ASCII, such as `é`, is in the classes `alpha`, `alnum`, `graph` and
+  `print`, and in no other, so `[[:lower:]]` doesn't have it. The `fnmatch` of `text.1` knows all of Unicode.
+- **`~`**, with `GLOB_TILDE`, is the variable `HOME`. Without it, and for `~name`, nothing matches.
+- **`nftw`** goes at most as many folders deep as it may have open, its third argument: what is deeper is left out, without
+  an error. Against a loop of links it enters no folder that it is already in.
+- **`FTW_CHDIR`**: the function runs in the folder that has the thing, and for `FTW_DP` in the folder itself. At the end the
+  program is back where it was.
+- **Temporary names** have 6 random letters from the kernel. If the name is taken, 99 others are tried.
+
+On the Nano, of 100 files in one folder:
+
+| | `/tmp` | The card |
+|---|---|---|
+| `glob("*")` | 60 ms | 0.30 s |
+| `nftw` | 151 ms | 0.89 s |
+| `nftw` with `FTW_CHDIR` | 155 ms | 1.63 s |
+
+Going into a folder of 100 files on the card takes about 0.25 s, so `FTW_CHDIR` does it only when the folder changes.
 
 ## Starting programs
 
@@ -359,6 +390,15 @@ nothing of it.
 | `pathconf` of `_PC_PATH_MAX`, though `PATH_MAX` is 4096 | 1024 | 4096 |
 | `AT_NO_AUTOMOUNT`, and `AT_EMPTY_PATH` outside of `fstatat` | `EINVAL` | accepted |
 | `/dev/tty/x` | `ENOENT` | `ENOTDIR` |
+| The error function of `glob`, and `GLOB_ERR` | also for a match that is no folder, such as a link to nothing with `*/*` | only for folders that can't be read |
+| `glob` gives that function a folder | as `none/` | as `none` |
+| `nftw` deeper than it may have folders open | left out | goes on |
+| `nftw` that comes back to a folder by a link | tells of it, and doesn't enter | doesn't tell |
+| `nftw` of `t/` | gives `t/` | gives `t` |
+| `ftw` | tells of links, as `FTW_SL` | follows them |
+| The permissions of `mkstemp` and `mkdtemp` | `0644` and `0755` | `0600` and `0700` |
+| `mkstemp` and `mkdtemp` that fail | put the `XXXXXX` back | leave the last name tried |
+| The name before the text of `warn` and `err` | without its folders | as the program was started |
 | `O_SYNC`, `O_DSYNC` | `EINVAL`. Call `fsync` | each write waits for the disk |
 | `O_SEARCH`, `O_PATH` | only for a folder; otherwise `ENOTDIR` | for anything |
 | `O_APPEND` taken off with `F_SETFL` | `EINVAL` if the file was opened with it | works |
@@ -408,9 +448,11 @@ nothing of it.
 
 | File | |
 |---|---|
-| `library/posix/begin.c` | before `main`: what the C library does when nobody reads, and at interruptions |
+| `library/posix/begin.c` | before `main`: the name for `err.h`, and what the C library does when nobody reads, and at interruptions |
 | `library/posix/descriptor.c`, `pipe.c` | opening, reading, writing, `dup`, `fcntl`; pipes |
 | `library/posix/at.c` | the functions with `at`: a path from an open folder, and then those without |
+| `library/posix/pattern-classes.c` | the classes of characters for `glob`, without the tables of `text.1` |
+| `library/posix/no-users.c` | what `glob` asks about users, until they are there (8.3.2.5) |
 | `library/posix/date.c`, `owner.c`, `space.c` | dates; `chown`; `statvfs` and `pathconf` |
 | `library/posix/path.c` | a path from the current folder, and its errors; following links; what is at a path |
 | `library/posix/stat.c`, `folder.c`, `listing.c`, `link.c` | what a thing is, and its marks; creating and removing, and the current folder; `readdir`; links |
@@ -426,8 +468,10 @@ nothing of it.
 | `library/base2h/entry.c`, `details.c`, `date.c` | a thing in its folder, and its values: also compiled into `posix.1`, hidden |
 | `library/posix/names.txt` | all the names that it exports, in order |
 | `third_party/musl/src/signal/` | the sets, `siginterrupt` and `sigsetjmp`, unchanged |
-| `third_party/musl/src/legacy/`, `src/linux/`, `src/stat/`, `src/time/utime.c` | the older functions of dates, unchanged, on `utimensat` |
-| `third_party/musl/src/misc/`, `src/unistd/`, `src/dirent/`, `src/termios/` | `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort`, `ctermid`, `cfmakeraw` and the speeds, unchanged |
+| `third_party/musl/src/legacy/`, `src/linux/`, `src/stat/`, `src/time/utime.c` | the older functions of dates, unchanged, on `utimensat`; `err.h` and `ftw` |
+| `third_party/musl/src/regex/`, `src/temp/` | `glob`, with a hidden copy of `fnmatch`; the temporary names, unchanged |
+| `library/c/adapted/nftw.c` | `nftw`, with `FTW_CHDIR`, which musl's ignores |
+| `third_party/musl/src/misc/`, `src/unistd/`, `src/dirent/`, `src/termios/` | `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort`, `versionsort`, `ctermid`, `cfmakeraw` and the speeds, unchanged |
 
 - Every function gives -1 and `errno`, which comes from the kernel's [`Error`](drivers.md#errors) by `error_to_errno`.
 - A new function has `PUBLIC` before it, and its name in `names.txt`. All else is hidden.

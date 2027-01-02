@@ -61,7 +61,7 @@ musl's `getenv`, `setenv`, `putenv`, `unsetenv`, `clearenv` and `environ` (`src/
 | `search.h` | All |
 | `wchar.h`, `uchar.h` | What turns UTF-8 into characters and back: `mbrtowc`, `wcrtomb`, `mbsrtowcs`, `btowc`, `mbrtoc16` and the like. In `core.1`, what it needs itself: `wcslen`, `wcsnlen`, `wcscmp`, `wcscpy`, `wcsncpy`, `wmemchr`, `wmemcpy` and `wmemset`. In `text.1`, [all the rest](#wide-characters) |
 | `wctype.h` | In `text.1`, [all](#wide-characters) |
-| `regex.h`, `fnmatch.h` | In `text.1`, [all](#regular-expressions). `glob` and `wordexp` aren't there yet |
+| `regex.h`, `fnmatch.h` | In `text.1`, [all](#regular-expressions). `glob` is in [`posix.1`](posix.md#finding-and-making-names); `wordexp` isn't there yet |
 | `iconv.h` | In `text.1`, [all](#character-sets) |
 | `math.h` | In `math.1`, [all for `float` and `double`](#mathematics), but for the five that `core.1` needs itself and has: `frexp`, `scalbn`, `fmod`, `copysign` and `fabs`. What takes or gives a `long double`, and `nexttoward`, is in `rare-math.1`, [all](#long-double-and-complex-numbers) |
 | `complex.h` | In `rare-math.1`, [all](#long-double-and-complex-numbers) |

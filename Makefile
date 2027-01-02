@@ -92,13 +92,14 @@ LIBRARY_CFLAGS := -std=c99 -nostdinc -ffreestanding -fexcess-precision=standard 
 musl-headers = -I$(MUSL)/arch/$(2) -I$(MUSL)/arch/generic -I$(1)/lib/include -I$(MUSL)/include
 # What depends on the file, $<: others' code isn't written for our warnings, only ours sees the kernel's headers
 # (and mallocng and stdio, through our glue.h and getc.h), GCC would turn the loop inside memcpy into a call to memcpy, and what strtol shares
-# with scanf stays inside res2h.1, since core.1 has it too, for files and for text.1. Beside that code is musl's own
+# with scanf stays inside res2h.1, since core.1 has it too, for files and for text.1, as the fnmatch of glob in posix.1. Beside that code is musl's own
 # stdio_impl.h, which would be found before ours.
 library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wall -Wextra -Werror) \
                      $(if $(filter library/% $(MUSL)/src/malloc/mallocng/% $(MUSL)/src/stdio/%,$<),-iquote library/shared -iquote kernel) \
                      $(if $(filter %/memcpy.c %/memmove.c %/memset.c %/memcmp.c,$<),-fno-tree-loop-distribute-patterns) \
                      $(if $(filter $(MUSL)/src/internal/%,$<),-include library/c/adapted/stdio_impl.h) \
-                     $(if $(findstring /res2h.1/,$@),$(if $(filter %/intscan.c %/shgetc.c %/no-files.c,$<),-fvisibility=hidden))
+                     $(if $(findstring /res2h.1/,$@),$(if $(filter %/intscan.c %/shgetc.c %/no-files.c,$<),-fvisibility=hidden)) \
+                     $(if $(findstring /posix.1/,$@),$(if $(filter %/fnmatch.c,$<),-fvisibility=hidden))
 # Our own libraries above musl are compiled as programs are, also with MEMORY_CHECKS. They export only what their
 # headers say, and get only musl's public headers.
 OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
@@ -162,6 +163,7 @@ LIBRARIES_c-text         := text.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-files    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-more-files := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-names    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-programs := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-signals  := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-terminal := posix.1 core.1 base2h.1 res2h.1

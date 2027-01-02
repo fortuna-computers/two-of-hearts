@@ -2,6 +2,7 @@ __futimesat
 __getopt_msg
 __libc_current_sigrtmax
 __libc_current_sigrtmin
+__mkostemps
 __optpos
 __optreset
 __posix_getopt
@@ -31,6 +32,8 @@ dup
 dup2
 dup3
 eaccess
+err
+errx
 euidaccess
 execl
 execle
@@ -56,6 +59,7 @@ fstatfs
 fstatvfs
 fsync
 ftruncate
+ftw
 futimens
 futimes
 futimesat
@@ -70,6 +74,8 @@ getpid
 getppid
 getsid
 getsubopt
+glob
+globfree
 ioctl
 isatty
 kill
@@ -83,6 +89,13 @@ lstat
 lutimes
 mkdir
 mkdirat
+mkdtemp
+mkostemp
+mkostemps
+mkstemp
+mkstemps
+mktemp
+nftw
 open
 openat
 opendir
@@ -129,6 +142,7 @@ pwrite
 raise
 read
 readdir
+readdir_r
 readlink
 readlinkat
 readv
@@ -137,6 +151,7 @@ renameat
 rewinddir
 rmdir
 scandir
+seekdir
 setpgid
 setsid
 sigaction
@@ -179,6 +194,7 @@ tcsendbreak
 tcsetattr
 tcsetpgrp
 tcsetwinsize
+telldir
 truncate
 ttyname
 ttyname_r
@@ -189,11 +205,18 @@ usleep
 utime
 utimensat
 utimes
+verr
+verrx
+versionsort
 vfork
+vwarn
+vwarnx
 wait
 wait3
 wait4
 waitid
 waitpid
+warn
+warnx
 write
 writev

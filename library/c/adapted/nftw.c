@@ -1,0 +1,195 @@
+/* musl's src/misc/nftw.c. Changed: FTW_CHDIR works, which musl ignores, and threads can't be cancelled, so nothing is
+ * said of it (8.3.3.2 brings pthread_setcancelstate). */
+#include <ftw.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <errno.h>
+#include <unistd.h>
+#include <string.h>
+#include <limits.h>
+#include <stdlib.h>
+
+struct history
+{
+	struct history *chain;
+	dev_t dev;
+	ino_t ino;
+	int level;
+	int base;
+};
+
+/* For FTW_CHDIR. The walk then goes by full paths, and fn gets what is after the first `skip` bytes. */
+struct place
+{
+	size_t skip;
+	const struct history *in; /* the current folder is the one of this; &nowhere: of none */
+};
+
+static const struct history nowhere;
+
+static int call(char *path, int (*fn)(const char *, const struct stat *, int, struct FTW *), const struct stat *st, int type, struct FTW *lev, const struct history *h, struct place *place)
+{
+	struct FTW given = *lev;
+
+	if (!place) return fn(path, st, type, &given);
+	if (type == FTW_DP) { /* told from inside, as in Linux */
+		if (chdir(path)) return -1;
+		place->in = &nowhere;
+	} else if (place->in != h) {
+		char c = path[lev->base];
+		path[lev->base] = 0;
+		int r = chdir(lev->base ? path : "/");
+		path[lev->base] = c;
+		if (r) return -1;
+		place->in = h;
+	}
+	given.base = lev->base > place->skip ? lev->base - place->skip : 0;
+	return fn(path + place->skip, st, type, &given);
+}
+
+static int do_nftw(char *path, int (*fn)(const char *, const struct stat *, int, struct FTW *), int fd_limit, int flags, struct history *h, struct place *place)
+{
+	size_t l = strlen(path), j = l && path[l-1]=='/' ? l-1 : l;
+	struct stat st;
+	struct history new;
+	int type;
+	int r;
+	int dfd;
+	int err;
+	struct FTW lev;
+
+	st.st_dev = st.st_ino = 0;
+
+	if ((flags & FTW_PHYS) ? lstat(path, &st) : stat(path, &st) < 0) {
+		if (!(flags & FTW_PHYS) && errno==ENOENT && !lstat(path, &st))
+			type = FTW_SLN;
+		else if (errno != EACCES) return -1;
+		else type = FTW_NS;
+	} else if (S_ISDIR(st.st_mode)) {
+		if (flags & FTW_DEPTH) type = FTW_DP;
+		else type = FTW_D;
+	} else if (S_ISLNK(st.st_mode)) {
+		if (flags & FTW_PHYS) type = FTW_SL;
+		else type = FTW_SLN;
+	} else {
+		type = FTW_F;
+	}
+
+	if ((flags & FTW_MOUNT) && h && type != FTW_NS && st.st_dev != h->dev)
+		return 0;
+	
+	new.chain = h;
+	new.dev = st.st_dev;
+	new.ino = st.st_ino;
+	new.level = h ? h->level+1 : 0;
+	new.base = j+1;
+	
+	lev.level = new.level;
+	if (h) {
+		lev.base = h->base;
+	} else {
+		size_t k;
+		for (k=j; k && path[k]=='/'; k--);
+		for (; k && path[k-1]!='/'; k--);
+		lev.base = k;
+	}
+
+	if (type == FTW_D || type == FTW_DP) {
+		dfd = open(path, O_RDONLY);
+		err = errno;
+		if (dfd < 0 && err == EACCES) type = FTW_DNR;
+		if (!fd_limit) close(dfd);
+	}
+
+	if (!(flags & FTW_DEPTH) && (r=call(path, fn, &st, type, &lev, new.chain, place)))
+		return r;
+
+	for (; h; h = h->chain)
+		if (h->dev == st.st_dev && h->ino == st.st_ino)
+			return 0;
+
+	if ((type == FTW_D || type == FTW_DP) && fd_limit) {
+		if (dfd < 0) {
+			errno = err;
+			return -1;
+		}
+		DIR *d = fdopendir(dfd);
+		if (d) {
+			struct dirent *de;
+			while ((de = readdir(d))) {
+				if (de->d_name[0] == '.'
+				 && (!de->d_name[1]
+				  || (de->d_name[1]=='.'
+				   && !de->d_name[2]))) continue;
+				if (strlen(de->d_name) >= PATH_MAX-l) {
+					errno = ENAMETOOLONG;
+					closedir(d);
+					return -1;
+				}
+				path[j]='/';
+				strcpy(path+j+1, de->d_name);
+				if ((r=do_nftw(path, fn, fd_limit-1, flags, &new, place))) {
+					closedir(d);
+					return r;
+				}
+			}
+			closedir(d);
+			if (place) place->in = &nowhere;
+		} else {
+			close(dfd);
+			return -1;
+		}
+	}
+
+	path[l] = 0;
+	if ((flags & FTW_DEPTH) && (r=call(path, fn, &st, type, &lev, new.chain, place)))
+		return r;
+
+	return 0;
+}
+
+int nftw(const char *path, int (*fn)(const char *, const struct stat *, int, struct FTW *), int fd_limit, int flags)
+{
+	int r, err;
+	char *start;
+	struct place place = { 0, &nowhere };
+	size_t l;
+	char pathbuf[PATH_MAX+1];
+
+	if (fd_limit <= 0) return 0;
+
+	l = strlen(path);
+	if (l > PATH_MAX) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	if (!(flags & FTW_CHDIR)) {
+		memcpy(pathbuf, path, l+1);
+		return do_nftw(pathbuf, fn, fd_limit, flags, NULL, NULL);
+	}
+
+	if (!l) {
+		errno = ENOENT;
+		return -1;
+	}
+	start = getcwd(NULL, 0);
+	if (!start) return -1;
+	if (*path != '/') place.skip = strlen(start) + 1;
+	if (place.skip + l > PATH_MAX) {
+		free(start);
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	if (place.skip) {
+		memcpy(pathbuf, start, place.skip-1);
+		pathbuf[place.skip-1] = '/';
+	}
+	memcpy(pathbuf+place.skip, path, l+1);
+	r = do_nftw(pathbuf, fn, fd_limit, flags, NULL, &place);
+	err = errno;
+	if (chdir(start) && !r) r = -1;
+	else errno = err;
+	free(start);
+	return r;
+}

@@ -3,6 +3,13 @@
 #include "terminal.h"
 
 #include <signal.h>
+#include <string.h>
+
+#include "gate.h"
+
+/* The name before what warn and err write (musl's src/legacy/err.c). */
+extern char *__progname;
+char *__progname = "";
 
 /* If it returns, the write is EPIPE. */
 static void no_reader(void)
@@ -10,9 +17,22 @@ static void no_reader(void)
     raise(SIGPIPE);
 }
 
+static void find_name(void)
+{
+    const ProcessStart *own = process_own();
+
+    if (own->arg_count < 1)
+        return;
+
+    char *slash = strrchr(own->args[0], '/');
+
+    __progname = slash ? slash + 1 : own->args[0];
+}
+
 /* Called by library_entry (library/shared/gate.c). */
 __attribute__((visibility("hidden"))) void library_begin(void)
 {
+    find_name();
     descriptors_set_hooks(&(DescriptorHooks){
         .no_reader = no_reader,
         .begin = signals_begin_wait,

@@ -19,12 +19,12 @@ Everything here is the authors', at its place in musl: don't edit it. The files 
 | `tools/mkalltypes.sed` | Makes `bits/alltypes.h` |
 
 Left out: what is changed, in `library/c/adapted/`, such as `glue.h` and `malloc.c` of `src/malloc/mallocng`, and `getc.h`,
-`putc.h` and 24 more files of `src/stdio`, and `floatscan.c`, `strtod.c`, `wcstod.c`, `iconv.c`, `open_wmemstream.c` and `__tz.c`: the others there would find the unchanged headers first; the assembly of `src/string` for x86-64 and AArch64, since the emulator then runs the same code as the Nano; `catanl.c` of `src/complex`; in `src/math`, the files for one processor that say nothing else than the general ones;
+`putc.h` and 24 more files of `src/stdio`, and `floatscan.c`, `strtod.c`, `wcstod.c`, `iconv.c`, `open_wmemstream.c`, `nftw.c` and `__tz.c`: the others there would find the unchanged headers first; the assembly of `src/string` for x86-64 and AArch64, since the emulator then runs the same code as the Nano; `catanl.c` of `src/complex`; in `src/math`, the files for one processor that say nothing else than the general ones;
 the start of programs (`crt`), the loader of Linux (`ldso`), and musl's own `configure` and `Makefile`.
 
 ## Security fixes
 
-https://musl.libc.org, "Advisories", lists what affects 1.2.5 (seen 2027-01-01). Each is applied to musl's file by
+https://musl.libc.org, "Advisories", lists what affects 1.2.5 (seen 2027-01-02). Each is applied to musl's file by
 whoever brings it. So `src/stdlib/qsort.c` and `src/regex/regcomp.c` are the only files here that differ from 1.2.5, and
 `src/locale/gb18030utf.h` the only one that it doesn't have:
 
