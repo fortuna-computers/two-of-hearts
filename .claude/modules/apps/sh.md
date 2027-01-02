@@ -31,3 +31,9 @@ How it behaves: `doc/user/sh.md`. The typing isn't there yet: 11.7.2 adds `sh_ed
   - A program that was stopped or crashed gives 128 plus its signal.
   - Still missing: `&&`, `||`, `NAME=value command`, `if` and wildcards, each added when a real port needs it. Wildcards are passed on as typed; the others are errors.
   - Ace's tests of the parser, the aliases and the editor come along. `echo` and `cat` are small test programs until the coreutils.
+- **2027-01-01, `sh` without the typing, as built (11.7.1).** (Claude.) Sizes and times: `reports/11.7.1.md`.
+  - A line that is too long, in the input or in a script, is skipped, and its result is 2. Why: in Ace it left the last result, so a script could end well without having run all.
+  - `sh FILE` looks for zeros only in a regular file. Why: a pipe can't be read again from its start.
+  - A program ended by force gives 143 and not 137. Why: the kernel only says "stopped", and only who ended it knows more.
+  - The program that a script names and isn't there is told in the log by `posix.1`, not by `sh`. Why: the error is the same as for a file that is missing, and every program that starts scripts needs it.
+  - What needs the editor was left out of `sh.c`, and comes back from Ace's file in 11.7.2.
