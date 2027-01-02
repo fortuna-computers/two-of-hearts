@@ -75,7 +75,7 @@ for suite in $pc_suites $board_suite; do
         flashed=$(grep '^flashed in' "$logs/$suite.build")
         result=$(grep -E '^(all [0-9]+ passed|[0-9]+ of [0-9]+ failed|stopped)' "$logs/$suite.log" | tail -1)
         printf '%-13s %s (built in %s s%s)\n' $suite "${result:-no result}" "${built[$suite]}" "${flashed:+, of which $flashed}"
-        grep -a '^over the limit' "$logs/$suite.log" | sed 's/^/              /'
+        grep -aE '^(over the limit|the slowest): ' "$logs/$suite.log" | sed 's/^/              /'
     else
         printf '%-13s not built\n' $suite
     fi

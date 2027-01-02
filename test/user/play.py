@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 
 from pc_link import Ended
-from pc_link.user_test import check, soon
+from pc_link.user_test import check, on_board, soon
 
 SOUNDS = Path(__file__).parent.parent / "sound-files"
 
@@ -26,6 +26,7 @@ def check_end(program, result, error):
     check(said == error, f"what it wrote in error: {said!r}, not {error!r}")
 
 
+@on_board
 def test_formats(computer):
     """Whole those of half a second, and the long ones until "stop"."""
     short = {"cbr_info.mp3": "44100 Hz, MP3 128 kbps, stereo, 0:00", "tone.mod": "MOD, 4 channels, 0:01"}
@@ -47,6 +48,7 @@ def test_formats(computer):
         computer.remove(f"/tmp/{name}")
 
 
+@on_board
 def test_not_sound(computer):
     computer.write_file("/tmp/play.txt", b"just text\n")
     program = start(computer, "/tmp/play.txt", "/tmp/play-none.wav")
@@ -55,5 +57,6 @@ def test_not_sound(computer):
     computer.remove("/tmp/play.txt")
 
 
+@on_board
 def test_no_arguments(computer):
     check_end(start(computer), 2, "usage: play [-q] FILE...\n")

@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from pc_link.user_test import check, not_threads, only_emulator
+from pc_link.user_test import check, not_threads
 
 spec = importlib.util.spec_from_file_location("tools_tests", Path(__file__).with_name("tools.py"))
 tools = importlib.util.module_from_spec(spec)
@@ -18,7 +18,6 @@ TREE = ("mkdir -p t/a/b t/c; echo one >t/one; echo two >t/a/two; echo three >t/a
 DATE = "| tr -s ' ' | cut -d ' ' -f 1,6-"
 
 
-@only_emulator
 @not_threads
 def test_copies(computer):
     compare(
@@ -35,7 +34,6 @@ def test_copies(computer):
         "mv t/a t/d; find t | sort", "mv u t; ls t", "mv t/c/link .; readlink link", "mv words words", "mv v w; ls w", "mv w w/inside", "mv -f numbers moved; cat moved", "mv z/a z/one", "mv t/one z/c; ls z/c", "mv moved z/")
 
 
-@only_emulator
 @not_threads
 def test_find(computer):
     compare(
@@ -53,7 +51,6 @@ def test_find(computer):
         "find t/a -type f -exec rm {} ';'; find t | sort", "find 'a b' accents -name 'a*'", "find t -type d -exec ls -d {} + | sort")
 
 
-@only_emulator
 @not_threads
 def test_xargs(computer):
     compare(
@@ -67,7 +64,6 @@ def test_xargs(computer):
         "find . -name 'l*' -print0 | xargs -0 ls", "echo a | xargs env", "printf 'a\\tb\\n' | xargs -n 1 echo")
 
 
-@only_emulator
 @not_threads
 def test_tar(computer):
     name = "n" * 60
@@ -100,7 +96,6 @@ def test_tar(computer):
         check(os.readlink(Path(folder, "here", "link")) == "short", "a link")
 
 
-@only_emulator
 @not_threads
 def test_tar_filter(computer):
     """Any program is a filter for tar. The real gzip: tools-gzip.py."""
@@ -119,7 +114,6 @@ def test_tar_filter(computer):
 DEEP = "d/" * 100
 
 
-@only_emulator
 @not_threads
 def test_deep_folders(computer):
     """Each level takes stack and something open. The stack of 64 KB is only on the board: doc/user/tools.md."""
@@ -128,7 +122,6 @@ def test_deep_folders(computer):
         "chmod -R 755 copy", "mv copy moved; rm -r moved; ls -d moved", "rm -r d; ls -d d")
 
 
-@only_emulator
 @not_threads
 def test_card(computer):
     """From a card to another: mv then copies, and removes."""

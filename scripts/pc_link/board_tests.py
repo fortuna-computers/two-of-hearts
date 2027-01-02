@@ -29,6 +29,7 @@ RESTARTED = "the board restarted"
 OFF_MARK = "kernel: off: "  # the last line of a computer that turns off
 OFF_SILENT_S = 3
 ALL_S = 300  # Andre's limit for all the tests, resets included. Passing it is only said, at the end
+SLOWEST = 10  # so many are named then
 
 
 class Test:
@@ -37,7 +38,9 @@ class Test:
     def __init__(self, line):
         self.name, _, *mark = line.split(None, 2)
         mark, _, keys = "".join(mark).partition("keys=")
-        self.mark = mark.removeprefix("not-threads").strip()  # that one is for the PC
+        # Without a place it is only for the emulator. test/list-tests.py, in the build, finds what is wrong there.
+        self.place, _, mark = mark.removeprefix("not-threads").strip().partition(" ")
+        self.mark = mark.strip()
         self.keys = [pair.partition(" => ")[::2] for pair in keys.split(" | ")] if keys else []
         self.expects = []
         self.silent = SILENT_S
@@ -46,24 +49,26 @@ class Test:
             if found := re.fullmatch(r"silent for (\d+) s", self.expects[-1]):
                 self.silent = int(found[1])
                 self.expects.pop()
-        elif self.mark not in ("", "fresh", "reset", "restarted", "restarts", "turns-off", "by-hand", "skip"):
+        elif self.mark not in ("", "fresh", "reset", "restarted", "restarts", "turns-off"):
             raise LinkError(f"{LIST}: {self.name}: unknown mark: {self.mark}")
 
 
 def choose_tests(names):
-    """The kernel's, and the names of the user tests: those that start with one of these, or all. A user test's may
-    also be only one of a file, such as user/programs:stuck."""
+    """The kernel's, and the names of the user tests: those that start with one of these, or all but those that run only
+    by name. A user test's may also be only one of a file, such as user/programs:stuck."""
     lines = LIST.read_text().splitlines()
     tests = [Test(line) for line in lines if line.strip() and not line.startswith("#")]
-    tests = [test for test in tests if test.mark not in ("skip", "by-hand")]
-    user_names = user_test.list_names()
+    tests = [test for test in tests if test.place in (("board", "by-name") if names else ("board",))]
+    user_test.set_kind(user_test.Kind(PROGRAMS, USER_SOON_S, ("on_board", "by_name") if names else ("on_board",)))
+    user_names = [name for name in user_test.list_names() if user_test.has_tests(name)]
     chosen = [name for name in user_names if not names or name.startswith(tuple(names))]
     for name in names:
-        if user_test.is_name(name) and ":" in name:
-            user_test.find(name)  # or it says that there is no such file
+        # find says it if there is no such file.
+        if user_test.is_name(name) and ":" in name and user_test.has_tests(name):
             chosen.append(name)
         elif not any(one.startswith(name) for one in [*(test.name for test in tests), *user_names]):
-            raise LinkError(f"no test of the board starts with {name}; they are in {LIST} and {user_test.FOLDER}")
+            raise LinkError(f"no test of the board starts with {name}; they are those with a mark for it in {LIST} "
+                            f"and {user_test.FOLDER}")
     return [test for test in tests if not names or test.name.startswith(tuple(names))], chosen
 
 
@@ -382,33 +387,41 @@ def show_result(name, note, failed, lines):
 
 
 def run_kernel_tests(port, tests):
-    """Returns how many failed."""
+    """Returns how many failed, and the seconds and the name of each."""
     battery = Battery(port)
-    failed = 0
+    failed, times = 0, []
     try:
         for test in tests:
             start = time.monotonic()
             problem, output = battery.run(test)
-            seconds = f"{time.monotonic() - start:.1f} s"
+            times.append((time.monotonic() - start, test.name))
+            seconds = f"{times[-1][0]:.1f} s"
             failed += bool(problem)
             show_result(test.name, f"{problem}, {seconds}" if problem else seconds, problem, output)
     finally:
         battery.close()
-    return failed
+    return failed, times
 
 
 def run_user_tests(port, names):
-    """In one normal start, which the first one causes. Returns how many files failed."""
-    user_test.set_kind(user_test.Kind(PROGRAMS, USER_SOON_S, is_board=True))
+    """In one normal start, which the first one causes. Returns how many files failed, and the seconds and the name of
+    each test in them."""
     board = user_test.UserBoard(port)
-    failed = 0
+    failed, times = 0, []
     for name in names:
         start = time.monotonic()
         path, only = user_test.find(name)
-        count, lines = user_test.describe(user_test.run_file(path, board.connect, only))
+        results = user_test.run_file(path, board.connect, only)
+        times += [(seconds, f"{name.partition(':')[0]}:{one}") for one, _, seconds in results]
+        count, lines = user_test.describe(results)
         failed += bool(lines)
         show_result(name, f"{count}, {time.monotonic() - start:.1f} s", lines, lines)
-    return failed
+    return failed, times
+
+
+def describe_slowest(times):
+    slowest = sorted(times, reverse=True)[:SLOWEST]
+    return "the slowest: " + ", ".join(f"{name} {seconds:.1f} s" for seconds, name in slowest)
 
 
 def run_tests(port, names):
@@ -416,8 +429,9 @@ def run_tests(port, names):
     tests, user_names = choose_tests(names)
     flash_if_needed(port)
     start = time.monotonic()
-    failed = run_kernel_tests(port, tests) if tests else 0
-    failed += run_user_tests(port, user_names)
+    failed, times = run_kernel_tests(port, tests) if tests else (0, [])
+    user_failed, user_times = run_user_tests(port, user_names)
+    failed += user_failed
 
     count = len(tests) + len(user_names)
     total = round(time.monotonic() - start)
@@ -425,6 +439,7 @@ def run_tests(port, names):
         print(f"{failed} of {count} failed, {total} s")
     else:
         print(f"all {count} passed, {total} s")
-    if total > ALL_S:  # test/all.sh looks for these first words
+    if total > ALL_S:  # test/all.sh looks for the first words of both lines
         print(f"over the limit: the board's tests took {total} s, {total - ALL_S} s more than {ALL_S} s")
+        print(describe_slowest(times + user_times))
     return not failed

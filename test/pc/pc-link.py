@@ -26,7 +26,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent / "
 from pc_link import (AT_END, CREATE, EMPTY, END, NEW, READ, WRITE, Crashed, Emulator,  # noqa: E402
                      Ended, InUse, Link, LinkEnded, LinkError, Nano, OtherVersion, Picture, Refused,
                      TimeLimit, make_key)
-from pc_link import kernel_tests, user_test  # noqa: E402
+from pc_link import board_tests, kernel_tests, user_test  # noqa: E402
 from pc_link.computer import DEFAULT_PORT  # noqa: E402
 from pc_link.library import FIELDS, NUMBERS, TextFunction, library  # noqa: E402
 from pc_link.resources import AT_ONCE, _in_order  # noqa: E402
@@ -493,7 +493,7 @@ def test_tool(folder):
 
 USER_TESTS = '''
 from pc_link import CREATE, WRITE
-from pc_link.user_test import check, not_threads, only_emulator, program_file, soon
+from pc_link.user_test import by_name, check, not_threads, on_board, program_file, soon
 
 def start_echo(computer):
     computer.write_file("/tmp/echo.prog", program_file("echo-input"))
@@ -536,8 +536,12 @@ def test_after_crash(computer):
 def test_not_threads(computer):
     pass
 
-@only_emulator
-def test_only_emulator(computer):
+@on_board
+def test_on_board(computer):
+    pass
+
+@by_name
+def test_by_name(computer):
     pass
 '''
 
@@ -557,7 +561,7 @@ def test_user_tests(folder):
     problems = {name: problem for name, problem, _ in results}
     names = ["check", "error", "leaves", "finds_nothing", "crash", "after_crash"]
     names += ["not_threads"] * (not os.environ.get("SANITIZE"))
-    check(list(problems) == [*names, "only_emulator"], list(problems))
+    check(list(problems) == [*names, "on_board", "by_name"], list(problems))
     check({name for name in problems if problems[name]} == {"check", "error", "crash"}, problems)
 
     line = USER_TESTS.split("\n").index('    check(1 == 2, "one is two")') + 1
@@ -574,8 +578,10 @@ def test_user_tests(folder):
     check([one[:2] for one in only] == [("finds_nothing", None)], only)
     check("has no test nobody; it has: check error" in
           str(catch(LinkError, user_test.run_file, good, emulator.connect, "nobody")), "a name that isn't there")
-    user_test.set_kind(user_test.Kind(pathlib.Path(PROGRAMS), SOON_S, is_board=True))
-    check(user_test.run_file(good, emulator.connect, "only_emulator") == [], "it ran for the board")
+    for marks in (("on_board",), ("on_board", "by_name")):
+        user_test.set_kind(user_test.Kind(pathlib.Path(PROGRAMS), SOON_S, marks))
+        ran = tuple(name for name, _, _ in user_test.run_file(good, emulator.connect))
+        check(ran == marks, f"for the board ran {ran}, not {marks}")
     user_test.set_kind(user_test.Kind(pathlib.Path(PROGRAMS), SOON_S))
     check(emulator.end() is None, "it ended well")
 
@@ -584,6 +590,40 @@ def test_user_tests(folder):
         (test, problem, _), = user_test.run_file(write(name, text), emulator.connect)
         check(test == "file" and expected in problem, problem)
     check(emulator.end() is None, "none was started for them")
+
+
+def test_board_choice(folder):
+    """Which tests the board runs, from a list and a folder of this test."""
+    os.mkdir(folder)
+    tests = pathlib.Path(folder, "tests.txt")
+    tests.write_text("# a comment\nplain a.c\nlock a.c board\nlock:slow a.c not-threads by-name fresh\n"
+                     "speed a.c by-hand\ncrash:a a.c board expects=one | two keys=log => one\n")
+    for name, text in (("both", "@on_board\ndef test_a(c): pass\n@by_name\ndef test_b(c): pass\ndef test_c(c): pass\n"),
+                       ("named", "@by_name\ndef test_a(c): pass\n"), ("plain", "def test_a(c): pass\n"),
+                       ("wrong", "def test_a(:\n")):
+        pathlib.Path(folder, f"{name}.py").write_text("from pc_link.user_test import by_name, on_board\n" + text)
+
+    def choose(*names):
+        kernel, user = board_tests.choose_tests(names)
+        return " ".join([*(test.name for test in kernel), *user])
+
+    before = board_tests.LIST, user_test.FOLDER
+    board_tests.LIST, user_test.FOLDER = tests, pathlib.Path(folder)
+    try:
+        for names, expected in (([], "lock crash:a user/both user/wrong"), (["lock"], "lock lock:slow"),
+                                (["lock:slow"], "lock:slow"), (["user/"], "user/both user/named user/wrong"),
+                                (["user/both:b"], "user/both:b")):
+            check(choose(*names) == expected, f"{names}: {choose(*names)}")
+        for name in ("plain", "speed", "user/plain", "user/both:c", "user/both:none"):
+            check(f"no test of the board starts with {name};" in str(catch(LinkError, choose, name)), name)
+        crash = board_tests.choose_tests(["crash"])[0][0]
+        check((crash.mark, crash.expects, crash.keys) == ("expects=one | two", ["one", "two"], [("log", "one")]),
+              vars(crash))
+        check(board_tests.choose_tests(["lock:"])[0][0].mark == "fresh", "the mark after the place")
+    finally:
+        board_tests.LIST, user_test.FOLDER = before
+    slowest = board_tests.describe_slowest([(i / 10, f"t{i}") for i in range(12)])
+    check(slowest.startswith("the slowest: t11 1.1 s, t10 1.0 s, ") and slowest.endswith(", t2 0.2 s"), slowest)
 
 
 def test_pictures(folder):
@@ -1781,6 +1821,7 @@ def main():
         if sys.argv[1:2] == ["--nano"]:
             tests[test_nano] = InThread(guard, test_nano, (sys.argv[2:] or [DEFAULT_PORT])[0])
         else:
+            guard(test_board_choice, f"{tmp}/board")  # alone: it changes where user_test looks for tests
             for test in WITH_FOLDER:
                 folder = f"{tmp}/{test.__name__}"
                 tests[test] = InThread(guard, test, folder)

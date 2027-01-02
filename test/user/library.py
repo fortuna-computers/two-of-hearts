@@ -5,7 +5,7 @@ import wave
 from pathlib import Path
 
 from pc_link import Ended, LinkEnded
-from pc_link.user_test import check, program_file, restarts, soon
+from pc_link.user_test import check, on_board, program_file, restarts, soon
 
 
 def check_try_out(computer, name, *arguments):
@@ -19,12 +19,14 @@ def check_try_out(computer, name, *arguments):
     return text
 
 
+@on_board
 def test_res2h(computer):
     text = check_try_out(computer, "try-res2h")
     for line in ("cards = 2", "Two of Hearts", "The file has 33 bytes; it should be 33.", "3", "yes", "52", "gone"):
         check(line in text.splitlines(), f"{line!r} in what it wrote: {text}")
 
 
+@on_board
 def test_input(computer):
     computer.write_file("/tmp/try-input.prog", program_file("try-input"))
     program = computer.start_program("/tmp/try-input.prog", pipes=("output",))
@@ -43,12 +45,14 @@ def test_input(computer):
         check(line in text.splitlines(), f"{line!r} in what it wrote: {text}")
 
 
+@on_board
 def test_folders(computer):
     text = check_try_out(computer, "try-folders", "/")
     for line in ("/ has:", "  tmp  folder  0 bytes"):
         check(any(x.startswith(line) for x in text.splitlines()), f"{line!r} in what it wrote: {text}")
 
 
+@on_board
 def test_settings(computer):
     """Leaves the count as it starts: on the board it is on the user's card."""
     check_try_out(computer, "try-settings", "reset")
@@ -58,12 +62,14 @@ def test_settings(computer):
     check_try_out(computer, "try-settings", "reset")
 
 
+@on_board
 def test_process(computer):
     text = check_try_out(computer, "try-process")
     for line in ("is paused", "goes on", "ended because it was stopped, with 0", "through the pipe: two of hearts"):
         check(line in text, f"{line!r} in what it wrote: {text}")
 
 
+@on_board
 def test_communication(computer):
     text = check_try_out(computer, "try-communication")
     for line in ("found by others in /proc/try-communication", "#########", "the first one heard from program"):
@@ -72,6 +78,7 @@ def test_communication(computer):
         check(f": {words}\n" in text, f"{words!r} was heard: {text}")
 
 
+@on_board
 def test_process_stopped_while_it_waits(computer):
     """As with Ctrl-C."""
     path = "/tmp/try-process.prog"
@@ -83,6 +90,7 @@ def test_process_stopped_while_it_waits(computer):
     check(end == Ended("stopped", None), f"it ends by the stop: {end}, after {text}")
 
 
+@on_board
 def test_sound(computer):
     # Only its third part: all of it takes longer than the board's tests may wait.
     text = check_try_out(computer, "try-sound", "3")
@@ -98,6 +106,7 @@ def a_wav():
     return data.getvalue()
 
 
+@on_board
 def test_soundfiles(computer):
     sounds = Path(__file__).parent.parent / "sound-files"
     files = {"a.wav": a_wav(), "a.txt": b"just text\n"}
@@ -133,6 +142,7 @@ def free_port():
         return one.getsockname()[1]
 
 
+@on_board
 def test_network(computer):
     """The one that serves, and the one that gets a page, talk inside the computer: so it works on the board without a
     network too."""
@@ -148,6 +158,7 @@ def test_network(computer):
     check(end == Ended("finished", 0), f"the server ends well: {end}")
 
 
+@on_board
 def test_give(computer):
     """Three visitors of a server on localhost, each given to a worker that was already running."""
     text = check_try_out(computer, "try-give", str(free_port()))
@@ -156,6 +167,7 @@ def test_give(computer):
         check(line in text.splitlines(), f"{line!r} in what it wrote: {text}")
 
 
+@on_board
 def test_wifi_list(computer):
     """Only the list: joining would take the computer out of its network. All of it takes 10 s, so it is stopped."""
     if "wifi" not in [entry.name for entry in computer.list("/net")]:
@@ -168,6 +180,7 @@ def test_wifi_list(computer):
     check(end == Ended("stopped", None), f"it ends by the stop: {end}")
 
 
+@on_board
 def test_bluetooth_list(computer):
     """Only the lists: pairing needs a keyboard that waits for it. The search takes 15 s, so it is stopped."""
     if "bluetooth" not in [entry.name for entry in computer.list("/dev")]:
@@ -181,12 +194,14 @@ def test_bluetooth_list(computer):
     check(end == Ended("stopped", None), f"it ends by the stop: {end}")
 
 
+@on_board
 def test_small(computer):
     text = check_try_out(computer, "try-small")
     check(len([x for x in text.splitlines() if " UTC, up for " in x]) == 5, f"5 times: {text}")
     computer.wait_log("try-small was here", soon())
 
 
+@on_board
 def test_threads(computer):
     lines = check_try_out(computer, "try-threads").splitlines()
     for name, until in (("fast", 10), ("middle", 5), ("slow", 2)):
@@ -195,6 +210,7 @@ def test_threads(computer):
     check("The sum of all is 73; it should be 73." in lines, f"the sum: {lines}")
 
 
+@on_board
 @restarts
 def test_restart(computer):
     computer.write_file("/tmp/try-small.prog", program_file("try-small"))

@@ -3,7 +3,7 @@ import struct
 import time
 
 from pc_link import WRITE, Ended, Picture
-from pc_link.user_test import check, check_picture, program_file, soon
+from pc_link.user_test import check, check_picture, on_board, program_file, soon
 
 LINE = "Hello from a program"
 WHITE, DARK_BLUE = 15, 4
@@ -55,6 +55,7 @@ def check_text_screenshot(computer):
     check(letters == {(0, 0, 0xaa), (0xff, 0xff, 0xff)}, f"white letters on dark blue: {sorted(letters)}")
 
 
+@on_board
 def test_text_of_a_program(computer):
     computer.write_file("/tmp/write-text.prog", program_file("write-text"))
     program = computer.start_program("/tmp/write-text.prog", LINE, pipes=("output",))
@@ -122,6 +123,7 @@ def draw(computer, width, height):
     check(end == Ended("finished", 0), f'"stop" ends it: {end}')
 
 
+@on_board
 def test_picture_of_a_program(computer):
     """On the board this also shows that a program can map both, with memory protection."""
     computer.write_file("/tmp/draw-picture.prog", program_file("draw-picture"))
@@ -164,6 +166,7 @@ def count_swaps(computer):
     return (int(computer.value("screen.swaps").text) - before) / (time.monotonic() - start)
 
 
+@on_board
 def test_two_pictures(computer):
     """A program draws in the one that doesn't show, and waits for each frame."""
     computer.write_file("/tmp/swap-pictures.prog", program_file("swap-pictures"))

@@ -15,7 +15,7 @@ from pathlib import Path
 from pc_link import Emulator
 from pc_link.library import ROOT
 from pc_link.picture import Picture
-from pc_link.user_test import check, not_threads, only_emulator, program_file, soon
+from pc_link.user_test import check, not_threads, program_file, soon
 
 spec = importlib.util.spec_from_file_location("tools_tests", Path(__file__).with_name("tools.py"))
 tools = importlib.util.module_from_spec(spec)
@@ -36,7 +36,6 @@ def link(computer, path, to):
 
 # ---- What holds for all ----
 
-@only_emulator
 def test_wrong_options(computer):
     for tool, more in (("base64", " [-d] [-w COLUMNS] [FILE]"), ("clear", ""), ("df", " [-h] [PATH...]"),
                        ("file", " FILE..."), ("ps", ""), ("stat", " FILE..."), ("uptime", "")):
@@ -48,7 +47,6 @@ def test_wrong_options(computer):
         check(output == b"" and result == 2 and error.startswith(b"usage: "), f"{line}: {output} {result} {error}")
 
 
-@only_emulator
 def test_one_that_is_not_there(computer):
     """Those beside it are shown all the same."""
     write(computer, "a", b"text")
@@ -60,7 +58,6 @@ def test_one_that_is_not_there(computer):
     says(computer, "file ''", "", 1, rb'file: "": .*\n')
 
 
-@only_emulator
 def test_lost_output(computer):
     """What can't be written is an error, but for a reader that had enough, where nobody needs to hear of it."""
     write(computer, "large", bytes(100000))
@@ -69,7 +66,6 @@ def test_lost_output(computer):
 
 # ---- base64 ----
 
-@only_emulator
 @not_threads
 def test_base64(computer):
     """As Python's, for each size, which decides the end, and for one of many pieces."""
@@ -89,7 +85,6 @@ def test_base64(computer):
     says(computer, "base64 -w 4 d6", r"(.{4}\n){2}")
 
 
-@only_emulator
 @not_threads
 def test_base64_back(computer):
     data = random.Random(2).randbytes(300 * 1024)
@@ -110,7 +105,6 @@ def test_base64_back(computer):
 
 # ---- The computer ----
 
-@only_emulator
 def test_ps(computer):
     child = computer.start_program(tools.SH, "-c", "sleep 100; true", folder="/tmp", env={"PATH": "/rom/bin"}, pipes=("output",))
     limit = time.monotonic() + soon()
@@ -136,7 +130,6 @@ def test_ps(computer):
     child.end()
 
 
-@only_emulator
 def test_uptime_and_clear(computer):
     says(computer, "uptime", r" \d\d:\d\d:\d\d up 0:\d\d\n")
     here = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3)))
@@ -150,7 +143,6 @@ def test_uptime_and_clear(computer):
 
 # ---- df ----
 
-@only_emulator
 @not_threads
 def test_df(computer):
     """With a card of its own, since a folder of the PC doesn't say how much fits."""
@@ -191,7 +183,6 @@ def check_card(computer, head):
 
 # ---- stat and file ----
 
-@only_emulator
 def test_stat(computer):
     write(computer, "a~b", b"12345")
     link(computer, "/tmp/link", "a~b")
@@ -261,7 +252,6 @@ def write_kinds(computer):
     return {name: what for name, (_, what) in kinds.items()}
 
 
-@only_emulator
 @not_threads
 def test_file(computer):
     kinds = write_kinds(computer)

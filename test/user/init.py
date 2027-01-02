@@ -6,7 +6,7 @@ import struct
 import time
 
 from pc_link import WRITE
-from pc_link.user_test import check, program_file, soon
+from pc_link.user_test import check, on_board, program_file, soon
 
 CHILD = "/tmp/child"
 SETTINGS = "/settings/init"
@@ -71,6 +71,7 @@ def setting(computer, program):
         change(before)
 
 
+@on_board
 def test_shell(computer):
     """Its folder, HOME and PATH, and a new one after `exit`. The home of the board is the user's: it is only looked
     at."""
@@ -84,6 +85,7 @@ def test_shell(computer):
         wait_screen(computer, f"/home {PROMPT}", without="env PATH")
 
 
+@on_board
 def test_background(computer):
     """What the shell left there ends with init."""
     computer.write_file(CHILD, program_file("shell-child"))
@@ -93,6 +95,7 @@ def test_background(computer):
         wait_screen(computer, "waiting")
 
 
+@on_board
 def test_setting(computer):
     """Arguments, also a quoted one. It falls 3 times, and then the shell comes."""
     computer.write_file(CHILD, program_file("shell-child"))
@@ -101,6 +104,7 @@ def test_setting(computer):
         wait_screen(computer, PROMPT)
 
 
+@on_board
 def test_crash(computer):
     """Each time init says so, and waits before the next one."""
     computer.write_file(CHILD, program_file("shell-child"))
@@ -111,6 +115,7 @@ def test_crash(computer):
         check(said == 3, f"{said} times")
 
 
+@on_board
 def test_missing(computer):
     """Once is enough, and the shell comes."""
     with setting(computer, "/tmp/none a"), init(computer):

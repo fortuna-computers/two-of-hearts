@@ -5,19 +5,32 @@ Usage: list-tests.py [--nano] --names  prints their names, one on each line, in 
        list-tests.py [--nano] --files  prints their files, the same way
        list-tests.py --names-threads   as --names, without those with the mark not-threads
 
-Without --nano they are the emulator's: all but those of test/nano. With it, the board's: all but
-those with the mark skip. Those with the mark by-hand are in it: the board's build needs them."""
+Without --nano they are the emulator's: all but those of test/nano. With it, those that the board's build
+needs: all with the mark board, by-name or by-hand."""
 import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIST = ROOT / "test/tests.txt"
+PLACES = ("board", "by-name", "by-hand")  # the marks of those that are built for the board
 COMMON = ("test/platform", "test/kernel", "test/kshell")  # all their files must be in the list
+
+
+def find_place(where, file, marks):
+    """The one of PLACES among its marks, or None: then it runs only in the emulator."""
+    words = marks.removeprefix("not-threads").split()
+    if words and words[0] in PLACES:
+        return words[0]
+    if words:
+        sys.exit(f"{where}: '{words[0]}' without one of these before it: {' '.join(PLACES)}")
+    if file.startswith("test/nano/"):
+        sys.exit(f"{where}: {file} can't run in the emulator, so it needs one of these marks: {' '.join(PLACES)}")
+    return None
 
 
 def read_list(nano):
     """The name, file and marks of each test, for the board or for the emulator."""
-    tests = []
+    tests, places = [], {}
     for number, line in enumerate(LIST.read_text().splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
@@ -25,6 +38,7 @@ def read_list(nano):
         if len(words) < 2 or not (ROOT / words[1]).is_file():
             sys.exit(f"{LIST}:{number}: not a name and a file: {line}")
         tests.append((words[0], words[1], "".join(words[2:])))
+        places[words[0]] = find_place(f"{LIST}:{number}", *tests[-1][1:])
     names = [name for name, _, _ in tests]
     if twice := {name for name in names if names.count(name) > 1}:
         sys.exit(f"{LIST}: more than once: {' '.join(sorted(twice))}")
@@ -34,7 +48,7 @@ def read_list(nano):
             if str(path.relative_to(ROOT)) not in listed:
                 sys.exit(f"{path.relative_to(ROOT)} isn't in {LIST}")
     if nano:
-        return [test for test in tests if test[2].removeprefix("not-threads").strip() != "skip"]
+        return [test for test in tests if places[test[0]]]
     return [test for test in tests if not test[1].startswith("test/nano/")]
 
 

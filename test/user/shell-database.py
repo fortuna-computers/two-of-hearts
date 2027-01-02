@@ -1,5 +1,5 @@
 """The shell's dbget, dbset and dbremove, on both."""
-from pc_link.user_test import check, soon
+from pc_link.user_test import check, on_board, soon
 
 SHELL = "/rom/bin/shell"
 DB = "/tmp/db.toml"
@@ -74,6 +74,7 @@ def values(computer, path):
         return walk("")
 
 
+@on_board
 def test_get_all(computer):
     computer.write_file(DB, TEXT)
     text = run(computer, "dbget db.toml", None)
@@ -85,6 +86,7 @@ def test_get_all(computer):
     run(computer, "dbget db.toml ''", text)
 
 
+@on_board
 def test_get_key(computer):
     computer.write_file(DB, TEXT)
     for key, wanted in (("title", 'Two of "Hearts"'), ("on", "true"), ("count", "-12"), ("ratio", "0.5"),
@@ -111,6 +113,7 @@ def test_get_key(computer):
     check(computer.read_file("/tmp/bad.toml") == b"a = 1\nb =\n", "nothing changed")
 
 
+@on_board
 def test_other_databases(computer):
     computer.make_folder("/tmp/folder")
     computer.write_file("/tmp/folder/a", b"abc")
@@ -129,6 +132,7 @@ def test_other_databases(computer):
         run(computer, f"dbset /dev/audio/settings volume {volume.strip()}", f"volume is {volume.strip()}\n")
 
 
+@on_board
 def test_set(computer):
     computer.write_file(DB, TEXT)
     for key, word, shown in (
@@ -151,6 +155,7 @@ def test_set(computer):
                                             "usage: dbset PATH KEY VALUE", 2)
 
 
+@on_board
 def test_remove(computer):
     computer.write_file(DB, TEXT)
     run(computer, "dbremove db.toml window on players/0", "")

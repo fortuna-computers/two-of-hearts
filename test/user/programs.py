@@ -1,6 +1,6 @@
 """Programs: input, output, and stopping them."""
 from pc_link import Ended, Refused, TimeLimit
-from pc_link.user_test import check, library_file, not_threads, program_file, soon
+from pc_link.user_test import check, library_file, not_threads, on_board, program_file, soon
 
 A_WHILE_S = 0.2  # to see that nothing happens
 
@@ -26,6 +26,7 @@ def check_answers(computer):
     program.wait_output("hello\n", soon())
 
 
+@on_board
 def test_input_and_output(computer):
     program = start(computer, "echo-input", pipes=("input", "output"))
     for line in ("the first\n", "the second\n"):
@@ -39,6 +40,7 @@ def test_input_and_output(computer):
     check(end == Ended("finished", 3), f"the end of the input ends it: {end}")
 
 
+@on_board
 def test_ignores_stop(computer):
     """It has opened its signals, so "stop" is only a message, which it never reads."""
     program = start(computer, "signals", "i", "0")
@@ -51,6 +53,7 @@ def test_ignores_stop(computer):
     check_answers(computer)
 
 
+@on_board
 @not_threads  # it delays signals, so that a stuck program would never end
 def test_stuck(computer):
     program = start(computer, "stuck")
@@ -62,6 +65,7 @@ def test_stuck(computer):
     check_answers(computer)
 
 
+@on_board
 def test_library(computer):
     """A program finds its library on the card. On the board that is the user's card, so all goes away again."""
     library = "/sd/lib/user-test.1"

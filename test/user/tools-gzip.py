@@ -10,7 +10,7 @@ import tarfile
 import time
 from pathlib import Path
 
-from pc_link.user_test import check, not_threads, only_emulator, soon
+from pc_link.user_test import check, not_threads, soon
 
 
 def load(name):
@@ -40,7 +40,6 @@ def wait_piece(computer):
         time.sleep(0.01)
 
 
-@only_emulator
 @not_threads
 def test_both_ways(computer):
     for name, data in CONTENTS.items():
@@ -60,7 +59,6 @@ def test_both_ways(computer):
         says(computer, f"gzip <{name} | gunzip | cmp - {name}; gzip -c {name} | gzip -d | cmp - {name}; rm {name}", "")
 
 
-@only_emulator
 @not_threads
 def test_options(computer):
     computer.write_file("/tmp/a", b"text\n")
@@ -82,7 +80,6 @@ def test_options(computer):
     says(computer, "gzip <a | gzip -c >b.tgz; gunzip b.tgz; gunzip <b.tar", "new\n")
 
 
-@only_emulator
 @not_threads
 def test_date_and_marks(computer):
     says(computer, "echo a >a; chmod 555 a; touch -d 2001-02-03T04:05:06 a; gzip a; ls -l a.gz", r"-r-xr-xr-x .* Feb 03  2001 a\.gz\n")
@@ -90,7 +87,6 @@ def test_date_and_marks(computer):
     says(computer, "chmod 755 a", "")  # or nobody can remove it
 
 
-@only_emulator
 @not_threads
 def test_bad_files(computer):
     """The file stays, and nothing else."""
@@ -112,14 +108,12 @@ def test_bad_files(computer):
     says(computer, "gunzip a.gz; cat a; rm a", "one\ntwo\n")
 
 
-@only_emulator
 @not_threads
 def test_no_reader(computer):
     computer.write_file("/tmp/a", CONTENTS["noise"])
     says(computer, "gzip -c a | true; gzip a; gunzip -c a.gz | true; ls", r"a\.gz\n")
 
 
-@only_emulator
 @not_threads
 def test_stopped(computer):
     """Half a file doesn't stay, and the old one does."""
@@ -142,7 +136,6 @@ def test_stopped(computer):
     check(computer.read_file("/tmp/big") == big, "the old one")
 
 
-@only_emulator
 @not_threads
 def test_tar(computer):
     same = "; ".join(f"cmp {{0}}/{name} old/{name}" for name in CONTENTS)

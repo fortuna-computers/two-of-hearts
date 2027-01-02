@@ -5,7 +5,7 @@ import struct
 import time
 
 from pc_link import WRITE, Ended
-from pc_link.user_test import check, program_file, soon
+from pc_link.user_test import check, on_board, program_file, soon
 
 TERMINAL = "/rom/bin/terminal"
 INSIDE = "/tmp/inside"
@@ -74,6 +74,7 @@ def check_end(program, result):
     check(end == Ended("finished", result), f"it ends with {result}: {end}")
 
 
+@on_board
 def test_lines(computer):
     """The echo, Backspace, and Ctrl-D, which ends it."""
     with terminal(computer, "r") as program:
@@ -92,6 +93,7 @@ def test_lines(computer):
         check(screen.text == "reading\nhello é\n<hello é>\nB\n<B>" and screen.text_mode, "the text stays")
 
 
+@on_board
 def test_colors(computer):
     """The 16 as they are, and the nearest of the others. What has more than 16 bits is a "?"."""
     codes = "\x1b[1;31;44ma\x1b[0;38;5;196mb\x1b[38;5;21mc\x1b[38;5;240md\x1b[0;48;5;231me\x1b[0m\U0001f600\x1b[?25l"
@@ -103,6 +105,7 @@ def test_colors(computer):
         check(not screen.cursor_visible, "the cursor is hidden")
 
 
+@on_board
 def test_ctrl_c(computer):
     """It ends what is in the foreground, and not the terminal."""
     with terminal(computer, "f") as program:
@@ -113,6 +116,7 @@ def test_ctrl_c(computer):
         check(text == "in front\n^C\nthe child was stopped", f"the screen: {text!r}")
 
 
+@on_board
 def test_crash(computer):
     with terminal(computer, "c") as program:
         check_end(program, 1)
@@ -121,6 +125,7 @@ def test_crash(computer):
         check(screen.text_mode, "it still shows")
 
 
+@on_board
 def test_stop(computer):
     """A program that does nothing about it, and one that ignores it, which is ended by force."""
     for letter, says, least in (("r", "reading", 0), ("i", "ignoring", 2)):
@@ -135,6 +140,7 @@ def test_stop(computer):
             check(text == f"{says}\ninside was stopped", f"the screen: {text!r}")
 
 
+@on_board
 def test_cannot_start(computer):
     """The reason is in its error and in the log, and the screen stays as it was."""
     computer.write_file("/tmp/text", b"just text")
@@ -150,12 +156,14 @@ def test_cannot_start(computer):
     check(not Screen(computer).text_mode, "the text mode is off")
 
 
+@on_board
 def test_left_running(computer):
     """What the program left there, which never stops writing, doesn't keep the terminal."""
     with terminal(computer, "l") as program:
         check_end(program, 3)
 
 
+@on_board
 def test_size(computer):
     """The program hears of another one."""
     with computer.open_database("/dev/screen/settings") as settings:
@@ -176,6 +184,7 @@ def test_size(computer):
             settings["width"], settings["height"] = first
 
 
+@on_board
 def test_fast_output(computer):
     """The last lines are right, and it drew at most 60 times per second."""
     count = PRINTED // LINE_BYTES
@@ -192,6 +201,7 @@ def test_fast_output(computer):
         check(2 < flushes <= took / FRAME_S + 3, f"it drew {flushes} times in {took:.2f} s")
 
 
+@on_board
 def test_keys_while_it_prints(computer):
     with terminal(computer, "k") as program:
         wait_text(computer, "0000")
@@ -216,6 +226,7 @@ def exchanged(screen):
             if cell[1:] == (BLACK, GRAY)]
 
 
+@on_board
 def test_history(computer):
     """Shift+PageUp and the wheel go back, new text doesn't, and a key returns."""
     def begins_with(number):
@@ -238,6 +249,7 @@ def test_history(computer):
         check(screen.rows[-1] == "x" and screen.cursor_visible and not exchanged(screen), f"{screen.text!r}")
 
 
+@on_board
 def test_pointer(computer):
     """It begins in the middle, not visible, and a key hides it."""
     with terminal(computer, "r") as program:
@@ -265,6 +277,7 @@ def test_pointer(computer):
         check(not exchanged(Screen(computer)), "it isn't left there")
 
 
+@on_board
 def test_mouse(computer):
     """A program that asks for it gets it, and the wheel too."""
     with terminal(computer, "m", "\x1b[?1002h\x1b[?1006h") as program:
@@ -281,6 +294,7 @@ def test_mouse(computer):
         check_end(program, 0)
 
 
+@on_board
 def test_mouse_in_use(computer):
     """The terminal works without it."""
     with computer.open_stream("/dev/mouse/events"), terminal(computer, "r") as program:

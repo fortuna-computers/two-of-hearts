@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pc_link import Refused
 from pc_link.resources import make_key
-from pc_link.user_test import check, program_file, soon
+from pc_link.user_test import check, on_board, program_file, soon
 
 spec = importlib.util.spec_from_file_location("shell_tests", Path(__file__).with_name("shell.py"))
 shell = importlib.util.module_from_spec(spec)
@@ -43,6 +43,7 @@ def check_file(computer, path, data):
     check(found == data, f"{path}: {found[:80]!r}, not {data[:80]!r}")
 
 
+@on_board
 def test_ls(computer):
     line(computer, "ls", "")
     computer.make_folder("/tmp/d")
@@ -67,6 +68,7 @@ def done(t):
     t.wait_line("")
 
 
+@on_board
 def test_ls_in_terminal(computer):
     computer.make_folder("/tmp/d")
     computer.make_folder("/tmp/d/sub")
@@ -94,6 +96,7 @@ def test_ls_in_terminal(computer):
     set_read_only(computer, "/tmp/d/song", False)
 
 
+@on_board
 def test_mkdir_and_rm(computer):
     line(computer, "mkdir a b", "")
     line(computer, "mkdir a c none/d", "", "mkdir: a: already exists\nmkdir: none/d: no such file or folder\n", 1)
@@ -114,6 +117,7 @@ def test_mkdir_and_rm(computer):
     line(computer, "rm", "", "usage: rm [-f] PATH...\n", 2)
 
 
+@on_board
 def test_cp_and_mv(computer):
     computer.write_file("/tmp/one", b"one")
     computer.write_file("/tmp/two", b"two")
@@ -159,6 +163,7 @@ def test_cp_and_mv(computer):
     line(computer, "cp one", "", "usage: cp [-f] FROM... TO\n", 2)
 
 
+@on_board
 def test_other_device(computer):
     """On the board the card is the user's, so all goes away again."""
     folder = "/sd/shell-files-test"
@@ -176,6 +181,7 @@ def test_other_device(computer):
                 computer.remove(path)
 
 
+@on_board
 def test_cat(computer):
     computer.write_file("/tmp/a", b"one\ntwo\n")
     computer.write_file("/tmp/b", bytes(range(256)) * 50)
@@ -192,6 +198,7 @@ def test_cat(computer):
     line(computer, "cat /dev/null", "")
 
 
+@on_board
 def test_cat_in_terminal(computer):
     computer.write_file("/tmp/a", b"one\r\ntwo")
     computer.write_file("/tmp/b", b"a\x1bb\n")
@@ -219,6 +226,7 @@ def test_cat_in_terminal(computer):
         done(t)
 
 
+@on_board
 def test_cat_stream(computer):
     """A stream is read until it ends, or until Ctrl-C."""
     with shell.terminal(computer) as t:
@@ -228,6 +236,7 @@ def test_cat_stream(computer):
         done(t)
 
 
+@on_board
 def test_write(computer):
     computer.make_folder("/tmp/d")
     line(computer, 'write a "one two"', "8 bytes written\n")
@@ -240,6 +249,7 @@ def test_write(computer):
     line(computer, "write /dev/null x", "1 byte written\n")
 
 
+@on_board
 def test_ask(computer):
     for name in ("a", "b", "c"):
         computer.write_file(f"/tmp/{name}", name.encode())
@@ -278,6 +288,7 @@ def test_ask(computer):
         t.check_settings(lines=False)
 
 
+@on_board
 def test_cancel(computer):
     """Ctrl-C in a long copy leaves nothing of it. The emulator copies one large file in no time, so this is a folder
     of many small ones. The board's card would take minutes to fill with them, so only the emulator."""

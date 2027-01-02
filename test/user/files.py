@@ -2,9 +2,10 @@
 import random
 
 from pc_link import Refused
-from pc_link.user_test import check
+from pc_link.user_test import check, on_board
 
 
+@on_board
 def test_there_and_back(computer):
     data = random.randbytes(100 * 1024)
     computer.write_file("/tmp/data", data)
@@ -30,6 +31,7 @@ def names_in(computer, path):
         return None
 
 
+@on_board
 def test_links_for_ported_programs(computer):
     for link, folder in (("/bin", "/rom/bin"), ("/lib", "/rom/lib"), ("/home", "/sd/home")):
         check(computer.entry(link).type == "link", f"{link} is a link")

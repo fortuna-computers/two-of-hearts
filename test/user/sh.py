@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from pc_link import WRITE, Refused
-from pc_link.user_test import check, program_file, soon
+from pc_link.user_test import check, on_board, program_file, soon
 
 
 def load(name):
@@ -78,6 +78,7 @@ def wait_running(computer, count, path=CHILD):
     return found
 
 
+@on_board
 def test_syntax(computer):
     put_programs(computer)
     for line, output in (
@@ -104,6 +105,7 @@ def test_syntax(computer):
     run(computer, "child exit 5", "", "", 5)
 
 
+@on_board
 def test_errors(computer):
     put_programs(computer)
     for line, error, result in (
@@ -126,6 +128,7 @@ def test_errors(computer):
     run(computer, "echo a", "", "sh: echo: command not found\n", 127, folder="/rom/bin", env={"PATH": "/none:/rom/lib"})
 
 
+@on_board
 def test_pipes(computer):
     put_programs(computer)
     run(computer, "echo a | cat | cat", "a\n")
@@ -146,6 +149,7 @@ def test_pipes(computer):
         check(text.endswith("WORD= open\n"), f"{line}: {text!r}")
 
 
+@on_board
 def test_files(computer):
     put_programs(computer)
 
@@ -164,6 +168,7 @@ def test_files(computer):
     check(file("o") == "outout", "the file wasn't emptied")
 
 
+@on_board
 def test_scripts(computer):
     put_programs(computer)
     put(computer, "/tmp/s", b"#!/bin/sh\necho $0 $# \"$2\"\nA=b\necho $A\nexit 3\necho never\n")
@@ -188,6 +193,7 @@ def test_scripts(computer):
     check_program(program, "typed\nend\n")
 
 
+@on_board
 def test_input(computer):
     """A program reads what comes after its own line."""
     put_programs(computer)
@@ -197,6 +203,7 @@ def test_input(computer):
     run_lines(computer, "", "")
 
 
+@on_board
 def test_ends(computer):
     """What it says and gives when a program doesn't end by itself, or can't start."""
     put_programs(computer)
@@ -227,6 +234,7 @@ def test_ends(computer):
         computer.wait_log(f"cannot start ./script: no program {name},", soon())
 
 
+@on_board
 def test_ended_by_force(computer):
     """Only who ends a program by force knows that it was SIGKILL, so for sh it was stopped."""
     put_programs(computer)
@@ -236,6 +244,7 @@ def test_ended_by_force(computer):
     check_program(program, "", "Terminated\n", 143)
 
 
+@on_board
 def test_background(computer):
     put_programs(computer)
     program = start(computer, pipes=("input", "output", "error"))
@@ -258,6 +267,7 @@ def test_background(computer):
     wait_running(computer, 0)
 
 
+@on_board
 def test_ctrl_c(computer):
     """In system(): the program, its sh and what that runs, all end."""
     put_programs(computer)
@@ -285,6 +295,7 @@ def stack_used(computer, number):
     return max(used)
 
 
+@on_board
 def test_stack(computer):
     """With the longest pipeline of the most words, it leaves most of its 64 KB."""
     put_programs(computer)
@@ -298,6 +309,7 @@ def test_stack(computer):
     check(used < 32 * 1024, f"it used {used} bytes")
 
 
+@on_board
 def test_terminal(computer):
     """On the monitor and with the keyboard: a command, Tab, an arrow, `exit`. Tab and the editor leave most of the stack."""
     put_programs(computer)

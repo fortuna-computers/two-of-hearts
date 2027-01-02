@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from pc_link import Ended, Refused
-from pc_link.user_test import check, soon
+from pc_link.user_test import check, on_board, soon
 
 spec = importlib.util.spec_from_file_location("shell_tests", Path(__file__).with_name("shell.py"))
 shell = importlib.util.module_from_spec(spec)
@@ -52,6 +52,7 @@ def refuse(t, line, error):
 
 # ---- edit ----
 
+@on_board
 def test_edit(computer):
     with shell.terminal(computer) as t:
         begin(t, "edit new")
@@ -87,6 +88,7 @@ def test_edit(computer):
     check_file(computer, "/tmp/new", "zone\ntwo é\n".encode())
 
 
+@on_board
 def test_edit_refuses(computer):
     computer.make_folder("/tmp/d")
     computer.write_file("/tmp/bytes", b"a\x00b")
@@ -103,6 +105,7 @@ def test_edit_refuses(computer):
     shell.run(computer, "edit a", "", "edit needs a terminal\nresult 1\n", 1)
 
 
+@on_board
 def test_large(computer):
     """1 MB is the most for both. One test, since the file takes seconds to get to the board."""
     text = b"0123456789abcde\n" * (MB // 16)
@@ -132,6 +135,7 @@ def test_large(computer):
         leave(t, "q")
 
 
+@on_board
 def test_edit_read_only(computer):
     computer.write_file("/tmp/fixed", b"fixed\n")
     with computer.open_database("/tmp", shell.WRITE) as folder:
@@ -149,6 +153,7 @@ def test_edit_read_only(computer):
     check_file(computer, "/tmp/fixed", b"fixed\n")
 
 
+@on_board
 def test_edit_full(computer):
     """Without room the save fails, the old text is whole, and the new one is still in the editor."""
     computer.write_file("/tmp/full", b"old\n")
@@ -171,6 +176,7 @@ def test_edit_full(computer):
     check_file(computer, "/tmp/full", b"more\n" * 2000 + b"old\n")
 
 
+@on_board
 def test_edit_database(computer):
     """A file that nobody has open as a database takes any text. One that a program has open, only what is valid."""
     computer.write_file("/tmp/a.toml", b"a = 1\n")
@@ -199,6 +205,7 @@ def test_edit_database(computer):
             leave(t, LEAVE)
 
 
+@on_board
 def test_edit_module(computer):
     """The values of a module, as TOML."""
     with shell.terminal(computer) as t:
@@ -213,6 +220,7 @@ def test_edit_module(computer):
         refuse(t, f"edit /proc/{computer.own_number()}", f"edit: /proc/{computer.own_number()}: a folder")
 
 
+@on_board
 def test_edit_new_size(computer):
     computer.write_file("/tmp/wide", b"0123456789" * 7 + b"\nsecond\n")
     with shell.terminal(computer) as t:
@@ -226,6 +234,7 @@ def test_edit_new_size(computer):
         leave(t, LEAVE)
 
 
+@on_board
 def test_edit_stop(computer):
     """It ends at once, and what isn't saved is lost."""
     computer.write_file("/tmp/kept", b"kept\n")
@@ -257,6 +266,7 @@ def wait_page(t, first, total, more=""):
     t.wait_screen(*lines(first, last), status(first, last, total, more))
 
 
+@on_board
 def test_more(computer):
     computer.write_file("/tmp/lines", "".join(f"{line}\n" for line in lines(1, 1000)).encode())
     with shell.terminal(computer) as t:
@@ -285,6 +295,7 @@ def test_more(computer):
         t.check_settings(lines=False)
 
 
+@on_board
 def test_more_short(computer):
     """What fits stays on the screen, as the output of any command."""
     computer.make_folder("/tmp/d")
@@ -305,6 +316,7 @@ def test_more_short(computer):
         refuse(t, "more /proc/1/info", "more: /proc/1/info: a database: use dbget")
 
 
+@on_board
 def test_more_copies(computer):
     """Without a terminal at its output, or in the background, it is a copy."""
     text = "".join(f"{line}\n" for line in lines(1, 100))
@@ -323,6 +335,7 @@ def test_more_copies(computer):
         check(ENTER_SCREEN not in t.raw, "it took no keys")
 
 
+@on_board
 def test_more_ctrl_c(computer):
     """While it reads, before anything shows."""
     with shell.terminal(computer) as t:

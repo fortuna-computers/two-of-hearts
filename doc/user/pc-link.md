@@ -365,7 +365,8 @@ RESULT: ok
 With `--nano` they run on the board, one after the other, and it flashes them first if needed
 ([Nano](../internals/nano.md#tests)). `make nano-test` builds them and does this.
 
-- A name stands for all the tests that start with it. Without names, all of them run.
+- A name stands for all the tests of the board that start with it. Without names all of them run, but for those that
+  [run only by name](../internals/nano.md#which-tests-the-board-runs).
 - Flashing needs the Python of ESP-IDF.
 - `--flash`, without names, only flashes them, if needed.
 - `--limit` and `--program` don't count.

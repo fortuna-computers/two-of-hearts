@@ -7,7 +7,7 @@ import struct
 import time
 
 from pc_link import READ, WRITE, Ended, Refused, TimeLimit
-from pc_link.user_test import check, program_file, soon
+from pc_link.user_test import check, on_board, program_file, soon
 
 SHELL = "/rom/bin/shell"
 CHILD = "/tmp/child"
@@ -66,6 +66,7 @@ def wait_none_runs(computer):
 
 # ---- Without a terminal ----
 
+@on_board
 def test_words(computer):
     put_child(computer)
     run(computer, "child", "", "child: no such command\n", 1)  # the folder where it is isn't in PATH
@@ -80,6 +81,7 @@ def test_words(computer):
     run(computer, "./text", "", "./text: not a program\n", 1)
 
 
+@on_board
 def test_own_commands(computer):
     run(computer, "echo", "\n")
     run(computer, 'echo a   b "c  d"', "a b c  d\n")
@@ -98,6 +100,7 @@ def test_own_commands(computer):
     check_program(start(computer, "x"), "", "usage: shell [-c LINE]\n", 2)
 
 
+@on_board
 def test_input(computer):
     """Lines from the input. The programs read what follows their line."""
     put_child(computer)
@@ -117,6 +120,7 @@ def test_input(computer):
     check_program(program, "b\n", "a line of more than 64 KB isn't run\necho: too many arguments\n")
 
 
+@on_board
 def test_path(computer):
     """The first folder of PATH that has the file. On the board the card is the user's, so all goes away again."""
     put_child(computer)
@@ -142,6 +146,7 @@ def test_path(computer):
             computer.remove("/sd/bin")
 
 
+@on_board
 def test_pipes(computer):
     put_child(computer)
     run(computer, "echo a b | ./child copy | ./child copy", "a b\n")
@@ -155,6 +160,7 @@ def test_pipes(computer):
     wait_none_runs(computer)  # what had started was stopped
 
 
+@on_board
 def test_large_pipe(computer):
     put_child(computer)
     data = bytes(range(256)) * (PIPED // 256)
@@ -163,6 +169,7 @@ def test_large_pipe(computer):
     check(computer.read_file("/tmp/copied") == data, "all of it came through")
 
 
+@on_board
 def test_files(computer):
     put_child(computer)
     run(computer, "echo first >a", "")
@@ -190,6 +197,7 @@ def error_of(computer, path):
     check(False, f"{path} can be written")
 
 
+@on_board
 def test_full_disk(computer):
     before = computer.value("ramdisk.keep_free").text
     computer.write_file("/tmp/full", b"")
@@ -200,6 +208,7 @@ def test_full_disk(computer):
         computer.change("ramdisk.keep_free", before)
 
 
+@on_board
 def test_wildcards(computer):
     put_child(computer)
     for folder in ("w", "w/one", "w/two", "w/.three"):
@@ -221,6 +230,7 @@ def test_wildcards(computer):
     run(computer, "*", "", "*: no such command\n", 1, **options)
 
 
+@on_board
 def test_too_many_arguments(computer):
     computer.make_folder("/tmp/many")
     for i in range(70):
@@ -228,6 +238,7 @@ def test_too_many_arguments(computer):
     run(computer, "echo many/*", "", "echo: too many arguments\n", 1)
 
 
+@on_board
 def test_background(computer):
     """What ended is told before the next line, here an empty one."""
     put_child(computer)
@@ -277,6 +288,7 @@ class Told:
         return found[1]
 
 
+@on_board
 def test_stop(computer):
     """It ends its children, also those in the background."""
     put_child(computer)
@@ -473,6 +485,7 @@ def terminal(computer, *arguments, **env):
         opened.close()
 
 
+@on_board
 def test_prompt(computer):
     with terminal(computer, HOME="/rom") as t:
         check(f"/tmp {HEART}> " in t.raw, f"the colors: {t.raw!r}")
@@ -491,6 +504,7 @@ def test_prompt(computer):
         t.check_settings(lines=True)
 
 
+@on_board
 def test_long_folder(computer):
     """Its end shows, in a third of the row."""
     computer.make_folder("/tmp/" + "a" * 30)
@@ -502,6 +516,7 @@ def test_long_folder(computer):
         t.wait_line("1" * 48, folder="..." + "a" * 21 + "/b")
 
 
+@on_board
 def test_ctrl_c(computer):
     """It ends what is in front, and neither the shell nor what is in the background."""
     with terminal(computer) as t:
@@ -527,6 +542,7 @@ def test_ctrl_c(computer):
         t.check_end(2)
 
 
+@on_board
 def test_spoiled_terminal(computer):
     """The settings, after a program that changed them and crashed."""
     with terminal(computer) as t:
@@ -538,6 +554,7 @@ def test_spoiled_terminal(computer):
         t.wait_screen(HELP, PROMPT + "./child spoil", "crashed, the log says why", PROMPT + "echo a", "a", PROMPT)
 
 
+@on_board
 def test_stop_in_terminal(computer):
     with terminal(computer) as t:
         t.type("./child wait\r")
@@ -551,6 +568,7 @@ def test_stop_in_terminal(computer):
         t.check_settings(lines=True)
 
 
+@on_board
 def test_shell_in_shell(computer):
     with terminal(computer) as t:
         t.type("shell\r")
@@ -566,6 +584,7 @@ def test_shell_in_shell(computer):
 UP, DOWN, RIGHT, LEFT, HOME, END, DELETE = (f"\x1b[{code}" for code in ("A", "B", "C", "D", "H", "F", "3~"))
 
 
+@on_board
 def test_keys(computer):
     with terminal(computer) as t:
         for keys, line, cursor in (
@@ -587,6 +606,7 @@ def test_keys(computer):
         t.wait_screen(PROMPT + "echo abc", "abc", PROMPT)
 
 
+@on_board
 def test_earlier_lines(computer):
     with terminal(computer) as t:
         t.type("".join(f"env A {i}\r" for i in range(101)) + "draft")
@@ -609,6 +629,7 @@ def test_earlier_lines(computer):
         t.wait_line("new")
 
 
+@on_board
 def test_tab(computer):
     computer.make_folder("/tmp/music")
     computer.make_folder("/tmp/music/two words")
@@ -638,6 +659,7 @@ def test_tab(computer):
         t.wait_screen(PROMPT + "echo accents/", "accents/è  accents/é", PROMPT + "echo accents/")
 
 
+@on_board
 def test_new_size(computer):
     with terminal(computer) as t:
         t.type("0123456789" * 6)
@@ -648,6 +670,7 @@ def test_new_size(computer):
         t.wait_line("0123456789" * 6)
 
 
+@on_board
 def test_typed_before(computer):
     """What a program didn't read is for the next lines. A text without an end of line stays on the screen."""
     with terminal(computer) as t:
@@ -666,6 +689,7 @@ def test_typed_before(computer):
         t.check_end(0)
 
 
+@on_board
 def test_long_text(computer):
     """Pasted at once. What doesn't fit in the line is ignored."""
     with terminal(computer) as t:
@@ -675,6 +699,7 @@ def test_long_text(computer):
         t.wait_screen(PROMPT + "a" * 70, *["é" * 80] * 5, "a" * 80, "a" * 80, "a" * 35, PROMPT)
 
 
+@on_board
 def test_in_terminal(computer):
     """With the keyboard, in the program terminal."""
     def rows():

@@ -388,9 +388,10 @@ Tests that use the whole system from the PC, as a user does, the same in the emu
 ```python
 """The mouse: its events reach the program that reads them."""
 from pc_link import Ended
-from pc_link.user_test import check, program_file, soon
+from pc_link.user_test import check, on_board, program_file, soon
 
 
+@on_board
 def test_events(computer):
     computer.write_file("/tmp/read-events.prog", program_file("read-events"))
     program = computer.start_program("/tmp/read-events.prog", "/dev/mouse/events", pipes=("output",))
@@ -413,7 +414,8 @@ ok      user/programs:stuck (1 test)
 RESULT: ok
 ```
 
-A new file needs no list: `make test`, `test-threads`, `test-memory` and `nano-test` find it.
+A new file needs no list: `make test`, `test-threads` and `test-memory` find it, and `nano-test` if a test in it has a
+mark for the board.
 
 **A test** is a function `test_*`, which gets a `computer`. They run in the order of the file, and each has a link of its
 own. After each one, the programs that it left are ended, and all in `/tmp` is removed.
@@ -426,7 +428,9 @@ own. After each one, the programs that it left are ended, and all in `/tmp` is r
   reaches it. Wait for an event, never for a fixed time.
 - **`@not_threads`** before a test leaves it out of `make test-threads`, where a program that never calls the kernel can't
   be ended.
-- **`@only_emulator`** leaves it out on the Nano: for what isn't worth the board's time.
+- **`@on_board`** before a test runs it on the Nano too. Without it, only the emulator does: the board's time is short, so
+  there go only a few, for what the board may do differently.
+- **`@by_name`**, in its place, runs it there only when `make nano-test` gets its name or that of its file.
 - Use only `/tmp`, not the card, which on the Nano has the user's files. What can only be on the card, such as a library,
   gets a name that nobody else uses, and is removed in every outcome. Don't open kshell.
 - **`@restarts`** before a test that restarts the computer: it returns after the link has ended, and the runner waits

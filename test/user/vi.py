@@ -4,7 +4,7 @@ import importlib.util
 from pathlib import Path
 
 from pc_link import WRITE
-from pc_link.user_test import check, only_emulator
+from pc_link.user_test import check
 
 
 def load(name):
@@ -52,7 +52,6 @@ def leave(computer, command=":q"):
     sh.wait_running(computer, 0, VI)
 
 
-@only_emulator
 def test_edit(computer):
     computer.write_file("/tmp/file", b"one\ntwo\nthree\n")
     with shell(computer):
@@ -79,7 +78,6 @@ def test_edit(computer):
         terminal.wait_screen(computer, f"{PROMPT} vi file\n{PROMPT}", (len(PROMPT) + 1, 1))
 
 
-@only_emulator
 def test_keys(computer):
     """Those that move, in each mode."""
     lines = [f"line {i}" for i in range(100)]
@@ -115,7 +113,6 @@ def test_keys(computer):
         leave(computer, ":q!")
 
 
-@only_emulator
 def test_commands(computer):
     """:! and filters, and Ctrl-C, which ends all that runs, but not vi."""
     computer.write_file("/tmp/file", b"b\nc\na\n")
@@ -160,7 +157,6 @@ def test_commands(computer):
         check_file(computer, "/tmp/file", "A\nmore\nB\nc\n")
 
 
-@only_emulator
 def test_size(computer):
     """Another one, also while it inserts, which ends that."""
     with computer.open_database("/dev/screen/settings") as settings:
@@ -187,7 +183,6 @@ def test_size(computer):
         change(first)
 
 
-@only_emulator
 def test_lost_terminal(computer):
     """Without it vi ends too, and doesn't ask for keys for ever."""
     computer.write_file("/tmp/file", b"a\n")
@@ -197,7 +192,6 @@ def test_lost_terminal(computer):
         sh.wait_running(computer, 0, VI)
 
 
-@only_emulator
 def test_settings(computer):
     """Of ~/.neatvi, or else of EXINIT. And a program in C, with its colors, leaves enough of the stack."""
     computer.make_folder("/tmp/home")

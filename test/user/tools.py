@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pc_link import WRITE
 from pc_link.library import ROOT
-from pc_link.user_test import check, not_threads, only_emulator, soon
+from pc_link.user_test import check, not_threads, on_board, soon
 
 SH = "/rom/bin/sh"
 LINUX_TOOLS = ROOT / os.environ.get("BUILD", "build/pc") / "tools-linux"
@@ -134,7 +134,6 @@ def leaves_nothing(computer, line, result=0, folder="/tmp", **variables):
 
 # ---- Texts ----
 
-@only_emulator
 @not_threads
 def test_whole_texts(computer):
     compare(
@@ -165,7 +164,6 @@ def test_whole_texts(computer):
         "uuencode empty x | uudecode -o other; wc -c other")
 
 
-@only_emulator
 @not_threads
 def test_parts_of_texts(computer):
     compare(
@@ -195,7 +193,6 @@ def test_parts_of_texts(computer):
         "grep -vn a letters", "grep -ci THE words")
 
 
-@only_emulator
 @not_threads
 def test_changed_texts(computer):
     compare(
@@ -229,7 +226,6 @@ def test_changed_texts(computer):
         "sponge letters <left; cat letters", "sort numbers | sponge numbers; cat numbers", "sponge")
 
 
-@only_emulator
 @not_threads
 def test_orders(computer):
     compare(
@@ -253,7 +249,6 @@ def test_orders(computer):
 
 # ---- Calculating, and editing ----
 
-@only_emulator
 @not_threads
 def test_calculations(computer):
     compare(
@@ -279,7 +274,6 @@ def test_calculations(computer):
         "echo '22k _.1755705045849462583368 .618033988749894848204/p' | dc", "dc empty", "dc -x")
 
 
-@only_emulator
 @not_threads
 def test_ed(computer):
     def ed(commands, arguments="-s letters"):
@@ -299,7 +293,6 @@ def test_ed(computer):
         ed(",p\nq", "-s no-end"), ed("E left\n,p\nq"))
 
 
-@only_emulator
 @not_threads
 def test_ex(computer):
     """vi without a screen. What it does with one: vi.py."""
@@ -329,7 +322,6 @@ def test_ex(computer):
 
 # ---- Files ----
 
-@only_emulator
 @not_threads
 def test_files(computer):
     compare(
@@ -361,7 +353,6 @@ def test_files(computer):
         "sync", "sync x", "mktemp aXXXXXX | sed 's/^a......$/good/'", "mktemp -d dXXXXXX | sed 's/^d......$/good/'", "mktemp -u uXXXXXX | sed 's/^u......$/good/'", "mktemp -q none/XXXXXX", "mktemp none/XXXXXX", "mktemp short", "mktemp -p . | sed 's/[^/]*$/x/'")
 
 
-@only_emulator
 @not_threads
 def test_conditions(computer):
     compare(
@@ -377,7 +368,6 @@ def test_conditions(computer):
 
 # ---- bc ----
 
-@only_emulator
 @not_threads
 def test_bc(computer):
     def bc(text, arguments=""):
@@ -394,7 +384,6 @@ def test_bc(computer):
         "echo 1 + 1 | bc; echo 2 + 2 | bc", "echo '1+' | bc -p none")
 
 
-@only_emulator
 @not_threads
 def test_bc_waits(computer):
     """Nothing of it is left when it ends, also after an error that ends it."""
@@ -405,7 +394,6 @@ def test_bc_waits(computer):
 
 # ---- Others that start programs ----
 
-@only_emulator
 @not_threads
 def test_starting(computer):
     compare(
@@ -446,7 +434,6 @@ def inks(computer, line, **variables):
     return found
 
 
-@only_emulator
 @not_threads
 def test_colors(computer):
     computer.make_folder("/tmp/colors")
@@ -462,7 +449,6 @@ def test_colors(computer):
 
 # ---- Names, variables, programs ----
 
-@only_emulator
 @not_threads
 def test_names_and_programs(computer):
     compare(
@@ -484,7 +470,6 @@ def test_names_and_programs(computer):
         "date -d 951782400 '+%e %D %T %Z %s'", "date -x")
 
 
-@only_emulator
 @not_threads
 def test_our_changes(computer):
     """The table can't see these, since they are in both (`grep -rn "Two of Hearts:" third_party/sbase`)."""
@@ -492,7 +477,6 @@ def test_our_changes(computer):
     says(computer, "printf 'ab\\n' | od -A n -t xCo1", r"\s+61\s+62\s+a\s+141\s+142\s+12\s+")
 
 
-@only_emulator
 @not_threads
 def test_about_the_computer(computer):
     """What isn't the same on two computers, such as the date."""
@@ -518,7 +502,6 @@ def test_about_the_computer(computer):
     computer.wait_log("a message", soon(), log)
 
 
-@only_emulator
 @not_threads
 def test_kill(computer):
     def start():
@@ -536,6 +519,7 @@ def test_kill(computer):
     program.end()
 
 
+@on_board
 def test_smoke(computer):
     """A few, on the board too: what the table can't say is whether the files of its image are good."""
     output, result, _ = run_here(computer, "ls /rom/bin")

@@ -630,12 +630,12 @@ end the emulator at its first `siglongjmp`; `platform/pc/tsan.c` puts the key th
 There are three kinds:
 
 - **The kernel's own tests**, in `test/platform/`, `test/kernel/` and `test/kshell/`: only common
-  code. They also run on the [board](nano.md#tests). `test/tests.txt` lists them, and the PC
+  code. Those with a mark for it also run on the [board](nano.md#which-tests-the-board-runs). `test/tests.txt` lists them, and the PC
   [sends each one](#how-a-test-runs) to an emulator.
 - **The emulator's**, in `test/pc/`: only for the PC. Each is a program with its own `kernel_main`,
   or a script that runs such programs.
 - **The user tests**, in `test/user/`: Python files that [use the whole system from the PC](pc-tool.md#user-tests), here
-  and on the board.
+  and, those with a mark for it, on the board.
 
 They run all at once, but of the first and the last kind only as many as the PC has cores, each with an empty
 home folder, so they never touch
@@ -655,7 +655,8 @@ scripts/pc-link.py test lock kshell-line
 ```
 
 A new one is a file with a `kernel_main` that ends with `test_end()`, and a line in
-`test/tests.txt`. The build fails if the line is missing. In its checks it must allow for one part more, `pc-link`, in the list of
+`test/tests.txt`, with a [mark](nano.md#which-tests-the-board-runs) if the board should run it too. The build fails if the
+line is missing. In its checks it must allow for one part more, `pc-link`, in the list of
 [parts](parts.md). `test/test.h` has `CHECK` and the rest. A new one of the emulator's is a file in
 `test/pc/`, and its name in the `Makefile`.
 

@@ -652,7 +652,7 @@ To try [`format`](format.md) after a kernel crash, which erases the card, add th
 `test/tests.txt` for a moment, and run `make nano-test TESTS=crash:card`:
 
 ```
-crash:card  test/nano/crash.c  expects=memory fault at 0x8 keys=format -y sd => sd is formatted
+crash:card  test/nano/crash.c  by-name expects=memory fault at 0x8 keys=format -y sd => sd is formatted
 ```
 
 ## The C6
@@ -1059,11 +1059,13 @@ A crash while a line was being logged starts in the middle of that line.
 ## Tests
 
 ```sh
-make nano-test                     # all of them
-make nano-test TESTS="lock dev"    # those whose names start with "lock" or "dev"
+make nano-test                     # all those of the board
+make nano-test TESTS="lock code"   # those whose names start with "lock" or "code"
 make nano-test TESTS="user/"       # only the user tests
-make test-all                      # all of them, and the PC's at the same time
+make test-all                      # all those of the board, and the PC's at the same time
 ```
+
+With names, those that the board runs [only by name](#which-tests-the-board-runs) run too.
 
 The first three are `scripts/pc-link.py --nano test` ([PC tool](../user/pc-link.md#test)), in the
 Python of ESP-IDF, which can flash.
@@ -1107,17 +1109,37 @@ is over the limit:
 ```
 all 80 passed, 325 s
 over the limit: the board's tests took 325 s, 25 s more than 300 s
+the slowest: user/sh:stack 14.2 s, graphics-nano 13.1 s, ...
 ```
+
+The second line names the 10 slowest, each test of `test/user/` by itself. The time of one includes the restart before it.
 
 The limit of a single test, 30 seconds, does make it fail.
 
-The tests are listed in `test/tests.txt`, in the order they run, with a mark if they
-need one:
+### Which tests the board runs
+
+**Only those that are marked for it.** A test runs on the board if it checks something that depends on the board; the
+emulator runs all that it can. The kernel's tests are listed in `test/tests.txt`, in the order they run, with their
+marks:
 
 ```
-lock     test/platform/lock.c
-drivers  test/kernel/drivers.c   fresh
+json         test/kernel/json.c
+lock         test/platform/lock.c    board
+drivers      test/kernel/drivers.c   board fresh
 ```
+
+- No mark: only in the emulator. The tests of `test/nano/` can't run there, so for them that is an error of the build.
+- `board`: also on the board, in each run of all of them.
+- `by-name`: also on the board, but only when `TESTS` has its name, or the start of it. For what is worth running when
+  its code changes, and not every time.
+- `by-hand`: compiled for the board, but neither `make nano-test` nor `make test-all` runs it, not even by its name. It
+  has a command of its own, such as [`make nano-speed`](#the-networks-speed).
+- `not-threads`, alone or before one of these: not for [`make test-threads`](emulator.md#tests). The board ignores it.
+
+In `test/user/` the same is said by [`@on_board` and `@by_name`](pc-tool.md#user-tests) before a test. A file without
+either doesn't run on the board.
+
+After `board` or `by-name` may come how the test runs there:
 
 - `fresh`: the board is restarted before it, if a test has run since the last start.
 - `reset`: the board is reset before it, which also erases what a restart keeps, such as the time.
@@ -1125,11 +1147,6 @@ drivers  test/kernel/drivers.c   fresh
 - `restarts`: the test restarts the board by itself, and fails if it doesn't. It is `fresh` too.
 - `turns-off`: the test turns the board off. The log must say so, and then nothing may come for 3 seconds. It is `fresh`
   too, and the next test resets the board.
-- `by-hand`: compiled for the board, but neither `make nano-test` nor `make test-all` runs it. It has a command of
-  its own, such as [`make nano-speed`](#the-networks-speed).
-- `skip`: not for the board, because it checks nothing that depends on the board. The emulator runs it.
-- `not-threads`, alone or before another mark: not for [`make test-threads`](emulator.md#tests). The board
-  ignores it.
 - `expects=TEXT | TEXT...`: it must end in a kernel crash. The first text is in the `CRASH`
   line, the others in what follows it, with the names of the functions, or in what came before it if
   they start with `before: `. The board must then
@@ -1144,7 +1161,7 @@ What follows a `:` in the name goes to the test as an argument: `crash:stack` ru
 
 `test/platform/`, `test/kernel/` and `test/kshell/` are the PC's tests too, and each file of theirs must be
 in the list. `test/nano/` is for what only the board has. A new test is a file with its own
-`kernel_main`, as on the PC, and a line in the list.
+`kernel_main`, as on the PC, and a line in the list, with `board` or `by-name` if the board should run it.
 
 `python3 test/pc/pc-link.py --nano [PORT]` tests the PC link on the board. It isn't in the list,
 since it needs the OS there, and not the tests: run `make nano-flash` first. It starts programs of

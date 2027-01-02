@@ -1,289 +1,293 @@
-# The board's tests, in the order they run: name, file, mark.
+# The kernel's own tests, in the order they run: name, file, marks. Without a mark one runs only in the emulator, as
+# everything that checks nothing that depends on the board should. Where else it runs (an error if missing in test/nano):
+#   board    on the board too, in each run of all of them
+#   by-name  on the board too, but only when make nano-test gets its name, or how it starts
+#   by-hand  built for the board, but never run by these: its own command does it (nano.md "Tests")
+# Before these, or alone:
+#   not-threads  not for make test-threads
+# After board or by-name, one of these:
 #   fresh  the board is restarted before it, if a test has run since: drivers start only once
 #   reset  the board is reset before it, which also erases what a restart keeps
 #   restarted  the board is always restarted before it, so the test sees what a restart keeps
 #   restarts   it restarts the board itself, which is fresh before it
 #   turns-off  it turns the board off, which is fresh before it: the log must say so, and then nothing may come
 #          for 3 s. The next test resets the board
-#   by-hand  built for the board, but never run by these: its own command does it (nano.md "Tests")
-#   skip   not for the board: it checks nothing that depends on it, and the PC runs it
-#   not-threads  not for make test-threads. Another mark may follow it
 #   expects=TEXT | TEXT...  it must end in a kernel crash. The first text is in the CRASH line, the
 #          others anywhere after it, or before it if they start with "before: ". The board must then stay silent, for 1 s or "silent for N s"
 #   keys=TEXT => ANSWER | TEXT => ANSWER...  after any other mark. The PC types each TEXT and Enter
 #          in kshell, and the ANSWER must come. In a crash kshell opens first, after the silence
 # What follows a ":" in the name is given to the test as an argument.
-# The drivers come last, since the devices need drivers that haven't started.
-lock                test/platform/lock.c
-memory              test/platform/memory.c
-queue               test/platform/queue.c
-system              test/platform/system.c
-thread              test/platform/thread.c
-inside              test/platform/inside.c
-code                test/platform/code.c
-libraries           test/platform/libraries.c
-threads             test/platform/threads.c             fresh
-log                 test/kernel/log.c
-devices             test/kernel/devices.c
-devices-network     test/kernel/devices-network.c
-devices-other       test/kernel/devices-other.c
-values              test/kernel/values.c                skip
-utilities-queue     test/kernel/queue.c                 skip
-db-memory           test/kernel/db-memory.c           skip
-db-compare          test/kernel/db-compare.c            skip
-settings-layers     test/kernel/settings-layers.c       skip
-secrets             test/kernel/secrets.c               skip
-json                test/kernel/json.c            skip
-toml                test/kernel/toml.c                  skip
-audio-synth         test/kernel/audio-synth.c           skip
-audio-same          test/kernel/audio-same.c            skip
-audio-midi          test/kernel/audio-midi.c            skip
-audio-wav           test/kernel/audio-wav.c             skip
-audio-mixer         test/kernel/audio-mixer.c           skip
-input-layouts       test/kernel/input-layouts.c         skip
-pc-link-packet      test/kernel/pc-link-packet.c    skip
-pc-link-connection  test/kernel/pc-link-connection.c  skip
-pc-link-values      test/kernel/pc-link-values.c      skip
-kshell-line         test/kshell/line.c                  skip
-kshell-less         test/kshell/less.c                skip
-kshell-editor       test/kshell/editor.c              skip
-kshell-command      test/kshell/command.c               skip
-kshell-path         test/kshell/path.c                  skip
-kshell-cable        test/kshell/cable.c                 skip
-kshell-display      test/kshell/display.c               skip
-kshell-keyboard     test/kshell/keyboard.c              skip
-cores               test/nano/cores.c
-interrupt           test/nano/interrupt.c
-console             test/nano/console.c
-accessible          test/nano/accessible.c
-program             test/nano/program.c
-protection          test/nano/protection.c
-pause               test/platform/pause.c
-position            test/platform/position.c
-interrupted         test/platform/interrupt.c           not-threads
-interrupt-program   test/nano/interrupt-program.c
-log-speed           test/nano/log-speed.c               fresh
-stuck               test/platform/stuck.c               not-threads fresh
-priority            test/nano/priority.c                fresh
-processes           test/kernel/processes.c             fresh
-kshell              test/nano/kshell.c                  fresh keys=heap => largest free piece | set typed.number 7 => RESULT: ok
-kshell-program      test/nano/kshell-program.c          fresh keys=ps => stuck | do typed measure => it is paused | run 300 => The programs ran for 0.3 | do typed measure => it is paused | exit => Nothing looks wrong. | kill 1 => 1 ended | exit => RESULT: ok
-parts               test/kernel/parts.c                 skip
-kshell-system       test/kshell/system.c
-kshell-parts        test/kshell/parts.c                 skip
-kshell-stack        test/kshell/stack.c                 fresh
-part-values         test/kernel/part-values.c           skip
-part-values-crashed test/kernel/part-values-crashed.c   skip
-part-actions        test/kernel/part-actions.c          skip
-introspection       test/kernel/introspection.c         skip
-introspection-programs test/kernel/introspection-programs.c fresh
-process-start       test/kernel/process-start.c         fresh
-process-folder      test/kernel/process-folder.c        fresh
-process-streams     test/kernel/process-streams.c       skip
-process-inherited   test/kernel/process-inherited.c     skip
-process-given       test/kernel/process-given.c         fresh
-process-databases   test/kernel/process-databases.c     skip
-process-blocks      test/kernel/process-blocks.c        skip
-process-waiting     test/kernel/process-waiting.c       fresh
-process-locks       test/kernel/process-locks.c         skip
-process-look        test/kernel/process-look.c          skip
-process-info        test/kernel/process-info.c          skip
-process-names       test/kernel/process-names.c         skip
-process-settings    test/kernel/process-settings.c      skip
-process-signals     test/kernel/process-signals.c       skip
-process-on-signal   test/kernel/process-on-signal.c     not-threads fresh
-process-pause       test/kernel/process-pause.c         skip
-pc-link-calls       test/kernel/pc-link-calls.c         skip
-process-module      test/kernel/process-module.c        skip
-memory-more         test/kernel/memory-more.c           fresh
-process-threads     test/kernel/process-threads.c       fresh
-process-replace     test/kernel/process-replace.c       fresh
-process-libraries   test/kernel/process-libraries.c     fresh
-c-library           test/kernel/c-library.c            fresh
-c-formats           test/kernel/c-formats.c            fresh
-c-math              test/kernel/c-math.c               fresh
-c-time              test/kernel/c-time.c               fresh
-c-text              test/kernel/c-text.c               fresh
-c-rare-math         test/kernel/c-rare-math.c          fresh
-library-res2h       test/kernel/library-res2h.c        fresh
-library-paths       test/kernel/library-paths.c        fresh
-terminal-core       test/kernel/terminal-core.c        fresh
-terminal            test/kernel/terminal.c              skip
-init-program        test/kernel/init-program.c          skip
-soundfiles          test/kernel/soundfiles.c           skip
-library-base2h      test/kernel/library-base2h.c       fresh
-library-settings    test/kernel/library-settings.c     fresh
-library-process     test/kernel/library-process.c      fresh
-library-on-signal   test/kernel/library-on-signal.c    not-threads fresh
-library-threads     test/kernel/library-threads.c      fresh
-library-sound       test/kernel/library-sound.c        fresh
-play                test/kernel/play.c                 not-threads skip
-library-network     test/kernel/library-network.c      fresh
-library-network-fake test/kernel/library-network-fake.c skip
-library-communication test/kernel/library-communication.c fresh
-library-wifi        test/kernel/library-wifi.c         fresh
-library-bluetooth   test/kernel/library-bluetooth.c    fresh
-process-copy        test/kernel/process-copy.c          skip
-posix               test/kernel/posix.c                 fresh
-posix-more          test/kernel/posix-more.c            fresh
-posix-programs      test/kernel/posix-programs.c        fresh
-posix-signals       test/kernel/posix-signals.c         not-threads fresh
-posix-terminal      test/kernel/posix-terminal.c        not-threads fresh
-posix-waits         test/kernel/posix-waits.c           not-threads fresh
-sh-typing           test/kernel/sh-typing.c             not-threads fresh
-posix-pthreads      test/kernel/posix-pthreads.c        fresh
-posix-more-threads  test/kernel/posix-more-threads.c    fresh
-posix-sockets       test/kernel/posix-sockets.c         fresh
-posix-local         test/kernel/posix-local.c           fresh
-posix-udp-fake      test/kernel/posix-udp-fake.c        skip
-process-shared      test/kernel/process-shared.c        skip
-drivers             test/kernel/drivers.c               fresh
-borrow              test/kernel/borrow.c                fresh
-input-keyboard      test/kernel/input-keyboard.c        fresh
-input-mouse         test/kernel/input-mouse.c           fresh
-screen              test/kernel/screen.c                fresh
-audio-samples       test/kernel/audio-samples.c         skip
-audio-notes         test/kernel/audio-notes.c           skip
-audio-programs      test/kernel/audio-programs.c        skip
-fs-cards            test/kernel/fs-cards.c              skip
-fs-restart          test/kernel/fs-restart.c            skip
-raw-card            test/kernel/raw-card.c              skip
-fs-writing          test/kernel/fs-writing.c            skip
-fs-added            test/kernel/fs-added.c              skip
-settings            test/kernel/settings.c              skip
-settings-secrets    test/kernel/settings-secrets.c      skip
-settings-modules    test/kernel/settings-modules.c      skip
-settings-modules:no-card test/kernel/settings-modules.c skip
-audio-settings      test/kernel/audio-settings.c        skip
-audio-settings:too-loud test/kernel/audio-settings.c    skip
-audio-settings:no-card test/kernel/audio-settings.c     skip
-input-settings      test/kernel/input-settings.c        fresh
-input-settings:wrong test/kernel/input-settings.c       skip
-input-settings:no-card test/kernel/input-settings.c     skip
-bluetooth-paired    test/kernel/bluetooth-paired.c      fresh
-bluetooth-paired:two test/kernel/bluetooth-paired.c      fresh
-bluetooth-paired:many test/kernel/bluetooth-paired.c      skip
-bluetooth-paired:off test/kernel/bluetooth-paired.c      skip
-bluetooth-paired:none test/kernel/bluetooth-paired.c      skip
-bluetooth-paired:unreadable test/kernel/bluetooth-paired.c      skip
-bluetooth-paired:format test/kernel/bluetooth-paired.c      skip
-bluetooth-paired:cut test/kernel/bluetooth-paired.c      skip
-bluetooth-paired:longer test/kernel/bluetooth-paired.c      skip
-bluetooth-paired:nine test/kernel/bluetooth-paired.c      skip
-bluetooth-paired:twice test/kernel/bluetooth-paired.c      skip
-bluetooth-pairing   test/kernel/bluetooth-pairing.c     fresh
-bluetooth-pairing:unreadable test/kernel/bluetooth-pairing.c     skip
-bluetooth-first     test/kernel/bluetooth-first.c       fresh
-ramdisk             test/kernel/ramdisk.c               skip
-ramdisk-shared      test/kernel/ramdisk-shared.c        skip
-ipc                 test/kernel/ipc.c                   skip
-ipc-folders         test/kernel/ipc-folders.c             skip
-ipc-given           test/kernel/ipc-given.c             skip
-pty                 test/kernel/pty.c                   fresh
-pty-programs        test/kernel/pty-programs.c          fresh
-rom                 test/kernel/rom.c                   skip
-net-address         test/kernel/net-address.c           skip
-net-tcp             test/kernel/net-tcp.c               skip
-net-servers         test/kernel/net-servers.c           skip
-net-names           test/kernel/net-names.c             skip
-net-ping            test/kernel/net-ping.c              skip
-net-udp             test/kernel/net-udp.c               skip
-net-interfaces      test/kernel/net-interfaces.c        fresh
-net-clock-packet    test/kernel/net-clock-packet.c      fresh
-net-interfaces:wrong test/kernel/net-interfaces.c       skip
-net-interfaces:no-card test/kernel/net-interfaces.c     skip
-net-programs        test/kernel/net-programs.c          fresh
-net-wifi            test/kernel/net-wifi.c              fresh
-net-wifi-known      test/kernel/net-wifi-known.c        fresh
-net-wifi-known:no-card test/kernel/net-wifi-known.c     skip
-resolver            test/kernel/resolver.c              skip
-streams             test/kernel/streams.c               skip
-open-waits          test/kernel/open-waits.c            skip
-memory-streams      test/kernel/memory-streams.c        skip
-memory-blocks       test/kernel/memory-blocks.c         skip
-file-streams        test/kernel/file-streams.c          skip
-mapped-files        test/kernel/mapped-files.c          skip
-resource-info       test/kernel/resource-info.c         skip
-resolver-cards      test/kernel/resolver-cards.c        skip
-copy                test/kernel/copy.c                  skip
-copy-folders        test/kernel/copy-folders.c          skip
-database            test/kernel/database.c              skip
-database-keys       test/kernel/database-keys.c         skip
-database-files      test/kernel/database-files.c        skip
-subscriptions       test/kernel/subscriptions.c         skip
-database-text       test/kernel/database-text.c            skip
-database-files-text test/kernel/database-files-text.c   skip
-system-devices      test/kernel/system-devices.c        fresh
-system-log          test/kernel/system-log.c            skip
-system-time-zone    test/kernel/system-time-zone.c      skip
-system-programs     test/kernel/system-programs.c       fresh
-i2c-module          test/kernel/i2c-module.c            skip
-network             test/kernel/network.c               fresh
-network-names       test/kernel/network-names.c         fresh
-interfaces          test/nano/interfaces.c              fresh
-i2c                 test/nano/i2c.c                     fresh
-i2c-module-nano     test/nano/i2c-module.c              fresh
-text-lines          test/nano/text-lines.c
-graphics-nano       test/nano/graphics.c                fresh
-graphics-nano:text-960 test/nano/graphics.c             fresh
-graphics-nano:text-800 test/nano/graphics.c             fresh
-sound               test/nano/sound.c                   fresh
-audio-speed         test/nano/audio-speed.c             fresh
-soundfiles-speed    test/nano/soundfiles-speed.c        fresh
-terminal-speed      test/nano/terminal-speed.c          fresh
-rtc                 test/nano/rtc.c                     reset
-rtc:set             test/nano/rtc.c                     fresh
-rtc:kept            test/nano/rtc.c                     restarted
-power:restart       test/nano/power.c                   restarts
-power:kept          test/nano/power.c                   restarted
-power:program       test/nano/power.c                   restarts
-power:off           test/nano/power.c                   turns-off
-nvram               test/nano/nvram.c                   fresh
-nvram:set           test/nano/nvram.c                   fresh
-nvram:kept          test/nano/nvram.c                   fresh
-usb                 test/nano/usb.c                     fresh
-usb-input           test/nano/usb-input.c               fresh
-c6                  test/nano/c6.c                      fresh
-bt                  test/nano/bt.c                      fresh
-bt-pair             test/nano/bt-pair.c                 fresh
-bt-keyboard         test/nano/bt-keyboard.c             fresh
-wifi                test/nano/wifi.c                    fresh
-wifi:join           test/nano/wifi.c                    fresh
-wifi:use            test/nano/wifi.c                    fresh
-wifi:restart        test/nano/wifi.c                    fresh
-net:use             test/nano/net.c                     fresh
-net:many            test/nano/net.c                     fresh
-net:restart         test/nano/net.c                     fresh
+# The board's drivers come last, since the devices need drivers that haven't started.
+lock                test/platform/lock.c            board
+memory              test/platform/memory.c          board
+queue               test/platform/queue.c           board
+system              test/platform/system.c          board
+thread              test/platform/thread.c          board
+inside              test/platform/inside.c          board
+code                test/platform/code.c            board
+libraries           test/platform/libraries.c       board
+threads             test/platform/threads.c             board fresh
+log                 test/kernel/log.c               board
+devices             test/kernel/devices.c           board
+devices-network     test/kernel/devices-network.c   board
+devices-other       test/kernel/devices-other.c     board
+values              test/kernel/values.c
+utilities-queue     test/kernel/queue.c
+db-memory           test/kernel/db-memory.c
+db-compare          test/kernel/db-compare.c
+settings-layers     test/kernel/settings-layers.c
+secrets             test/kernel/secrets.c
+json                test/kernel/json.c
+toml                test/kernel/toml.c
+audio-synth         test/kernel/audio-synth.c
+audio-same          test/kernel/audio-same.c
+audio-midi          test/kernel/audio-midi.c
+audio-wav           test/kernel/audio-wav.c
+audio-mixer         test/kernel/audio-mixer.c
+input-layouts       test/kernel/input-layouts.c
+pc-link-packet      test/kernel/pc-link-packet.c
+pc-link-connection  test/kernel/pc-link-connection.c
+pc-link-values      test/kernel/pc-link-values.c
+kshell-line         test/kshell/line.c
+kshell-less         test/kshell/less.c
+kshell-editor       test/kshell/editor.c
+kshell-command      test/kshell/command.c
+kshell-path         test/kshell/path.c
+kshell-cable        test/kshell/cable.c
+kshell-display      test/kshell/display.c
+kshell-keyboard     test/kshell/keyboard.c
+cores               test/nano/cores.c               board
+interrupt           test/nano/interrupt.c           board
+console             test/nano/console.c             board
+accessible          test/nano/accessible.c          board
+program             test/nano/program.c             board
+protection          test/nano/protection.c          board
+pause               test/platform/pause.c           board
+position            test/platform/position.c        board
+interrupted         test/platform/interrupt.c           not-threads board
+interrupt-program   test/nano/interrupt-program.c   board
+log-speed           test/nano/log-speed.c               board fresh
+stuck               test/platform/stuck.c               not-threads board fresh
+priority            test/nano/priority.c                board fresh
+processes           test/kernel/processes.c             board fresh
+kshell              test/nano/kshell.c                  board fresh keys=heap => largest free piece | set typed.number 7 => RESULT: ok
+kshell-program      test/nano/kshell-program.c          board fresh keys=ps => stuck | do typed measure => it is paused | run 300 => The programs ran for 0.3 | do typed measure => it is paused | exit => Nothing looks wrong. | kill 1 => 1 ended | exit => RESULT: ok
+parts               test/kernel/parts.c
+kshell-system       test/kshell/system.c            board
+kshell-parts        test/kshell/parts.c
+kshell-stack        test/kshell/stack.c                 board fresh
+part-values         test/kernel/part-values.c
+part-values-crashed test/kernel/part-values-crashed.c
+part-actions        test/kernel/part-actions.c
+introspection       test/kernel/introspection.c
+introspection-programs test/kernel/introspection-programs.c board fresh
+process-start       test/kernel/process-start.c         board fresh
+process-folder      test/kernel/process-folder.c        board fresh
+process-streams     test/kernel/process-streams.c
+process-inherited   test/kernel/process-inherited.c
+process-given       test/kernel/process-given.c         board fresh
+process-databases   test/kernel/process-databases.c
+process-blocks      test/kernel/process-blocks.c
+process-waiting     test/kernel/process-waiting.c       board fresh
+process-locks       test/kernel/process-locks.c
+process-look        test/kernel/process-look.c
+process-info        test/kernel/process-info.c
+process-names       test/kernel/process-names.c
+process-settings    test/kernel/process-settings.c
+process-signals     test/kernel/process-signals.c
+process-on-signal   test/kernel/process-on-signal.c     not-threads board fresh
+process-pause       test/kernel/process-pause.c
+pc-link-calls       test/kernel/pc-link-calls.c
+process-module      test/kernel/process-module.c
+memory-more         test/kernel/memory-more.c           board fresh
+process-threads     test/kernel/process-threads.c       board fresh
+process-replace     test/kernel/process-replace.c       board fresh
+process-libraries   test/kernel/process-libraries.c     board fresh
+c-library           test/kernel/c-library.c            board fresh
+c-formats           test/kernel/c-formats.c            board fresh
+c-math              test/kernel/c-math.c               board fresh
+c-time              test/kernel/c-time.c               board fresh
+c-text              test/kernel/c-text.c               board fresh
+c-rare-math         test/kernel/c-rare-math.c          board fresh
+library-res2h       test/kernel/library-res2h.c        board fresh
+library-paths       test/kernel/library-paths.c        board fresh
+terminal-core       test/kernel/terminal-core.c        board fresh
+terminal            test/kernel/terminal.c
+init-program        test/kernel/init-program.c
+soundfiles          test/kernel/soundfiles.c
+library-base2h      test/kernel/library-base2h.c       board fresh
+library-settings    test/kernel/library-settings.c     board fresh
+library-process     test/kernel/library-process.c      board fresh
+library-on-signal   test/kernel/library-on-signal.c    not-threads board fresh
+library-threads     test/kernel/library-threads.c      board fresh
+library-sound       test/kernel/library-sound.c        board fresh
+play                test/kernel/play.c                 not-threads
+library-network     test/kernel/library-network.c      board fresh
+library-network-fake test/kernel/library-network-fake.c
+library-communication test/kernel/library-communication.c board fresh
+library-wifi        test/kernel/library-wifi.c         board fresh
+library-bluetooth   test/kernel/library-bluetooth.c    board fresh
+process-copy        test/kernel/process-copy.c
+posix               test/kernel/posix.c                 board fresh
+posix-more          test/kernel/posix-more.c            board fresh
+posix-programs      test/kernel/posix-programs.c        board fresh
+posix-signals       test/kernel/posix-signals.c         not-threads board fresh
+posix-terminal      test/kernel/posix-terminal.c        not-threads board fresh
+posix-waits         test/kernel/posix-waits.c           not-threads board fresh
+sh-typing           test/kernel/sh-typing.c             not-threads board fresh
+posix-pthreads      test/kernel/posix-pthreads.c        board fresh
+posix-more-threads  test/kernel/posix-more-threads.c    board fresh
+posix-sockets       test/kernel/posix-sockets.c         board fresh
+posix-local         test/kernel/posix-local.c           board fresh
+posix-udp-fake      test/kernel/posix-udp-fake.c
+process-shared      test/kernel/process-shared.c
+drivers             test/kernel/drivers.c               board fresh
+borrow              test/kernel/borrow.c                board fresh
+input-keyboard      test/kernel/input-keyboard.c        board fresh
+input-mouse         test/kernel/input-mouse.c           board fresh
+screen              test/kernel/screen.c                board fresh
+audio-samples       test/kernel/audio-samples.c
+audio-notes         test/kernel/audio-notes.c
+audio-programs      test/kernel/audio-programs.c
+fs-cards            test/kernel/fs-cards.c
+fs-restart          test/kernel/fs-restart.c
+raw-card            test/kernel/raw-card.c
+fs-writing          test/kernel/fs-writing.c
+fs-added            test/kernel/fs-added.c
+settings            test/kernel/settings.c
+settings-secrets    test/kernel/settings-secrets.c
+settings-modules    test/kernel/settings-modules.c
+settings-modules:no-card test/kernel/settings-modules.c
+audio-settings      test/kernel/audio-settings.c
+audio-settings:too-loud test/kernel/audio-settings.c
+audio-settings:no-card test/kernel/audio-settings.c
+input-settings      test/kernel/input-settings.c        board fresh
+input-settings:wrong test/kernel/input-settings.c
+input-settings:no-card test/kernel/input-settings.c
+bluetooth-paired    test/kernel/bluetooth-paired.c      board fresh
+bluetooth-paired:two test/kernel/bluetooth-paired.c      board fresh
+bluetooth-paired:many test/kernel/bluetooth-paired.c
+bluetooth-paired:off test/kernel/bluetooth-paired.c
+bluetooth-paired:none test/kernel/bluetooth-paired.c
+bluetooth-paired:unreadable test/kernel/bluetooth-paired.c
+bluetooth-paired:format test/kernel/bluetooth-paired.c
+bluetooth-paired:cut test/kernel/bluetooth-paired.c
+bluetooth-paired:longer test/kernel/bluetooth-paired.c
+bluetooth-paired:nine test/kernel/bluetooth-paired.c
+bluetooth-paired:twice test/kernel/bluetooth-paired.c
+bluetooth-pairing   test/kernel/bluetooth-pairing.c     board fresh
+bluetooth-pairing:unreadable test/kernel/bluetooth-pairing.c
+bluetooth-first     test/kernel/bluetooth-first.c       board fresh
+ramdisk             test/kernel/ramdisk.c
+ramdisk-shared      test/kernel/ramdisk-shared.c
+ipc                 test/kernel/ipc.c
+ipc-folders         test/kernel/ipc-folders.c
+ipc-given           test/kernel/ipc-given.c
+pty                 test/kernel/pty.c                   board fresh
+pty-programs        test/kernel/pty-programs.c          board fresh
+rom                 test/kernel/rom.c
+net-address         test/kernel/net-address.c
+net-tcp             test/kernel/net-tcp.c
+net-servers         test/kernel/net-servers.c
+net-names           test/kernel/net-names.c
+net-ping            test/kernel/net-ping.c
+net-udp             test/kernel/net-udp.c
+net-interfaces      test/kernel/net-interfaces.c        board fresh
+net-clock-packet    test/kernel/net-clock-packet.c      board fresh
+net-interfaces:wrong test/kernel/net-interfaces.c
+net-interfaces:no-card test/kernel/net-interfaces.c
+net-programs        test/kernel/net-programs.c          board fresh
+net-wifi            test/kernel/net-wifi.c              board fresh
+net-wifi-known      test/kernel/net-wifi-known.c        board fresh
+net-wifi-known:no-card test/kernel/net-wifi-known.c
+resolver            test/kernel/resolver.c
+streams             test/kernel/streams.c
+open-waits          test/kernel/open-waits.c
+memory-streams      test/kernel/memory-streams.c
+memory-blocks       test/kernel/memory-blocks.c
+file-streams        test/kernel/file-streams.c
+mapped-files        test/kernel/mapped-files.c
+resource-info       test/kernel/resource-info.c
+resolver-cards      test/kernel/resolver-cards.c
+copy                test/kernel/copy.c
+copy-folders        test/kernel/copy-folders.c
+database            test/kernel/database.c
+database-keys       test/kernel/database-keys.c
+database-files      test/kernel/database-files.c
+subscriptions       test/kernel/subscriptions.c
+database-text       test/kernel/database-text.c
+database-files-text test/kernel/database-files-text.c
+system-devices      test/kernel/system-devices.c        board fresh
+system-log          test/kernel/system-log.c
+system-time-zone    test/kernel/system-time-zone.c
+system-programs     test/kernel/system-programs.c       board fresh
+i2c-module          test/kernel/i2c-module.c
+network             test/kernel/network.c               board fresh
+network-names       test/kernel/network-names.c         board fresh
+interfaces          test/nano/interfaces.c              board fresh
+i2c                 test/nano/i2c.c                     board fresh
+i2c-module-nano     test/nano/i2c-module.c              board fresh
+text-lines          test/nano/text-lines.c          board
+graphics-nano       test/nano/graphics.c                board fresh
+graphics-nano:text-960 test/nano/graphics.c             board fresh
+graphics-nano:text-800 test/nano/graphics.c             board fresh
+sound               test/nano/sound.c                   board fresh
+audio-speed         test/nano/audio-speed.c             board fresh
+soundfiles-speed    test/nano/soundfiles-speed.c        board fresh
+terminal-speed      test/nano/terminal-speed.c          board fresh
+rtc                 test/nano/rtc.c                     board reset
+rtc:set             test/nano/rtc.c                     board fresh
+rtc:kept            test/nano/rtc.c                     board restarted
+power:restart       test/nano/power.c                   board restarts
+power:kept          test/nano/power.c                   board restarted
+power:program       test/nano/power.c                   board restarts
+power:off           test/nano/power.c                   board turns-off
+nvram               test/nano/nvram.c                   board fresh
+nvram:set           test/nano/nvram.c                   board fresh
+nvram:kept          test/nano/nvram.c                   board fresh
+usb                 test/nano/usb.c                     board fresh
+usb-input           test/nano/usb-input.c               board fresh
+c6                  test/nano/c6.c                      board fresh
+bt                  test/nano/bt.c                      board fresh
+bt-pair             test/nano/bt-pair.c                 board fresh
+bt-keyboard         test/nano/bt-keyboard.c             board fresh
+wifi                test/nano/wifi.c                    board fresh
+wifi:join           test/nano/wifi.c                    board fresh
+wifi:use            test/nano/wifi.c                    board fresh
+wifi:restart        test/nano/wifi.c                    board fresh
+net:use             test/nano/net.c                     board fresh
+net:many            test/nano/net.c                     board fresh
+net:restart         test/nano/net.c                     board fresh
 network-speed       test/nano/network-speed.c           by-hand
 net-speed           test/nano/net-speed.c               by-hand
-sd                  test/nano/sd.c                      fresh
-drivers-early-stop  test/kernel/drivers-early-stop.c    fresh
-drivers-empty       test/kernel/drivers-empty.c         fresh
-crash:write         test/nano/crash.c   expects=memory fault at 0x8 | thread test, | write_to_8 at | silent for 5 s keys=log => CRASH: memory fault at 0x8 | tasks => test  | ram 0 => can't be read | restart => Two of Hearts
-crash:code          test/nano/crash.c   expects=memory fault at 0x4 | write_to_code at
-crash:constant      test/nano/crash.c   expects=memory fault at 0x4 | write_to_constant at
-crash:jump          test/nano/crash.c   expects=at 0x0 | jump_to_null at
-crash:instruction   test/nano/crash.c   expects=invalid instruction at 0x | run_invalid_instruction at
-crash:stack         test/nano/crash.c   expects=stack overflow in thread small | use_all_stack at keys=log => CRASH: stack overflow in thread small | heap => largest free piece | tasks => small  | ram 0 => can't be read | restart => Two of Hearts
-crash:abort         test/nano/crash.c   expects=abort() was called | thread test,
-crash:interrupts    test/nano/crash.c   expects=Interrupt wdt timeout on CPU0 | block_interrupts at
-crash:log           test/nano/crash.c   expects=memory fault at 0x8 | write_during_log at
-crash:lines         test/nano/crash.c   expects=memory fault at 0x8 | before: waiting 0. | before: waiting 50. | before: waiting 99. | write_after_lines at
-crash:lines-log     test/nano/crash.c   expects=memory fault at 0x8 | before: waiting 0. | before: waiting 50. | before: waiting 99. | thread test,
-crash:lines-packet  test/nano/crash.c   expects=memory fault at 0x8 | before: waiting 0. | before: waiting 50. | before: waiting 99. | crash_in_packet_after_lines at
-crash:sending       test/nano/crash.c   expects=memory fault at 0x8 | thread test, | write_during_packet at
-crash:core1         test/nano/crash.c   expects=memory fault at 0x8 | thread core1, | write_in_task at keys=heap => largest free piece | restart => Two of Hearts
-crash:relock        test/nano/crash.c   expects=lock: this thread already holds it | lock_twice at
-crash:unlock        test/nano/crash.c   expects=unlock: this thread doesn't hold it | thread other,
-crash:two           test/nano/crash.c   expects=the first of two | thread test, | crash_while_another_faults at | silent for 3 s
-crash:frozen        test/nano/crash.c   expects=0 checks failed | thread test, | look_after_freeze at | silent for 3 s
-crash:frozen-core1  test/nano/crash.c   expects=0 checks failed | thread core1, | look_after_freeze at | silent for 3 s
-crash:sound         test/nano/crash.c   expects=0 checks failed | crash_while_playing at
-crash:screen        test/nano/crash.c   expects=memory fault at 0x8 | write_to_8 at | 0 checks failed | silent for 3 s keys=tasks => test  | log => CRASH: memory fault at 0x8 | restart => Two of Hearts
-crash:screen-800    test/nano/crash.c   expects=memory fault at 0x8 | 0 checks failed keys=log => CRASH: memory fault at 0x8
-crash:screen-core1  test/nano/crash.c   expects=memory fault at 0x8 | thread core1, | 0 checks failed keys=log => CRASH: memory fault at 0x8
-crash:screen-none   test/nano/crash.c   expects=memory fault at 0x8 | 0 checks failed keys=log => CRASH: memory fault at 0x8
-crash:screen-mode   test/nano/crash.c   expects=memory fault at 0x8 | 0 checks failed keys=log => CRASH: memory fault at 0x8
-crash:screen-twice  test/nano/crash.c   expects=memory fault at 0x8 | the screen crashed too | crash_again at keys=log => CRASH: memory fault at 0x8
-crash:handler       test/nano/crash.c   expects=memory fault at 0x8 | thread program, | fault_in_handler at
-crash:handler-stack test/nano/crash.c   expects=stack overflow in thread program | use_all_stack at
+sd                  test/nano/sd.c                      board fresh
+drivers-early-stop  test/kernel/drivers-early-stop.c    board fresh
+drivers-empty       test/kernel/drivers-empty.c         board fresh
+crash:write         test/nano/crash.c   board expects=memory fault at 0x8 | thread test, | write_to_8 at | silent for 5 s keys=log => CRASH: memory fault at 0x8 | tasks => test  | ram 0 => can't be read | restart => Two of Hearts
+crash:code          test/nano/crash.c   board expects=memory fault at 0x4 | write_to_code at
+crash:constant      test/nano/crash.c   board expects=memory fault at 0x4 | write_to_constant at
+crash:jump          test/nano/crash.c   board expects=at 0x0 | jump_to_null at
+crash:instruction   test/nano/crash.c   board expects=invalid instruction at 0x | run_invalid_instruction at
+crash:stack         test/nano/crash.c   board expects=stack overflow in thread small | use_all_stack at keys=log => CRASH: stack overflow in thread small | heap => largest free piece | tasks => small  | ram 0 => can't be read | restart => Two of Hearts
+crash:abort         test/nano/crash.c   board expects=abort() was called | thread test,
+crash:interrupts    test/nano/crash.c   board expects=Interrupt wdt timeout on CPU0 | block_interrupts at
+crash:log           test/nano/crash.c   board expects=memory fault at 0x8 | write_during_log at
+crash:lines         test/nano/crash.c   board expects=memory fault at 0x8 | before: waiting 0. | before: waiting 50. | before: waiting 99. | write_after_lines at
+crash:lines-log     test/nano/crash.c   board expects=memory fault at 0x8 | before: waiting 0. | before: waiting 50. | before: waiting 99. | thread test,
+crash:lines-packet  test/nano/crash.c   board expects=memory fault at 0x8 | before: waiting 0. | before: waiting 50. | before: waiting 99. | crash_in_packet_after_lines at
+crash:sending       test/nano/crash.c   board expects=memory fault at 0x8 | thread test, | write_during_packet at
+crash:core1         test/nano/crash.c   board expects=memory fault at 0x8 | thread core1, | write_in_task at keys=heap => largest free piece | restart => Two of Hearts
+crash:relock        test/nano/crash.c   board expects=lock: this thread already holds it | lock_twice at
+crash:unlock        test/nano/crash.c   board expects=unlock: this thread doesn't hold it | thread other,
+crash:two           test/nano/crash.c   board expects=the first of two | thread test, | crash_while_another_faults at | silent for 3 s
+crash:frozen        test/nano/crash.c   board expects=0 checks failed | thread test, | look_after_freeze at | silent for 3 s
+crash:frozen-core1  test/nano/crash.c   board expects=0 checks failed | thread core1, | look_after_freeze at | silent for 3 s
+crash:sound         test/nano/crash.c   board expects=0 checks failed | crash_while_playing at
+crash:screen        test/nano/crash.c   board expects=memory fault at 0x8 | write_to_8 at | 0 checks failed | silent for 3 s keys=tasks => test  | log => CRASH: memory fault at 0x8 | restart => Two of Hearts
+crash:screen-800    test/nano/crash.c   board expects=memory fault at 0x8 | 0 checks failed keys=log => CRASH: memory fault at 0x8
+crash:screen-core1  test/nano/crash.c   board expects=memory fault at 0x8 | thread core1, | 0 checks failed keys=log => CRASH: memory fault at 0x8
+crash:screen-none   test/nano/crash.c   board expects=memory fault at 0x8 | 0 checks failed keys=log => CRASH: memory fault at 0x8
+crash:screen-mode   test/nano/crash.c   board expects=memory fault at 0x8 | 0 checks failed keys=log => CRASH: memory fault at 0x8
+crash:screen-twice  test/nano/crash.c   board expects=memory fault at 0x8 | the screen crashed too | crash_again at keys=log => CRASH: memory fault at 0x8
+crash:handler       test/nano/crash.c   board expects=memory fault at 0x8 | thread program, | fault_in_handler at
+crash:handler-stack test/nano/crash.c   board expects=stack overflow in thread program | use_all_stack at

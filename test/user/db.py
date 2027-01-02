@@ -1,6 +1,6 @@
 """db, which shows and changes databases. The board has only test_settings."""
 from pc_link import WRITE
-from pc_link.user_test import check, only_emulator, soon
+from pc_link.user_test import check, on_board, soon
 
 PROGRAM = "/rom/bin/db"
 DB = "/tmp/db.toml"
@@ -89,7 +89,6 @@ def failed(computer, args, error):
     run(computer, args, "", f"db: {error}\n", 1)
 
 
-@only_emulator
 def test_list(computer):
     computer.write_file(DB, TEXT)
     run(computer, "list db.toml", LIST)
@@ -110,7 +109,6 @@ def test_list(computer):
         run(computer, "list db.json", shown)
 
 
-@only_emulator
 def test_get(computer):
     computer.write_file(DB, TEXT)
     text = run(computer, "get db.toml", None)
@@ -142,7 +140,6 @@ def test_get(computer):
     run(computer, "get db.json", "text\n")
 
 
-@only_emulator
 def test_set(computer):
     computer.write_file(DB, TEXT)
     for key, word, value in (
@@ -177,7 +174,6 @@ def test_set(computer):
     failed(computer, "set none.toml a 1", "none.toml: no such file or folder")
 
 
-@only_emulator
 def test_remove(computer):
     computer.write_file(DB, TEXT)
     run(computer, "remove db.toml window on players/0", "")
@@ -192,7 +188,6 @@ def test_remove(computer):
     check(computer.read_file("/tmp/folder/a") == b"abc", "still there")
 
 
-@only_emulator
 def test_mistakes(computer):
     computer.write_file("/tmp/bad.toml", b"a = 1\nb =\n")
     computer.write_file("/tmp/bad.json", b'{"a": 1,\n\n}')
@@ -212,7 +207,6 @@ def test_mistakes(computer):
         run(computer, args, "", f"usage: {everything}\n", 2)
 
 
-@only_emulator
 def test_other_databases(computer):
     computer.make_folder("/tmp/folder")
     run(computer, "list folder", "{}\n")
@@ -246,7 +240,6 @@ def wait_end(program, error, result=1):
     check(program.wait(soon()).result == result, "its result")
 
 
-@only_emulator
 def test_watch(computer):
     computer.write_file(DB, b"a = 1\nb = 1\n[c]\nd = 1\n")
     whole, one, inside = (start(computer, "watch", "db.toml", *key) for key in ([], ["a"], ["c"]))
@@ -283,7 +276,6 @@ def test_watch(computer):
     wait_end(inside, "db: db.toml: no such file or folder\n")
 
 
-@only_emulator
 def test_watch_others(computer):
     computer.make_folder("/tmp/watched")
     folder, root = start(computer, "watch", "watched"), start(computer, "watch", "/", "tmp/type")
@@ -312,6 +304,7 @@ def test_watch_others(computer):
     wait_end(program, "")
 
 
+@on_board
 def test_settings(computer):
     """On the board too: the program, and its waiting."""
     run(computer, "get /settings/system", None)

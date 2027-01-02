@@ -6,7 +6,7 @@ import socket
 from pathlib import Path
 
 from pc_link import Emulator, Ended
-from pc_link.user_test import check, program_file, soon
+from pc_link.user_test import check, on_board, program_file, soon
 
 spec = importlib.util.spec_from_file_location("shell_tests", Path(__file__).with_name("shell.py"))
 shell = importlib.util.module_from_spec(spec)
@@ -15,6 +15,7 @@ spec.loader.exec_module(shell)
 ASKS = "/tmp/asks"
 
 
+@on_board
 def test_one_key(computer):
     computer.write_file(ASKS, program_file("posix-terminal"))
     with shell.terminal(computer) as t:
@@ -30,6 +31,7 @@ def test_one_key(computer):
         t.wait_line("")
 
 
+@on_board
 def test_new_size(computer):
     """It waits for a key, and hears of each new size meanwhile."""
     computer.write_file(ASKS, program_file("posix-terminal"))
@@ -44,6 +46,7 @@ def test_new_size(computer):
         t.wait("bye\r\n")
 
 
+@on_board
 def test_ctrl_c(computer):
     computer.write_file(ASKS, program_file("posix-terminal"))
     with shell.terminal(computer) as t:
@@ -61,6 +64,7 @@ def read_exactly(visitor, size):
     return got
 
 
+@on_board
 def test_server(computer):
     """Two visitors at once. The emulator's network is the PC's own; to the board the PC has no way but the cable."""
     if not isinstance(computer, Emulator):

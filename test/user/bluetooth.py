@@ -2,7 +2,7 @@
 import time
 
 from pc_link import WRITE
-from pc_link.user_test import check, soon
+from pc_link.user_test import check, on_board, soon
 
 
 def wait_until(condition, text):
@@ -12,6 +12,7 @@ def wait_until(condition, text):
         time.sleep(0.05)
 
 
+@on_board
 def test_radio(computer):
     # On the Nano it comes with the C6, some 2 s after the start.
     wait_until(lambda: "bluetooth" in [entry.name for entry in computer.list("/dev")], "/dev/bluetooth appears")
@@ -29,6 +30,7 @@ def test_radio(computer):
             settings["on"] = before
 
 
+@on_board
 def test_search(computer):
     with computer.open_database("/dev/bluetooth/settings") as settings:
         if not settings["on"]:

@@ -1,8 +1,9 @@
 """The mouse: its events reach the program that reads them."""
 from pc_link import Ended
-from pc_link.user_test import check, program_file, soon
+from pc_link.user_test import check, on_board, program_file, soon
 
 
+@on_board
 def test_events(computer):
     computer.write_file("/tmp/read-events.prog", program_file("read-events"))
     program = computer.start_program("/tmp/read-events.prog", "/dev/mouse/events", pipes=("output",))

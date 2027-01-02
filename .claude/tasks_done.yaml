@@ -1495,3 +1495,7 @@
   title: "`vi`: neatvi, with `:!` and filters"
   parent: "8.4"
   done: 2027-01-02
+- id: "3.13"
+  title: "Tests run on the board only when marked for it, and a slow run names its slowest tests"
+  parent: "3"
+  done: 2027-01-02

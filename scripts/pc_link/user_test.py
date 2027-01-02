@@ -33,7 +33,7 @@ class Kind(NamedTuple):
     """What depends on where the tests run."""
     programs: pathlib.Path  # the folder with those of test/programs, compiled
     soon_s: float  # only what hangs takes so long
-    is_board: bool = False
+    marks: tuple = ()  # only the tests with one of these run there; all if empty
 
 
 _kind = None  # of all the tests of this process
@@ -78,9 +78,15 @@ def not_threads(test):
     return test
 
 
-def only_emulator(test):
-    """Marks a test that isn't worth its time on the board."""
-    test.only_emulator = True
+def on_board(test):
+    """Marks a test that runs on the board too, in each run of all of them."""
+    test.on_board = True
+    return test
+
+
+def by_name(test):
+    """Marks a test that runs on the board too, but only when it, or its file, is named."""
+    test.by_name = True
     return test
 
 
@@ -399,6 +405,23 @@ def _load_tests(path):
     return tests
 
 
+def _runs_here(test):
+    if os.environ.get("SANITIZE") and hasattr(test, "not_threads"):
+        return False
+    return not _kind.marks or any(hasattr(test, mark) for mark in _kind.marks)
+
+
+def has_tests(name):
+    """Whether any test of this name, such as user/programs or user/programs:stuck, runs here. So does a file with a
+    mistake: running it says which."""
+    path, only = find(name)
+    try:
+        tests = _load_tests(path)
+    except Exception:
+        return True
+    return any(_runs_here(test) for one, test in tests.items() if only in (None, one))
+
+
 def run_file(path, connect, only=None):
     """Runs its tests, or only this one. connect(again) gives a computer that is only the test's; again: one that
     has just started. Returns a list with (name, what went wrong or None, seconds) for each that ran. A mistake in
@@ -411,8 +434,7 @@ def run_file(path, connect, only=None):
         raise LinkError(f"{_short(path)} has no test {only}; it has: {' '.join(tests)}")
     results, again = [], False
     for name, test in tests.items():
-        if only and name != only or os.environ.get("SANITIZE") and hasattr(test, "not_threads") or \
-                _kind.is_board and hasattr(test, "only_emulator"):
+        if only and name != only or not _runs_here(test):
             continue
         start = time.monotonic()
         problem, again = _run_test(test, path, connect, again)

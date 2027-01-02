@@ -1,6 +1,6 @@
 """A program with the C library, which the system has in /rom/lib."""
 from pc_link import Ended
-from pc_link.user_test import check, program_file, soon
+from pc_link.user_test import check, on_board, program_file, soon
 
 
 def start(computer, letter):
@@ -9,11 +9,13 @@ def start(computer, letter):
     return computer.start_program(path, letter)
 
 
+@on_board
 def test_ends(computer):
     end = start(computer, "o").wait(soon())
     check(end == Ended("finished", 7), f"its result, after the functions of atexit: {end}")
 
 
+@on_board
 def test_crash(computer):
     """Inside the library: the log names the function and the library."""
     program = start(computer, "c")
@@ -23,6 +25,7 @@ def test_crash(computer):
     check("in strlen, strlen.c:" in line and line.endswith(" of res2h.1"), f"where: {line}")
 
 
+@on_board
 def test_input_and_output(computer):
     """Each line is answered at once, and what has no end of line comes when the program ends."""
     path = "/tmp/c-answer.prog"
@@ -39,6 +42,7 @@ def test_input_and_output(computer):
     check(end == Ended("finished", 0), f"c-answer ends well: {end}")
 
 
+@on_board
 def test_average(computer):
     """A program that reads numbers with scanf, and writes a decimal with printf."""
     path = "/tmp/c-average.prog"

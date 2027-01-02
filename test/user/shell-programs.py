@@ -2,7 +2,7 @@
 import time
 
 from pc_link import WRITE, Ended
-from pc_link.user_test import check, program_file, soon
+from pc_link.user_test import check, on_board, program_file, soon
 
 SHELL = "/rom/bin/shell"
 CHILD = "/tmp/child"
@@ -44,6 +44,7 @@ def row(text, number):
     return next((line.split() for line in text.splitlines() if line.split()[:1] == [str(number)]), None)
 
 
+@on_board
 def test_list(computer):
     put_child(computer)
     waits, paused = start_child(computer, "wait", "waiting\n"), start_child(computer, "wait", "waiting\n")
@@ -70,6 +71,7 @@ def test_list(computer):
     waits.end()
 
 
+@on_board
 def test_list_while_they_end(computer):
     put_child(computer)
     for _ in range(3):
@@ -81,6 +83,7 @@ def test_list_while_they_end(computer):
         check(end == Ended("finished", 0) and "pc-link" in output and "no such" not in error, f"{output}{error}{end}")
 
 
+@on_board
 def test_kill(computer):
     put_child(computer)
     ends = start_child(computer, "wait", "waiting\n")
@@ -104,6 +107,7 @@ def test_kill(computer):
     run(computer, "kill", "", "usage: kill NUMBER...\nresult 2\n", 2)
 
 
+@on_board
 def test_kill_itself_and_parent(computer):
     """Numbers go up by one: after the program `before` come the shell and then what it starts."""
     put_child(computer)

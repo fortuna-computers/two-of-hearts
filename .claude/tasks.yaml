@@ -54,11 +54,6 @@
 - id: "3"
   title: PC link and test tools
   subtasks:
-    - id: "3.13"
-      title: "Tests run on the board only when marked for it, and a slow run names its slowest tests"
-      designed: true
-      planned: true
-      model: opus
     - id: "3.14"
       title: "The tests of plain logic leave the board, with smoke tests in their place"
       designed: true

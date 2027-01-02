@@ -3,9 +3,10 @@ user's card."""
 import time
 
 from pc_link import WRITE, Refused
-from pc_link.user_test import check, soon
+from pc_link.user_test import check, on_board, soon
 
 
+@on_board
 def test_interfaces(computer):
     names = sorted(entry.name for entry in computer.list("/net/interfaces"))
     check(names == ["ethernet", "wifi"], f"both interfaces: {names}")
@@ -17,6 +18,7 @@ def test_interfaces(computer):
             check(0 <= interface["prefix"] <= 32, f"{name} has a right prefix: {interface['prefix']}")
 
 
+@on_board
 def test_wrong_name(computer):
     with computer.open_database("/net/settings", WRITE) as settings:
         before = settings["name"]
@@ -38,6 +40,7 @@ def wait_until(condition, text):
         time.sleep(0.05)
 
 
+@on_board
 def test_wifi(computer):
     if "wifi" not in [entry.name for entry in computer.list("/net")]:
         return  # the board has no driver for it yet
