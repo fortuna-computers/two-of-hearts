@@ -586,3 +586,13 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - The port of `bind` stays when `connect` is undone, also one that the kernel chose. Linux drops that one. Why: a program that called `bind` counts on its port.
   - Interfaces have fixed numbers, `ethernet` 1 and `wifi` 2, and there is none for 127.0.0.1. Why: a number then never changes, and the kernel has only these two.
   - `ENOBUFS`, and not `ENOMEM`, when the driver has no memory to send. Why: ported programs know it, and try again.
+- **2027-01-02, How local sockets and named pipes are built (8.3.3.5).** (Claude, by the plan.)
+  - Who reads a named pipe is told by a second pipe, which each reader holds open to write. A server holds one too, so a client hears its end. Why: the kernel tells only who writes, and this needs no new call and no looking again and again.
+  - Who opens a named pipe tells it twice, when it begins and when its wait is over. Why: otherwise the other side can come and leave without being seen, and this one waits forever (the test found it).
+  - A question with a limit of 0 may be answered "nothing now" only because another thread looks at that moment. So the named pipe asks with 1 ms; the sockets take the wrong answer, since they look again.
+  - Names end with a random part. Why: a link on a card outlives a restart, and the numbers of programs begin again.
+  - The message of `connect` has the client's own path too. Why: `accept` and `getpeername` must tell it.
+  - A server given to a child keeps its path when the parent closes it. Why: servers start their workers like that.
+  - Messages of others are taken also after `connect`. Why: refusing them, as Linux does, needs the state of a socket in another program.
+  - A child gets `5.other` and `5.held` besides the plan's three labels; 8.3.3.6 must give `other` too, for a connection that wasn't accepted yet and for messages.
+  - Opening what isn't a file, outside of `/dev`, looks once more at its folder. Why: the path of an open stream is the one asked for, and doesn't tell that it led to a named pipe.
