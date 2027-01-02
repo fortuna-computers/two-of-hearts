@@ -134,6 +134,7 @@ sh-typing           test/kernel/sh-typing.c             not-threads fresh
 posix-pthreads      test/kernel/posix-pthreads.c        fresh
 posix-more-threads  test/kernel/posix-more-threads.c    fresh
 posix-sockets       test/kernel/posix-sockets.c         fresh
+posix-local         test/kernel/posix-local.c           fresh
 posix-udp-fake      test/kernel/posix-udp-fake.c        skip
 process-shared      test/kernel/process-shared.c        skip
 drivers             test/kernel/drivers.c               fresh

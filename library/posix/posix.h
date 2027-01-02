@@ -43,15 +43,25 @@ int full_path(const char *path, char full[FOLDER_PATH_SIZE]);
 bool must_be_folder(const char *path);
 
 /* What is at a path. Much for the stack of a thread, so it comes from malloc. */
+typedef enum {
+    NOT_SPECIAL,
+    IS_NAMED_PIPE,
+    IS_LOCAL_SOCKET,
+} Special; /* of a link of ours, which for the program is that thing itself, also if it leads nowhere any more */
+
 typedef struct {
     char path[FOLDER_PATH_SIZE]; /* full; after links were followed, where they lead */
-    char target[FOLDER_PATH_SIZE]; /* of a link, where it leads */
+    char target[FOLDER_PATH_SIZE]; /* of a link, where it leads; also of a special one */
+    Special special;               /* its type is then B2H_STREAM, and it is never followed */
     B2hFileInfo info;              /* without the name */
     int64_t id, device;            /* together, which file it is. device 0: not known */
 } Thing;
 
 /* follow: if it is a link, what it leads to. NULL, and errno: to be freed after use. */
 Thing *find_thing(const char *path, bool follow);
+
+/* By where a link leads. */
+Special special_of_target(const char *target);
 
 /* Changes a full path to the same place without links: each of its names must be there. */
 Error follow_all(char path[FOLDER_PATH_SIZE]);
@@ -68,6 +78,17 @@ uint64_t path_number(const char *path, uint64_t start);
 /* For the functions with `at`: the path, if it is a full one or folder is AT_FDCWD, and otherwise the same from this open
  * folder. NULL, and errno: to be freed after use. */
 char *path_at(int folder, const char *path);
+
+/* ---- Named pipes: named-pipe.c ---- */
+
+/* Whether this is the path of the stream of one. */
+bool is_pipe_path(const char *path);
+
+/* Takes away what the link of one leads to. Who has it open goes on. */
+void remove_pipe(const char *target);
+
+/* The hook `opened` of descriptors.h: of a named pipe it waits for the other side, and of a local socket it is ENXIO. */
+int special_opened(const char *path, int flags, int64_t start_us, OpenStreams *streams);
 
 /* ---- Parts: descriptor.c ---- */
 

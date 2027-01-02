@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../base2h/clock.h"
 #include "../base2h/program.h"
 #include "../base2h/pty.h"
 #include "../res2h/res2h.h"
@@ -23,13 +24,15 @@
 typedef struct {
     Stream *stream; /* NULL: a folder, a record, or still being opened */
     DescriptorRecord *record; /* which has the stream then */
-    Stream *to_write; /* of /dev/tty opened for both, which are two streams; otherwise NULL: the same */
+    Stream *to_write; /* of /dev/tty or a named pipe opened for both, which are two streams; otherwise NULL: the same */
+    Stream *held;     /* only closed with the others; NULL: none */
     void *terminal;
     bool terminal_known; /* it was asked for */
     char *folder;   /* the full path of an open folder */
     int flags; /* without O_CLOEXEC, which each number has */
     bool is_file;
-    bool may_have_record; /* given by who started the program, and its record wasn't asked for */
+    int given_number;
+    bool may_have_record; /* given as given_number by who started the program, and its record wasn't asked for */
     bool is_given;      /* as its number, by who started the program: only the kernel knows if it reads or writes */
     bool opened_to_end; /* the kernel writes at the end, and can't be told to stop */
     bool move_to_end;   /* before each write: O_APPEND came later, so the kernel doesn't */
@@ -93,15 +96,19 @@ static bool grow(int number)
     return true;
 }
 
-static void fill_in(Opened *opened, Stream *stream, int flags)
+/* A database as text has a position too. */
+static bool has_position(Stream *stream)
 {
     ResourceInfo info = { 0 };
 
+    return kernel_res_info(stream, &info) == OK && (info.type == RESOURCE_FILE || info.type == RESOURCE_DATABASE);
+}
+
+static void fill_in(Opened *opened, Stream *stream, int flags, bool is_file)
+{
     opened->stream = stream;
     opened->flags = flags & ~O_CLOEXEC;
-    /* A database as text has a position too. */
-    opened->is_file = kernel_res_info(stream, &info) == OK &&
-                      (info.type == RESOURCE_FILE || info.type == RESOURCE_DATABASE);
+    opened->is_file = is_file;
     opened->opened_to_end = opened->is_file && flags & O_APPEND;
 }
 
@@ -154,18 +161,20 @@ static Stream *standard(int number)
     return number == 0 ? b2h_program_input() : number == 1 ? b2h_program_output() : b2h_program_error();
 }
 
-/* Given with the number as its label. NULL: none. */
-static Stream *given(int number)
+/* Given with the number as its label, or for the first three `input` and so on, and with this after it. NULL: none. */
+static Stream *given(int number, const char *more)
 {
-    char label[sizeof "1023"];
-    size_t at = sizeof label;
+    static const char *const names[] = { "input", "output", "error" };
+    char digits[sizeof "1023"], label[sizeof "output" + sizeof HELD_LABEL];
+    size_t at = sizeof digits;
     Stream *stream;
 
     _Static_assert(DESCRIPTORS_MOST <= 10000, "more digits");
-    label[--at] = '\0';
+    digits[--at] = '\0';
     for (int left = number; left > 0; left /= 10)
-        label[--at] = (char)('0' + left % 10);
-    return res2h_get_inherited_stream(label + at, &stream) == OK ? stream : NULL;
+        digits[--at] = (char)('0' + left % 10);
+    strcat(strcpy(label, number < 3 ? names[number] : digits + at), more);
+    return res2h_get_inherited_stream(label, &stream) == OK ? stream : NULL;
 }
 
 /* Before looking at the number in the table. false: no memory. */
@@ -175,16 +184,18 @@ static bool ask(int number)
         return true;
 
     bool is_standard = number < 3;
-    Stream *stream = is_standard ? standard(number) : given(number);
+    Stream *stream = is_standard ? standard(number) : given(number, "");
 
     if (stream) {
         Opened *opened = put(number, 0);
 
         if (!opened)
             return false;
-        fill_in(opened, stream, !is_standard ? O_RDWR : number == 0 ? O_RDONLY : O_WRONLY);
+        fill_in(opened, stream, !is_standard ? O_RDWR : number == 0 ? O_RDONLY : O_WRONLY, has_position(stream));
         opened->is_given = !is_standard;
+        opened->given_number = number;
         opened->may_have_record = !opened->is_file;
+        opened->held = opened->is_file ? NULL : given(number, HELD_LABEL);
     } else if (is_standard) {
         return false;
     }
@@ -215,7 +226,7 @@ static Opened *find(int number)
 
 /* To be closed without the lock. Each can be NULL. */
 typedef struct {
-    Stream *stream, *to_write;
+    OpenStreams open;
     DescriptorRecord *record;
 } Streams;
 
@@ -227,7 +238,7 @@ static Streams take_out(int number)
 
     table->numbers[number].opened = NULL;
     if (--opened->numbers == 0) {
-        old = (Streams){ opened->stream, opened->to_write, opened->record };
+        old = (Streams){ { opened->stream, opened->to_write, opened->held }, opened->record };
         free(opened->folder);
         free(opened);
     }
@@ -397,9 +408,11 @@ static Error close_streams(Streams old)
         return OK;
     }
 
-    const Error e = old.stream ? res2h_stream_close(old.stream) : OK;
-    const Error other = old.to_write ? res2h_stream_close(old.to_write) : OK;
+    const Error e = old.open.stream ? res2h_stream_close(old.open.stream) : OK;
+    const Error other = old.open.to_write ? res2h_stream_close(old.open.to_write) : OK;
 
+    if (old.open.held)
+        res2h_stream_close(old.open.held);
     return e == OK ? other : e;
 }
 
@@ -424,12 +437,12 @@ static Error open_in_terminal(const char *name, unsigned how, Stream **stream)
 }
 
 /* 0, or a number of errno. */
-static int open_own_terminal(int flags, Streams *opened)
+static int open_own_terminal(int flags, OpenStreams *opened)
 {
     const int way = flags & O_ACCMODE;
     Error e = OK;
 
-    *opened = (Streams){ 0 };
+    *opened = (OpenStreams){ 0 };
     if (flags & O_CREAT && flags & O_EXCL)
         return EEXIST;
     if (way != O_WRONLY)
@@ -437,8 +450,24 @@ static int open_own_terminal(int flags, Streams *opened)
     if (e == OK && way != O_RDONLY)
         e = open_in_terminal("/output", OPEN_WRITE, way == O_WRONLY ? &opened->stream : &opened->to_write);
     if (e != OK)
-        close_streams(*opened);
+        close_streams((Streams){ .open = *opened });
     return e == ERROR_FILE_NOT_FOUND || e == ERROR_NOT_FOUND || e == ERROR_GONE ? ENXIO : error_to_errno(e);
+}
+
+/* Any other path. The same. */
+static int open_path(const char *path, int flags, OpenStreams *opened, bool *is_file)
+{
+    int64_t start_us = 0;
+
+    if (hooks.opened)
+        b2h_clock_uptime(&start_us);
+
+    const Error e = open_stream(path, flags, &opened->stream);
+
+    if (e != OK)
+        return error_to_errno(e);
+    *is_file = has_position(opened->stream);
+    return *is_file || !hooks.opened ? 0 : hooks.opened(path, flags, start_us, opened);
 }
 
 int descriptor_open(const char *path, int flags)
@@ -455,14 +484,18 @@ int descriptor_open(const char *path, int flags)
     if (number < 0)
         return -1;
 
-    Streams streams = { 0 };
+    OpenStreams streams = { 0 };
+    bool is_file = false;
     const int error = is_own_terminal(path) ? open_own_terminal(flags, &streams)
-                                            : error_to_errno(open_stream(path, flags, &streams.stream));
+                                            : open_path(path, flags, &streams, &is_file);
 
     lock_table();
     if (!error) {
-        fill_in(table->numbers[number].opened, streams.stream, flags);
-        table->numbers[number].opened->to_write = streams.to_write;
+        Opened *opened = table->numbers[number].opened;
+
+        fill_in(opened, streams.stream, flags, is_file);
+        opened->to_write = streams.to_write;
+        opened->held = streams.held;
     } else {
         take_out(number);
     }
@@ -479,7 +512,7 @@ int descriptor_add(Stream *stream, int flags, int lowest)
     int number = reserve(flags, lowest);
 
     if (number >= 0)
-        fill_in(table->numbers[number].opened, stream, flags);
+        fill_in(table->numbers[number].opened, stream, flags, has_position(stream));
     UNLOCK(lock);
     return number;
 }
@@ -528,7 +561,7 @@ DescriptorRecord *descriptor_hold(int number, int *flags)
 
     const bool asks = seen.may_have_record && hooks.record_of;
 
-    if (asks && !hooks.record_of(seen.stream, &made)) { /* without the lock, since it takes calls */
+    if (asks && !hooks.record_of(seen.given_number, seen.stream, &made)) { /* without the lock, since it takes calls */
         errno = ENOMEM;
         return NULL;
     }
@@ -931,6 +964,13 @@ Stream *descriptor_stream(int number)
 Stream *descriptor_stream_to_write(int number)
 {
     return stream_of(number, true);
+}
+
+Stream *descriptor_held(int number)
+{
+    Opened opened;
+
+    return look(number, &opened) ? opened.held : NULL;
 }
 
 bool descriptor_folder(int number, char *path, size_t size)

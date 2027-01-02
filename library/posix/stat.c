@@ -62,10 +62,16 @@ static int stat_path(const char *path, bool follow, struct stat *to)
     const B2hFileInfo *info = &thing->info;
     const uint64_t size = info->type == B2H_LINK ? strlen(thing->target) : info->size;
 
-    fill(to, type_of(info->type), size, info->changed_us, info->executable, info->read_only);
-    if (!thing->device)
+    const mode_t type = thing->special == IS_NAMED_PIPE     ? S_IFIFO
+                        : thing->special == IS_LOCAL_SOCKET ? S_IFSOCK
+                                                            : type_of(info->type);
+
+    fill(to, type, size, info->changed_us, info->executable, info->read_only);
+    if (!thing->device && !thing->special)
         follow_all(thing->path); /* one number for each thing, however it was reached */
-    to->st_ino = thing->device ? (ino_t)thing->id : path_number(thing->path, PATH_NUMBER_START);
+    /* Of a named pipe it is that of its stream, as in fstat. */
+    to->st_ino = thing->device ? (ino_t)thing->id
+                               : path_number(thing->special ? thing->target : thing->path, PATH_NUMBER_START);
     to->st_dev = (dev_t)thing->device;
     free(thing);
     return 0;
@@ -140,6 +146,7 @@ PUBLIC int fstat(int number, struct stat *to)
         return stat_path(path, true, to);
     if (info.type == RESOURCE_STREAM)
         type = is_socket_path(path) ? S_IFSOCK
+               : is_pipe_path(path) ? S_IFIFO
                : res2h_exists(path) ? S_IFCHR
                                     : S_IFIFO; /* a pipe's name is gone once both ends are open */
     fill(to, type, info.size, info.changed, info.executable, info.read_only);
@@ -221,7 +228,7 @@ static Error change_marks(const Thing *thing, mode_t mode)
     const bool write_changes = read_only != thing->info.read_only;
     Entry *entry;
 
-    if (!runs_changes && !write_changes)
+    if ((!runs_changes && !write_changes) || thing->special) /* the permissions of a special one are always the same */
         return OK;
 
     Error e = entry_open(thing->path, OPEN_WRITE, &entry);

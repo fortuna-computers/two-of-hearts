@@ -77,10 +77,23 @@ bool socket_read_here(Socket *socket)
 
 /* ---- What programs call ---- */
 
+/* Of a local one: its `here` or `there`. */
+static int local_name(Socket *socket, const char *which, struct sockaddr *address, socklen_t *size)
+{
+    char path[LOCAL_PATH_SIZE];
+
+    __lock(socket->lock);
+    strcpy(path, which);
+    __unlock(socket->lock);
+    return local_give_address(path, address, size);
+}
+
 static int own_name(Socket *socket, struct sockaddr *address, socklen_t *size)
 {
     struct sockaddr_in here;
 
+    if (socket->local)
+        return local_name(socket, socket->local->here, address, size);
     __lock(socket->lock);
     socket_look(socket);
     /* That of `bind` may be any address. */
@@ -119,6 +132,11 @@ PUBLIC int getpeername(int number, struct sockaddr *restrict address, socklen_t 
     const struct sockaddr_in there = socket->there;
 
     __unlock(socket->lock);
+
+    const int result = !is_connected   ? failed(ENOTCONN)
+                       : socket->local ? local_name(socket, socket->local->there, address, size)
+                                       : address_give(&there, address, size);
+
     socket_release(socket);
-    return is_connected ? address_give(&there, address, size) : failed(ENOTCONN);
+    return result;
 }

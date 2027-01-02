@@ -50,7 +50,8 @@ typedef struct {
     short ready;    /* already */
     int never;      /* what it never is */
     bool looks;     /* as in Sides */
-    Stream *writer; /* of UDP, where there was no room. NULL: the socket's own */
+    Stream *writer; /* of UDP, where there was no room; of a local one, where it sends. NULL: the socket's own */
+    Stream *server; /* of a local one that wasn't accepted yet: when it ends, all must be looked at again */
 } SocketSide;
 
 /* A port of its own first, or nothing would come. A message is sent at once, unless the last one had no room. */
@@ -69,6 +70,24 @@ static void look_at_udp(Socket *socket, int events, SocketSide *side)
         side->ready |= events & READ_BITS;
 }
 
+static void look_at_local(Socket *socket, int events, SocketSide *side)
+{
+    __lock(socket->lock);
+    if (socket->type == SOCK_STREAM) {
+        side->server = local_look(socket);
+        side->writer = socket->local->writer;
+    } else {
+        if (udp_begin(socket) < 0) /* as the call will */
+            side->ready |= events & (READ_BITS | WRITE_BITS);
+        if (socket->messages.has_message)
+            side->ready |= events & READ_BITS;
+        side->writer = socket->local->other;
+        if (!side->writer) /* it needs an address, and only its stream knows if there is room */
+            side->ready |= events & WRITE_BITS;
+    }
+    __unlock(socket->lock);
+}
+
 /* false: it isn't one. */
 static bool look_at_socket(const struct pollfd *of, SocketSide *side)
 {
@@ -76,7 +95,9 @@ static bool look_at_socket(const struct pollfd *of, SocketSide *side)
 
     if (!socket)
         return false;
-    if (socket->type == SOCK_DGRAM)
+    if (socket->local)
+        look_at_local(socket, of->events, side);
+    else if (socket->type == SOCK_DGRAM)
         look_at_udp(socket, of->events, side);
     if (!socket_stream(socket)) /* nothing would wait */
         side->ready = of->events & (READ_BITS | WRITE_BITS);
@@ -121,6 +142,8 @@ static bool add_number(Sides *sides, struct pollfd *of)
         of->revents = (short)(to_read | to_write);
         return true;
     }
+    if (side.server && !add_side(sides, of, side.server, WAIT_READ, 0, false))
+        return false;
     /* The side that it wasn't opened for would be ready at once, with an error. */
     if (to_read && way != O_WRONLY && !add_side(sides, of, stream, WAIT_READ, to_read, side.looks))
         return false;

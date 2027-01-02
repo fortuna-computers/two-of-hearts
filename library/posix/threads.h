@@ -153,6 +153,9 @@ bool can_cancel_wait(const PosixThread *own);
  * thread that can_cancel_wait says can't be, a plain wait. */
 Error wait_for_stream(PosixThread *own, Stream *stream, WaitFor wanted, uint32_t limit_ms);
 
+/* The same of several. `waits` has room for one more. OK and none of them ready: look again. */
+Error wait_for_streams(PosixThread *own, Wait *waits, int count, uint32_t limit_ms);
+
 /* The hooks of descriptors.h. */
 bool cancel_at_point(void);
 Error cancel_wait(Stream *stream, WaitFor wanted, uint32_t limit_ms);

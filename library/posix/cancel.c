@@ -104,21 +104,30 @@ bool can_cancel_wait(const PosixThread *own)
 }
 
 /* The thread's stream may still have a byte of an earlier wait. Then this ends too early, and the caller looks again. */
-Error wait_for_stream(PosixThread *own, Stream *stream, WaitFor wanted, uint32_t limit_ms)
+Error wait_for_streams(PosixThread *own, Wait *waits, int count, uint32_t limit_ms)
 {
-    Wait waits[] = { { HANDLE(stream), wanted, false }, { NULL, WAIT_READ, false } };
+    bool any = false;
 
     if (!can_cancel_wait(own))
-        return res2h_wait(waits, 1, limit_ms);
+        return res2h_wait(waits, count, limit_ms);
     if (cancel_is_due(own))
         return ERROR_CANCELLED;
-    waits[1].handle = HANDLE(own->wake);
+    waits[count] = (Wait){ HANDLE(own->wake), WAIT_READ, false };
 
-    const Error e = res2h_wait(waits, 2, limit_ms);
+    const Error e = res2h_wait(waits, count + 1, limit_ms);
 
-    if (e == OK && waits[1].ready)
+    if (e != OK)
+        return e;
+    if (waits[count].ready)
         forget_wakes(own);
-    return e == OK && !waits[0].ready && cancel_is_due(own) ? ERROR_CANCELLED : e;
+    for (int i = 0; i < count; i++)
+        any |= waits[i].ready;
+    return !any && cancel_is_due(own) ? ERROR_CANCELLED : OK;
+}
+
+Error wait_for_stream(PosixThread *own, Stream *stream, WaitFor wanted, uint32_t limit_ms)
+{
+    return wait_for_streams(own, (Wait[2]){ { HANDLE(stream), wanted, false } }, 1, limit_ms);
 }
 
 /* Not in one of a FILE: its lock would stay taken. */

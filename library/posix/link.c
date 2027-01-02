@@ -41,6 +41,8 @@ PUBLIC ssize_t readlink(const char *restrict path, char *restrict to, size_t siz
 
     if (e != OK)
         return result_of(e); /* not a link: EINVAL */
+    if (special_of_target(target))
+        return failed(EINVAL);
 
     const size_t length = strlen(target);
 

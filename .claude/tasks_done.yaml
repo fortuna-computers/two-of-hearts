@@ -1479,3 +1479,7 @@
   title: "`db`: databases from the command line"
   parent: "8.4"
   done: 2027-01-02
+- id: "8.3.3.5"
+  title: "`posix.1`: local sockets and named pipes"
+  parent: "8.3.3"
+  done: 2027-01-02

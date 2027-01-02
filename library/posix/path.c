@@ -9,6 +9,7 @@
 #include "../base2h/entry.h"
 #include "../base2h/program.h"
 #include "calls.h"
+#include "sockets.h"
 
 #define MOST_LINKS 8 /* as the kernel */
 
@@ -49,6 +50,13 @@ bool must_be_folder(const char *path)
 
 /* ---- What is there ---- */
 
+Special special_of_target(const char *target)
+{
+    return is_pipe_path(target)                                                    ? IS_NAMED_PIPE
+           : local_kind(target) == LOCAL_SERVER || local_kind(target) == LOCAL_MESSAGES ? IS_LOCAL_SOCKET
+                                                                                   : NOT_SPECIAL;
+}
+
 /* Fills in all but the path, from one listing of its values in its folder, which finds the name once. */
 static Error ask_folder(Thing *thing)
 {
@@ -58,6 +66,7 @@ static Error ask_folder(Thing *thing)
     details_clear(&thing->info);
     *thing->target = '\0';
     thing->id = thing->device = 0;
+    thing->special = NOT_SPECIAL;
     if (strcmp(thing->path, "/") == 0) { /* in no folder */
         thing->info.type = B2H_FOLDER;
         return OK;
@@ -94,6 +103,12 @@ static Error ask_folder(Thing *thing)
         res2h_db_keys_end(values);
         if (e == ERROR_KEYS_END)
             e = OK;
+    }
+    if (e == OK && thing->info.type == B2H_LINK)
+        thing->special = special_of_target(thing->target);
+    if (thing->special) {
+        thing->info.type = B2H_STREAM;
+        thing->id = thing->device = 0;
     }
     return entry_close(entry, e);
 }

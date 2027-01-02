@@ -1,4 +1,4 @@
-/* posix.1: sending and receiving, of TCP. What programs call is also for UDP (socket-udp.c). */
+/* posix.1: sending and receiving, of TCP and of local connections. What programs call is also for UDP (socket-udp.c). */
 #include "sockets.h"
 
 #include <fcntl.h>
@@ -119,7 +119,9 @@ static Error receive_once(Socket *socket, Stream *stream, void *to, size_t size,
     *got = take_ahead(socket, to, size, false);
     if (*got == 0) /* in a thread that can be cancelled, and with a limit, the wait comes after it */
         return res2h_stream_read(stream, to, size, got,
-                                 limit->has_end || cancel_at_point() ? 0 : socket_limit_left(limit));
+                                 limit->has_end || cancel_at_point() || local_waits_for_accept(socket)
+                                     ? 0
+                                     : socket_limit_left(limit));
     if (*got < size && res2h_stream_read(stream, (char *)to + *got, size - *got, &more, 0) == OK)
         *got += more;
     return OK;
@@ -128,8 +130,7 @@ static Error receive_once(Socket *socket, Stream *stream, void *to, size_t size,
 /* Until there is something, or the end. */
 static Error wait_to_receive(Socket *socket, Stream *stream, const SocketLimit *limit)
 {
-    return socket->receiving_ended ? ERROR_TIME_LIMIT
-                                   : wait_for_stream(own_thread(), stream, WAIT_READ, socket_limit_left(limit));
+    return socket->receiving_ended ? ERROR_TIME_LIMIT : socket_wait(socket, stream, WAIT_READ, limit);
 }
 
 static ssize_t failed_to_receive(Socket *socket, Error e)
@@ -178,11 +179,15 @@ static ssize_t receive(Socket *socket, void *to, size_t size, int flags, bool tr
     const int error = check_connected(socket);
 
     if (error)
-        return failed(error);
+        return failed(error == ENOTCONN && socket->local ? EINVAL : error); /* as in Linux */
     if (size == 0)
         return 0;
     if (size > SSIZE_MAX)
         size = SSIZE_MAX;
+    if (socket->local && *socket->local->there) { /* of a local one also a connection tells it */
+        *beside = (Beside){ .has_sender = true, .is_local = true };
+        strcpy(beside->local_sender, socket->local->there);
+    }
 
     /* After shutdown there is no wait, only what had come. */
     const bool once = tries_once || flags & MSG_DONTWAIT || socket->receiving_ended;
@@ -237,13 +242,13 @@ static ssize_t failed_to_send(Socket *socket, Error e, int flags)
 /* Each piece as much as there is room for, and then it waits, as others may send meanwhile in Linux too. */
 static ssize_t send_all(Socket *socket, const char *from, size_t size, int flags, const SocketLimit *limit)
 {
-    const bool waits_apart = limit->has_end || cancel_at_point();
+    const bool waits_apart = limit->has_end || cancel_at_point() || local_waits_for_accept(socket);
     size_t done = 0;
     Error e;
 
     signals_begin_wait();
     do {
-        Stream *stream = socket->sending_ended ? NULL : socket_stream(socket);
+        Stream *stream = socket->sending_ended ? NULL : socket_writer(socket);
         size_t part = 0;
 
         e = stream ? res2h_stream_write(stream, from + done, size - done, &part,
@@ -253,14 +258,14 @@ static ssize_t send_all(Socket *socket, const char *from, size_t size, int flags
         if (done == size)
             return (ssize_t)done;
         if (e == ERROR_TIME_LIMIT && !limit->tries_once)
-            e = wait_for_stream(own_thread(), stream, WAIT_WRITE, socket_limit_left(limit));
+            e = socket_wait(socket, stream, WAIT_WRITE, limit);
         else if (e == OK) /* the kernel's way to say that it was interrupted after a part */
             e = ERROR_INTERRUPTED;
     } while (e == OK || socket_goes_on(e, limit));
     return done > 0 ? (ssize_t)done : failed_to_send(socket, e, flags);
 }
 
-/* address: of a connection it isn't looked at, as in Linux. */
+/* address: of TCP it isn't looked at, as in Linux. */
 static ssize_t send_bytes(Socket *socket, const void *from, size_t size, int flags, bool tries_once,
                           const struct sockaddr *address, socklen_t address_size)
 {
@@ -271,6 +276,8 @@ static ssize_t send_bytes(Socket *socket, const void *from, size_t size, int fla
 
     const int error = check_connected(socket);
 
+    if (socket->local && address && (!error || error == ENOTCONN))
+        return failed(error ? EOPNOTSUPP : EISCONN);
     if (error)
         return failed(error);
     if (socket->sending_ended)
@@ -327,11 +334,12 @@ PUBLIC ssize_t recv(int number, void *to, size_t size, int flags)
     return cancel_point_end(receive_by_number(number, to, size, flags, &beside));
 }
 
-/* 0, or -1 and errno. Of a connection the sender isn't told, as in Linux. */
+/* 0, or -1 and errno. Of TCP, and of a local one without a path, the sender isn't told, as in Linux. */
 static int give_sender(const Beside *beside, struct sockaddr *sender, socklen_t *size)
 {
     if (beside->has_sender)
-        return address_give(&beside->sender, sender, size);
+        return beside->is_local ? local_give_address(beside->local_sender, sender, size)
+                                : address_give(&beside->sender, sender, size);
     *size = 0;
     return 0;
 }

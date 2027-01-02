@@ -89,6 +89,9 @@ Stream *descriptor_stream(int number);
 /* The same, but of /dev/tty, opened for both, the one to write. */
 Stream *descriptor_stream_to_write(int number);
 
+/* What the hook `opened` gave to be held with it. NULL: nothing, or it isn't open. */
+Stream *descriptor_held(int number);
+
 /* Its full path. false, and errno: not open, ENOTDIR: not a folder, ERANGE: it doesn't fit in size. */
 bool descriptor_folder(int number, char *path, size_t size);
 
@@ -114,6 +117,16 @@ void descriptors_end_copy(void);
  * 2 are the one to write, and all others the one to read. */
 int descriptor_next_given(int from, Stream **stream);
 
+/* What one number has open. Each but the first can be NULL. */
+typedef struct {
+    Stream *stream;
+    Stream *to_write; /* when writing is another stream than reading */
+    Stream *held;     /* never used here, only closed with the others. A new program gets it too: HELD_LABEL */
+} OpenStreams;
+
+/* After the label of the number, as "3.held", or "input.held". */
+#define HELD_LABEL ".held"
+
 /* How to read from a terminal. */
 typedef struct {
     uint32_t limit;        /* in ms; 0: don't wait, FOREVER */
@@ -133,9 +146,13 @@ typedef struct {
     Error (*sleep)(uint32_t ms); /* in place of a sleep of res2h_wait. Doesn't return if the thread is cancelled */
     void *(*terminal_of)(Stream *stream); /* which terminal a stream is of, for the next one. NULL: none */
     void (*reading)(void *terminal, ReadRules *rules); /* before a read there. rules: as they are without a terminal */
-    /* The record of a stream that the program was started with, which then has the stream. NULL: it has none. Asked once,
+    /* The record of a stream that the program was started with as this number, which then has the stream. NULL: it has none. Asked once,
      * unless it is false: no memory. */
-    bool (*record_of)(Stream *stream, DescriptorRecord **record);
+    bool (*record_of)(int number, Stream *stream, DescriptorRecord **record);
+    /* A path was opened that isn't a file, before its number can be used. It may wait, and change the streams. flags: of
+     * <fcntl.h>. start_us: of b2h_clock_uptime, before the opening. 0, or a number of errno, after which it has closed
+     * them all. */
+    int (*opened)(const char *path, int flags, int64_t start_us, OpenStreams *streams);
 } DescriptorHooks;
 
 void descriptors_set_hooks(const DescriptorHooks *wanted);

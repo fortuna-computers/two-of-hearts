@@ -201,6 +201,10 @@ lutimes
 mkdir
 mkdirat
 mkdtemp
+mkfifo
+mkfifoat
+mknod
+mknodat
 mkostemp
 mkostemps
 mkstemp
@@ -455,6 +459,7 @@ sigwaitinfo
 sleep
 sockatmark
 socket
+socketpair
 stat
 statfs
 statvfs

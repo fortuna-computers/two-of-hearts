@@ -42,6 +42,12 @@ PUBLIC int bind(int number, const struct sockaddr *address, socklen_t size)
 
     if (!socket)
         return -1;
+    if (socket->local) {
+        const int bound = local_bind(socket, address, size);
+
+        socket_release(socket);
+        return bound;
+    }
 
     int result = address_take(address, size, &here);
 
@@ -70,6 +76,8 @@ static int start_listening(Socket *socket)
         return failed(EOPNOTSUPP);
     if (socket->state == SOCKET_CONNECTING || socket->state == SOCKET_CONNECTED)
         return failed(EINVAL);
+    if (socket->local && socket->state == SOCKET_NEW) /* it needs a path */
+        return failed(EINVAL);
     if (socket->state == SOCKET_NEW && socket_start_server(socket, &(struct sockaddr_in){ .sin_family = AF_INET,
                                                             .sin_port = socket->here.sin_port,
                                                             .sin_addr = socket->here.sin_addr }) < 0)
@@ -82,7 +90,7 @@ PUBLIC int listen(int number, int most)
 {
     Socket *socket = socket_hold(number, NULL);
 
-    (void)most; /* 8 for the kernel, and the others wait in the driver */
+    (void)most; /* 8 for the kernel, and the others wait in the driver. Of a local one what fits in its stream */
     if (!socket)
         return -1;
     __lock(socket->lock);
@@ -122,6 +130,28 @@ static Socket *open_visitor(const Socket *server, const char *folder, const char
     return visitor;
 }
 
+/* The next one. ERROR_TIME_LIMIT: none waits. ERROR_FILE_NOT_FOUND or ERROR_IN_USE: this one is gone. */
+static Error take_visitor(const Socket *server, Stream *stream, Socket **visitor)
+{
+    char folder[NETWORK_PATH_SIZE], address[NETWORK_ADDRESS_SIZE];
+
+    if (server->local) {
+        const Error e = local_visitor(stream, visitor);
+
+        if (e == OK) {
+            (*visitor)->options = server->options;
+            strcpy((*visitor)->local->here, server->local->here);
+        }
+        return e;
+    }
+
+    Error e = network_entry_visitor(stream, folder, address, 0);
+
+    if (e == OK)
+        *visitor = open_visitor(server, folder, address, &e);
+    return e;
+}
+
 /* Why accept gives up. */
 static int failed_to_accept(Socket *server, Error e, const SocketLimit *limit)
 {
@@ -142,7 +172,7 @@ static int failed_to_accept(Socket *server, Error e, const SocketLimit *limit)
 static Socket *next_visitor(Socket *server, bool tries_once)
 {
     const SocketLimit limit = socket_limit(tries_once, &server->options.receive_limit);
-    char folder[NETWORK_PATH_SIZE], address[NETWORK_ADDRESS_SIZE];
+    Socket *visitor;
     PosixThread *own = own_thread();
     Error e;
 
@@ -150,15 +180,12 @@ static Socket *next_visitor(Socket *server, bool tries_once)
     for (;;) {
         Stream *stream = server->state == SOCKET_LISTENING ? socket_stream(server) : NULL;
 
-        e = stream ? network_entry_visitor(stream, folder, address, 0) : ERROR_GONE;
-        if (e == OK) {
-            Socket *visitor = open_visitor(server, folder, address, &e);
-
-            if (visitor)
-                return visitor;
-            if (e == ERROR_FILE_NOT_FOUND || e == ERROR_IN_USE)
-                continue;
-        } else if (e == ERROR_TIME_LIMIT && !tries_once) {
+        e = stream ? take_visitor(server, stream, &visitor) : ERROR_GONE;
+        if (e == OK)
+            return visitor;
+        if (e == ERROR_FILE_NOT_FOUND || e == ERROR_IN_USE)
+            continue;
+        if (e == ERROR_TIME_LIMIT && !tries_once) {
             e = wait_for_stream(own, stream, WAIT_READ, socket_limit_left(&limit));
             if (e == OK || socket_goes_on(e, &limit))
                 continue;
@@ -186,14 +213,19 @@ static int accept_visitor(int number, struct sockaddr *restrict address, socklen
 
     Socket *visitor = next_visitor(server, server_flags & O_NONBLOCK);
     struct sockaddr_in there;
+    char local_there[LOCAL_PATH_SIZE];
+    const bool is_local = server->local;
     int result = -1;
 
     if (visitor) {
+        if (is_local)
+            strcpy(local_there, visitor->local->there);
         there = visitor->there; /* another thread may close it as soon as it has a number */
         result = socket_give_number(visitor, flags);
     }
     socket_release(server);
-    if (result >= 0 && address && address_give(&there, address, size) < 0) {
+    if (result >= 0 && address &&
+        (is_local ? local_give_address(local_there, address, size) : address_give(&there, address, size)) < 0) {
         descriptor_close(result);
         return failed(EINVAL);
     }
@@ -357,6 +389,8 @@ static int connect_socket(Socket *socket, const struct sockaddr *address, sockle
 {
     struct sockaddr_in there;
 
+    if (socket->local)
+        return local_connect(socket, address, size, tries_once);
     if (size >= sizeof address->sa_family && address->sa_family == AF_UNSPEC) {
         if (socket->type != SOCK_DGRAM)
             return disconnect(socket);
@@ -407,7 +441,12 @@ static int end_connection(Socket *socket, bool receiving, bool sending)
     Error e = OK;
 
     if (sending && !socket->sending_ended) {
-        if (socket->type == SOCK_STREAM) /* of UDP nobody is told */
+        if (socket->local && socket->type == SOCK_STREAM) { /* the other side then reads the end */
+            Stream *writer = __atomic_exchange_n(&socket->local->writer, NULL, __ATOMIC_ACQ_REL);
+
+            if (writer)
+                res2h_stream_close(writer);
+        } else if (socket->type == SOCK_STREAM) /* of UDP nobody is told */
             e = socket_change(socket, "sending", false);
         if (e == ERROR_GONE || e == ERROR_FILE_NOT_FOUND) /* somebody has removed it */
             return failed(ENOTCONN);
@@ -417,7 +456,8 @@ static int end_connection(Socket *socket, bool receiving, bool sending)
         socket->receiving_ended = true;
     /* The kernel can't wake who waits to receive, unless the stream closes. Nothing is lost: who waits has read all. */
     if (e == OK && receiving && socket->sending_ended && __atomic_load_n(&socket->receivers, __ATOMIC_SEQ_CST) > 0) {
-        socket_read_here(socket);
+        if (!socket->local)
+            socket_read_here(socket);
         socket_drop_stream(socket);
     }
     return result_of(e);
@@ -440,6 +480,9 @@ PUBLIC int shutdown(int number, int how)
         }
     } else if (socket->state == SOCKET_CONNECTED || socket->state == SOCKET_CONNECTING) {
         result = end_connection(socket, how != SHUT_WR, how != SHUT_RD);
+    } else if (socket->local) { /* as in Linux */
+        socket->receiving_ended |= how != SHUT_WR;
+        socket->sending_ended |= how != SHUT_RD;
     } else {
         result = failed(ENOTCONN);
     }

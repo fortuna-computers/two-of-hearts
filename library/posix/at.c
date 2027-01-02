@@ -96,6 +96,20 @@ PUBLIC int mkdirat(int folder, const char *path, mode_t mode)
     return full ? done(full, mkdir(full, mode)) : -1;
 }
 
+PUBLIC int mkfifoat(int folder, const char *path, mode_t mode)
+{
+    char *full = path_at(folder, path);
+
+    return full ? done(full, mkfifo(full, mode)) : -1;
+}
+
+PUBLIC int mknodat(int folder, const char *path, mode_t mode, dev_t device)
+{
+    char *full = path_at(folder, path);
+
+    return full ? done(full, mknod(full, mode, device)) : -1;
+}
+
 PUBLIC int unlinkat(int folder, const char *path, int flags)
 {
     if (has_other(flags, AT_REMOVEDIR))

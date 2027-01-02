@@ -1,5 +1,6 @@
 /* posix.1: what a new program gets, and its start. All ways to start one end here. */
 #include "signals.h"
+#include "sockets.h"
 #include "start.h"
 
 #include <limits.h>
@@ -89,54 +90,81 @@ int new_program_folder_check(void)
 
 /* ---- What it inherits ---- */
 
-typedef char Label[sizeof "output"]; /* or a number up to 1023 */
+typedef char Label[sizeof "output" + sizeof ".received"]; /* or a number up to 1023 */
 
-/* Both are of malloc, also after an error; NULL if there is nothing. */
-static int list_given(InheritedResource **list, Label **labels, int *count)
+/* A list that grows. */
+typedef struct {
+    InheritedResource *list;
+    Label *labels;
+    int count, most;
+} Given;
+
+/* more: after the label of the number. */
+static void add_given(Given *given, int number, const char *more, Stream *stream)
 {
     static const char *const standard[] = { "input", "output", "error" };
+    char *label = given->labels[given->count];
+
+    if (!stream || given->count == given->most)
+        return;
+    if (number < 3)
+        snprintf(label, sizeof(Label), "%s%s", standard[number], more);
+    else
+        snprintf(label, sizeof(Label), "%d%s", number, more);
+    given->list[given->count++] = (InheritedResource){ label, HANDLE(stream) };
+}
+
+/* All that belongs to this number. */
+static void give_number(Given *given, int number, Stream *stream)
+{
+    Stream *local[1 + LOCAL_MORE];
+
+    if (!descriptor_is_file(number) && local_hand_over(number, local)) {
+        add_given(given, number, "", local[0]);
+        for (int i = 0; i < LOCAL_MORE; i++)
+            add_given(given, number, local_labels[i], local[1 + i]);
+        return;
+    }
+    add_given(given, number, "", stream);
+    add_given(given, number, HELD_LABEL, descriptor_held(number));
+}
+
+/* Both are of malloc, also after an error; NULL if there is nothing. */
+static int list_given(Given *given)
+{
     Stream *stream;
     int most = 0;
 
-    *list = NULL;
-    *labels = NULL;
-    *count = 0;
+    *given = (Given){ 0 };
     if (descriptors_ask_all() < 0)
         return ENOMEM;
     for (int i = 0; (i = descriptor_next_given(i, &stream)) >= 0; i++)
-        most++;
+        most += 1 + LOCAL_MORE;
     if (most == 0)
         return 0;
-    *list = malloc((size_t)most * sizeof **list);
-    *labels = malloc((size_t)most * sizeof **labels);
-    if (!*list || !*labels)
+    given->most = most;
+    given->list = malloc((size_t)most * sizeof *given->list);
+    given->labels = malloc((size_t)most * sizeof *given->labels);
+    if (!given->list || !given->labels)
         return ENOMEM;
     /* Another thread may have opened or closed some meanwhile. */
-    for (int i = 0; *count < most && (i = descriptor_next_given(i, &stream)) >= 0; i++) {
-        char *label = (*labels)[*count];
-
-        if (i < 3)
-            strcpy(label, standard[i]);
-        else
-            snprintf(label, sizeof **labels, "%d", i);
-        (*list)[(*count)++] = (InheritedResource){ label, HANDLE(stream) };
-    }
+    for (int i = 0; (i = descriptor_next_given(i, &stream)) >= 0; i++)
+        give_number(given, i, stream);
     return 0;
 }
 
 /* ---- Starting ---- */
 
 /* number NULL: this program turns into it. */
-static Error launch(char *const *env, const ProgramFile *file, const InheritedResource *given, int count,
-                    int *number)
+static Error launch(char *const *env, const ProgramFile *file, const Given *given, int *number)
 {
     const ProcessDescription program = {
         .path = file->path,
         .args = file->args,
         .env = (const char **)env,
         .folder = b2h_program_folder(),
-        .resources = given,
-        .resource_count = count,
+        .resources = given->list,
+        .resource_count = given->count,
     };
 
     return number ? process_start(&program, number) : process_replace(&program);
@@ -144,30 +172,29 @@ static Error launch(char *const *env, const ProgramFile *file, const InheritedRe
 
 static int find_and_launch(const StartPlan *plan, int *number)
 {
-    InheritedResource *given = NULL;
-    Label *labels = NULL;
+    Given given = { 0 };
     char **made = NULL;
     ProgramFile file;
-    int count = 0, error = find_program_file(plan, &file);
+    int error = find_program_file(plan, &file);
 
     if (!error)
-        error = list_given(&given, &labels, &count);
+        error = list_given(&given);
     if (!error)
         error = inherit_variables(plan, &made);
     if (!error) {
         char *const *env = made ? made : plan->env;
-        Error e = launch(env, &file, given, count, number);
+        Error e = launch(env, &file, &given, number);
 
         if (e == ERROR_NOT_A_PROGRAM && plan->shell_for_text) {
             error = give_to_shell(&file);
             if (!error)
-                e = launch(env, &file, given, count, number);
+                e = launch(env, &file, &given, number);
         }
         if (!error)
             error = error_to_errno(e);
     }
-    free(given);
-    free(labels);
+    free(given.list);
+    free(given.labels);
     free(made);
     free_program_file(&file);
     return error;

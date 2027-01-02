@@ -32,9 +32,11 @@ static int open_folder(const char *path, int flags)
 
 static bool is_link(const char *path)
 {
-    B2hFileInfo info;
+    Thing *thing = find_thing(path, false);
+    const bool result = thing && thing->info.type == B2H_LINK;
 
-    return b2h_file_info(path, &info) == OK && info.type == B2H_LINK;
+    free(thing);
+    return result;
 }
 
 /* The marks that the permissions of a new file ask for. Not what most files have, which costs nothing. */
@@ -67,7 +69,10 @@ static int open_path(const char *path, int flags, mode_t mode)
     mode = mode_of_new(mode);
 
     const bool gets_marks = flags & O_CREAT && has_marks(mode) && !res2h_exists(full);
-    int number = descriptor_open(full, flags);
+
+    cancel_point_begin(); /* a named pipe waits for its other side */
+
+    const int number = (int)cancel_point_end(descriptor_open(full, flags));
 
     if (number < 0)
         return errno == EISDIR ? open_folder(full, flags) : -1;

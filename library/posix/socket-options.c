@@ -119,7 +119,7 @@ static int set_option(Socket *socket, const Option *option, const void *from)
     }
     memcpy(&number, from, sizeof number);
     if (option->kind == IS_KERNEL_FLAG) {
-        const bool value = number != 0, has_entry = socket->type == SOCK_STREAM &&
+        const bool value = number != 0, has_entry = socket->type == SOCK_STREAM && !socket->local &&
                                                     socket->state >= SOCKET_CONNECTING && socket_stream(socket);
 
         if (*(bool *)to != value && has_entry)
@@ -145,7 +145,9 @@ PUBLIC int setsockopt(int number, int level, int name, const void *from, socklen
 
     const Option *option = find_option(socket->type, level, name);
 
-    if (!option) {
+    if (socket->local && level != SOL_SOCKET) {
+        result = failed(EOPNOTSUPP);
+    } else if (!option) {
         result = failed(ENOPROTOOPT);
     } else if (size > INT_MAX || size < size_of(option->kind)) {
         result = failed(EINVAL);
@@ -169,7 +171,7 @@ static int take_error(Socket *socket)
 
     if (error)
         return error;
-    if (socket->type == SOCK_DGRAM) /* each call has told its own */
+    if (socket->type == SOCK_DGRAM || socket->local) /* each call has told its own */
         return 0;
     if (socket->state != SOCKET_CONNECTED || !stream || socket->error_told)
         return 0;
@@ -201,6 +203,7 @@ PUBLIC int getsockopt(int number, int level, int name, void *restrict to, sockle
         int number;
         struct timeval limit;
         struct linger linger;
+        struct ucred program;
     } value = { 0 };
     size_t has = sizeof(int);
     int error = 0;
@@ -214,6 +217,13 @@ PUBLIC int getsockopt(int number, int level, int name, void *restrict to, sockle
     __lock(socket->lock);
     if (*size > INT_MAX) {
         error = EINVAL;
+    } else if (socket->local && level != SOL_SOCKET) {
+        error = EOPNOTSUPP;
+    } else if (socket->local && name == SO_PEERCRED) {
+        has = sizeof value.program;
+        value.program = socket->state == SOCKET_CONNECTED
+                            ? (struct ucred){ .pid = socket->local->program, .uid = OWNER, .gid = OWNER }
+                            : (struct ucred){ .pid = 0, .uid = (uid_t)-1, .gid = (gid_t)-1 }; /* as in Linux */
     } else if (option) {
         const void *from = (const char *)&socket->options + option->offset;
 

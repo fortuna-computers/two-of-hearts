@@ -116,13 +116,13 @@ core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
 posix.1_NEEDS := core.1 base2h.1 res2h.1
 posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c library/shared/network-entry.c \
     $(addprefix library/base2h/,entry.c details.c date.c) \
-    $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c stat.c folder.c listing.c link.c \
+    $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c named-pipe.c own.c stat.c folder.c listing.c link.c \
         at.c date.c owner.c space.c pattern-classes.c users.c system.c limits.c log.c \
         start.c inherit.c script.c children.c foreground.c group.c wait.c spawn.c exec.c vfork.c shell.c \
         signal.c kill.c signal-wait.c terminal.c poll.c timer.c \
         thread-wait.c thread.c thread-attributes.c thread-keys.c mutex.c condition.c \
         read-write-lock.c barrier.c semaphore.c named-semaphore.c cancel.c thread-signal.c schedule.c c11-threads.c \
-        socket.c socket-tcp.c socket-udp.c socket-move.c socket-options.c socket-address.c \
+        socket.c socket-tcp.c socket-udp.c socket-local.c socket-move.c socket-options.c socket-address.c \
         network-names.c network-tables.c interfaces.c) \
     $(addprefix $(MUSL)/src/signal/,sigemptyset.c sigfillset.c sigaddset.c sigdelset.c sigismember.c sigisemptyset.c \
         sigorset.c sigandset.c sigrtmin.c sigrtmax.c siginterrupt.c) \

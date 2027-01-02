@@ -1,4 +1,5 @@
-/* posix.1: sockets of UDP, each a server in /net/udp/connections, with an address to send to after connect. */
+/* posix.1: sockets of UDP, each a server in /net/udp/connections, with an address to send to after connect. Receiving is
+ * also that of local sockets of messages (socket-local.c). */
 #include "sockets.h"
 
 #include <arpa/inet.h>
@@ -24,6 +25,8 @@ int udp_begin(Socket *socket)
 {
     if (socket->closed)
         return failed(EBADF);
+    if (socket->local)
+        return local_begin_messages(socket);
     if (socket->state != SOCKET_NEW)
         return 0;
     if (socket_start_server(socket, &(struct sockaddr_in){ .sin_family = AF_INET }) < 0)
@@ -156,10 +159,12 @@ ssize_t udp_send(Socket *socket, const void *from, size_t size, int flags, bool 
 {
     struct sockaddr_in to;
 
-    if (size > LARGEST)
-        return failed(EMSGSIZE);
     if (flags & MSG_OOB)
         return failed(EOPNOTSUPP);
+    if (socket->local)
+        return local_send_message(socket, from, size, tries_once || flags & MSG_DONTWAIT, address, address_size);
+    if (size > LARGEST)
+        return failed(EMSGSIZE);
     if (begin_send(socket, address, address_size, &to) < 0)
         return -1;
 
@@ -180,7 +185,7 @@ void udp_forget_message(Socket *socket)
 /* After connect only what comes from there counts. */
 static bool is_wanted(const Socket *socket, const struct sockaddr_in *sender)
 {
-    return socket->state != SOCKET_CONNECTED || is_same(sender, &socket->there);
+    return socket->local || socket->state != SOCKET_CONNECTED || is_same(sender, &socket->there);
 }
 
 /* Reads the next one, in memory of malloc. */
@@ -226,6 +231,8 @@ static Error look_for_message(Socket *socket)
         if (e != OK)
             return e;
         messages->has_message = true;
+        if (socket->local)
+            local_split_message(socket, messages->message, &messages->size);
         if (!is_wanted(socket, &messages->sender))
             udp_forget_message(socket);
     }
@@ -251,6 +258,11 @@ static ssize_t take_message(Socket *socket, void *to, size_t size, int flags, Be
     if (taken > 0)
         memcpy(to, messages->message, taken);
     *beside = (Beside){ .has_sender = true, .sender = messages->sender, .flags = taken < whole ? MSG_TRUNC : 0 };
+    if (socket->local) {
+        beside->is_local = true;
+        beside->has_sender = *socket->local->sender;
+        strcpy(beside->local_sender, socket->local->sender);
+    }
     if (!(flags & MSG_PEEK))
         udp_forget_message(socket);
     return (ssize_t)(flags & MSG_TRUNC ? whole : taken);

@@ -7,6 +7,7 @@ in parts: this page says what is there now.
 - [What there is](#what-there-is)
 - [Descriptors](#descriptors)
 - [Files and folders](#files-and-folders)
+- [Named pipes](#named-pipes)
 - [Finding and making names](#finding-and-making-names)
 - [The user and the system](#the-user-and-the-system)
 - [Starting programs](#starting-programs)
@@ -19,6 +20,7 @@ in parts: this page says what is there now.
 - [Threads](#threads)
 - [Sockets](#sockets)
 - [Messages: UDP](#messages-udp)
+- [Local sockets](#local-sockets)
 - [Names of the network](#names-of-the-network)
 - [Interfaces](#interfaces)
 - [The terminal](#the-terminal)
@@ -45,7 +47,8 @@ in parts: this page says what is there now.
 | `threads.h` | all of C11's, on the functions of `pthread.h`. Here and not in the C library |
 | `poll.h` | `poll`, `ppoll` |
 | `sys/select.h` | `select`, `pselect` |
-| `sys/socket.h` | [TCP and UDP over IPv4](#sockets): `socket`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `sendmsg`, `recvmsg`, `shutdown`, `getsockname`, `getpeername`, `getsockopt`, `setsockopt`, `sockatmark` |
+| `sys/socket.h` | [TCP and UDP over IPv4](#sockets), and [local sockets](#local-sockets): `socket`, `socketpair`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `sendmsg`, `recvmsg`, `shutdown`, `getsockname`, `getpeername`, `getsockopt`, `setsockopt`, `sockatmark` |
+| `sys/un.h` | the address of a local socket |
 | `arpa/inet.h`, `netinet/in.h` | all of them: `inet_pton`, `inet_ntop`, `inet_addr`, `inet_aton`, `inet_ntoa`, `htons` and the like |
 | `netdb.h` | [all of it](#names-of-the-network): `getaddrinfo`, `getnameinfo`, `gethostbyname`, `getservbyname`, `getprotobyname` and their companions. Of networks (`getnetbyname`) and in `gethostent` there is never anything |
 | `net/if.h`, `ifaddrs.h` | [all of it](#interfaces): `if_nametoindex`, `if_indextoname`, `if_nameindex`, `if_freenameindex`; `getifaddrs`, `freeifaddrs` |
@@ -55,7 +58,7 @@ in parts: this page says what is there now.
 | `spawn.h` | all of it |
 | `sys/wait.h` | `wait`, `waitpid`, `waitid`, `wait3`, `wait4` |
 | `stdio.h` | `popen`, `pclose`, `renameat`; the rest is in the C library |
-| `sys/stat.h` | `stat`, `lstat`, `fstat`, `fstatat`, `chmod`, `fchmod`, `lchmod`, `fchmodat`, `umask`, `mkdir`, `mkdirat`, `futimens`, `utimensat` |
+| `sys/stat.h` | `stat`, `lstat`, `fstat`, `fstatat`, `chmod`, `fchmod`, `lchmod`, `fchmodat`, `umask`, `mkdir`, `mkdirat`, `mkfifo`, `mkfifoat`, `mknod`, `mknodat`, `futimens`, `utimensat` |
 | `sys/time.h`, `utime.h` | `setitimer`, `getitimer`, only with `ITIMER_REAL`; `utimes`, `futimes`, `lutimes`, `futimesat`; `utime` |
 | `sys/statvfs.h`, `sys/statfs.h` | `statvfs`, `fstatvfs`; `statfs`, `fstatfs` |
 | `dirent.h` | `opendir`, `fdopendir`, `readdir`, `readdir_r`, `rewinddir`, `telldir`, `seekdir`, `closedir`, `dirfd`, `scandir`, `alphasort`, `versionsort` |
@@ -71,7 +74,7 @@ The headers are musl's, and have all of POSIX: a program that calls anything els
 which function is missing. What is standard C is in the [C library](c-library.md), and so are `tmpfile`, `tmpnam` and `tempnam`.
 `fnmatch` is in [`text.1`](c-library.md#regular-expressions). `wordexp` isn't there.
 
-On the Nano it takes 123 KB of a program's memory, and its file has 155 KB.
+On the Nano it takes 133 KB of a program's memory, and its file has 167 KB.
 
 ## Descriptors
 
@@ -102,8 +105,8 @@ What is done to a file by its path is done to [its folder](folder.md#a-folder-as
 
 | | |
 |---|---|
-| The type | file, database and block: a file. Folder. Link. A [socket](#sockets) (`S_IFSOCK`). A stream: a device (`S_IFCHR`). A pipe (`S_IFIFO`): a stream whose path leads to nothing any more |
-| Permissions | `0644`; `0755` for folders and what has the mark `executable`; without the three `w` with `read_only`; `0777` for a link and a socket; `0666` for a stream |
+| The type | file, database and block: a file. Folder. Link. A [socket](#sockets) (`S_IFSOCK`), and the path of a [local one](#local-sockets). A stream: a device (`S_IFCHR`). A pipe (`S_IFIFO`): a stream whose path leads to nothing any more, or [one with a name](#named-pipes) |
+| Permissions | `0644`; `0755` for folders and what has the mark `executable`; without the three `w` with `read_only`; `0777` for a link and a socket; `0666` for a stream and a pipe |
 | `st_ino`, `st_dev` | [`id` and `device`](folder.md#which-file-it-is). What has none, such as `/` and all in `/dev`: a number made from the full path, and 0 |
 | `st_uid`, `st_gid`, `st_nlink` | 1000, 1000 and 1, always |
 | `st_mtim`, `st_atim`, `st_ctim` | when it was changed, all three; 0 if not known |
@@ -146,6 +149,20 @@ On the Nano, of 100 files in one folder:
 | The names, with `lstat` of each, as `ls -l` does | 152 ms | 0.94 s |
 
 `stat` makes the kernel look for the name in the folder once, for all its values, and for each link once more.
+
+## Named pipes
+
+`mkfifo` creates a pipe in `/shared/pipes`, and at the path that the program gave a link to it. `mknod` does it too, with `S_IFIFO`; anything else is `EPERM`.
+
+- The functions of this library show the pipe itself, never a link: `stat`, `lstat` and `readdir` say `S_IFIFO`, and `readlink` is `EINVAL`. All may
+  read and write it, whatever permissions it got, and `chmod` changes nothing.
+- **`open`** waits until the other side opens it too. A signal or `pthread_cancel` ends the wait. With `O_NONBLOCK`, to read
+  it opens at once, and to write it is `ENXIO` if nobody reads.
+- **`O_RDWR`** doesn't wait, and then the program is both sides.
+- `unlink` removes the pipe with its name, and who has it open goes on. `rename` gives it another name.
+- **After a restart** the name is still there, if it is on a card, but leads nowhere: `open` is `ENOENT`. `unlink` it and make another.
+- **Our own programs** can use it by its path, as any stream. They don't wait in `open`: one that reads finds the end if nobody writes. And a program with
+  this library that opens it to write doesn't count them as readers.
 
 ## Finding and making names
 
@@ -512,14 +529,13 @@ Times:
 
 ## Sockets
 
-`socket` with `AF_INET` and `SOCK_STREAM` is TCP, and with `SOCK_DGRAM` [UDP](#messages-udp). Under it is an entry in [`/net/tcp/connections`](net.md#the-connections-that-there-are),
+`socket` with `AF_INET` and `SOCK_STREAM` is TCP, and with `SOCK_DGRAM` [UDP](#messages-udp). With `AF_UNIX` it is a [local one](#local-sockets). Under one of the network is an entry in [`/net/tcp/connections`](net.md#the-connections-that-there-are),
 which `bind`, `listen` or `connect` creates. `read`, `write`, `poll`, `dup2` and `close` take a socket as any number.
 
 | | |
 |---|---|
 | `AF_INET6` | `EAFNOSUPPORT` |
 | `SOCK_RAW` | `EPROTONOSUPPORT` |
-| `AF_UNIX` | not there yet: an error too |
 
 **A server.** `bind` creates it at once, so it says `EADDRINUSE`, and `getsockname` then knows the port, also after port 0.
 
@@ -594,6 +610,41 @@ call that needs it, with any free port. All that is said above holds too, but fo
 - Each takes 64 KB of the kernel's memory while it has a port, and is one of the 32 of the computer.
 
 The library keeps the streams to the last 4 addresses open, so the next message to one of them costs no open.
+
+## Local sockets
+
+`socket` with `AF_UNIX`, between programs of this computer that have this library. What is said of [the others](#sockets) holds too, but for what follows.
+
+| | |
+|---|---|
+| `SOCK_STREAM` | a connection |
+| `SOCK_DGRAM` | [messages](#messages-udp), each at most 8,192 bytes; more is `EMSGSIZE` |
+| `SOCK_SEQPACKET` | `EPROTONOSUPPORT` |
+
+**The path.** `bind` makes a name there, which `stat`, `lstat` and `readdir` show as a socket (`S_IFSOCK`). `open` of it is `ENXIO`.
+
+- It stays when the socket is closed, as in Unix. Then `bind` there is `EADDRINUSE` until somebody does `unlink`, and `connect` is `ECONNREFUSED`.
+- After `unlink` the server goes on with what it has, and nobody finds it any more.
+- A path without a name in it, which Linux chooses by itself or keeps apart from the files, is `EINVAL`.
+
+**A connection.**
+
+- `connect` doesn't wait for `accept`, and what is sent before it waits there. Only when too many wait for the server, some tens, `connect` waits
+  too; with `O_NONBLOCK` it is `EAGAIN`.
+- If the server ends before `accept`, the client reads the end.
+- `accept` passes over a client that has ended without closing. One that closed is still accepted, with what it had sent.
+- **`SO_PEERCRED`** gives the number of the other program, and 1000 for its user and its group. `getpeereid` isn't there, as musl's headers don't have it.
+- The options of TCP are `EOPNOTSUPP`.
+
+**`socketpair`** gives two that are connected, of either type, without a path.
+
+**Messages.** The reader gets the sender's path, which is empty if it has none. When nobody reads, sending waits for room: nothing is lost. If the other one has closed it is
+`ECONNREFUSED`. After `connect` the messages of others still come.
+
+**A child** gets any of them, also as 0 and 1, and then a program without this library can read and write a connection as a pipe. A server can be closed here
+and go on in the child. When this program ends, its path leads nowhere, though.
+
+On the Nano, 2 MB between two threads go at 8.1 MB/s. A byte there and another back take 0.7 ms, and `connect`, `accept` and closing both 14 ms.
 
 ## Names of the network
 
@@ -763,6 +814,20 @@ nothing of it.
 | A visitor that nobody accepts | is closed after 30 s | stays |
 | `accept` without a free number | closes the visitor | leaves it waiting |
 | `shutdown(SHUT_RD)` while another thread is in `recv` | it goes on waiting | it gets 0 |
+| A local server that ends before `accept` | the client reads the end | it gets `ECONNRESET` |
+| `bind` of a local socket without a path, or to one that begins with a zero byte | `EINVAL` | has a name that is no file |
+| `SOCK_SEQPACKET` | `EPROTONOSUPPORT` | works |
+| A local message of more than 8,192 bytes | `EMSGSIZE` | works, up to about 200 KB |
+| A local message to a socket that is connected to another | arrives | `EPERM` |
+| `getsockname` and `getpeername` of a local socket, in a child | no path | the path |
+| `SO_PEERCRED` in a child that got the client's side | 0 | the server's number |
+| A local server given to a child, after the parent ended | its path leads nowhere | goes on |
+| The permissions of a named pipe or of a local socket's path | `0666` and `0777`, always | kept, and count |
+| `mknod` of a file | `EPERM` | works |
+| A named pipe opened with `O_RDWR`, given to a new program | it can only read there. As 1 and 2 it can only write | it can do both |
+| What was left in a named pipe when all closed it | the next reader gets it | is gone |
+| `poll` of a named pipe opened with `O_NONBLOCK`, before anybody wrote | `POLLIN`, and then `read` gives 0 | nothing |
+| `remove` of a named pipe, and `rename` over one | its stream stays in `/shared/pipes` until a restart. `unlink` removes it | nothing stays |
 | A message of UDP to a port where nobody is | nobody is told | after `connect`, the next call is `ECONNREFUSED` |
 | Messages of others that came before `connect` | are thrown away | stay |
 | `connect` to `AF_UNSPEC` after `bind` to port 0 | the port stays | it goes |
@@ -843,6 +908,8 @@ nothing of it.
 | `library/posix/socket.c`, `sockets.h` | sockets: the record of each, `socket`, `bind`, `listen`, closing, and waiting |
 | `library/posix/socket-tcp.c`, `socket-move.c` | `connect`, `accept`, `shutdown`; sending and receiving, and `MSG_PEEK` |
 | `library/posix/socket-udp.c` | UDP: the port, the streams to the last addresses, and one message that was read ahead |
+| `library/posix/socket-local.c` | local sockets: their names, connections, messages and `socketpair`, and how a child gets them |
+| `library/posix/named-pipe.c` | `mkfifo`, and the wait in `open` |
 | `library/posix/network-names.c`, `network-tables.c`, `interfaces.c`, `network.h` | `getaddrinfo` and its companions; services and protocols; `net/if.h` and `ifaddrs.h` |
 | `library/posix/socket-options.c`, `socket-address.c` | options; addresses, to and from the kernel's texts |
 | `library/shared/network-entry.c` | an entry in `/net`: also compiled into `base2h.1`, hidden |
@@ -861,9 +928,31 @@ nothing of it.
 - Every function gives -1 and `errno`, which comes from the kernel's [`Error`](drivers.md#errors) by `error_to_errno`.
 - A new function has `PUBLIC` before it, and its name in `names.txt`. All else is hidden.
 
+**A named pipe** is a link to `/shared/pipes/<program>-<count>-<random>`, a pipe with two streams beside it:
+
+| | |
+|---|---|
+| `.readers` | a pipe in which nobody writes. Each reader has it open to write, so that a writer can ask who reads: the kernel tells only who writes |
+| `.arrivals` | a stream for everyone, where each that opens the pipe tells when it comes and when it goes on. Who waits for the other side waits here, and so also hears of one that came and left meanwhile |
+
+The random part is there so that a name on a card, after a restart, never leads to another program's pipe.
+
+**A local socket** is streams in the `/proc/N/shared` of the program that made them, which end with it:
+
+| | |
+|---|---|
+| `socket-server-<count>-<random>` | of messages: each `connect` sends one. The path of `bind` is a link to it. Its `.open` is a pipe that the server has open to write, so a client that waits sees it end |
+| `socket-messages-<count>-<random>` | of messages, for `SOCK_DGRAM`. Before the bytes of each is the sender's path, with a zero |
+| `socket-connection-<count>-<random>` | made by the client: `.to-server` and `.to-client` are pipes. `.beside-to-server` and `.beside-to-client` are of messages, for what will go beside the bytes (8.3.3.6) |
+
+- **The message of `connect`** is `1 <name of the connection> <the client's path>`. The 1 is its version. The path may be empty, or have spaces.
+- `accept` opens its sides and removes the names, by which the client knows that it was accepted.
+- **A child** gets the stream to read with the number as its label, such as `5`, and beside it `5.write`, `5.sent`, `5.received` and `5.other`: the server's `.open`, or
+  for messages the stream of `connect`. Of a named pipe, `5.held` is the reader's `.readers`. 1 and 2 have the stream to write first.
+
 ## Tests
 
-`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c`, `posix-terminal.c`, `posix-waits.c`, `posix-pthreads.c`, `posix-more-threads.c` and `posix-sockets.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
+`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c`, `posix-terminal.c`, `posix-waits.c`, `posix-pthreads.c`, `posix-more-threads.c`, `posix-sockets.c` and `posix-local.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
 
 1. When the tests are built, the same program is compiled for the PC's own Linux and its C library (`-DON_LINUX`), and run. It
    writes a line for each call, such as `close(4): -1 EBADF`, in a new folder of `/tmp`.
@@ -905,3 +994,5 @@ talks from the PC to `test/programs/posix-serve.c`, a small ported server.
 a pty, types in it and checks what comes, without Linux.
 
 `test/pc/library-names.sh` compares `names.txt` with what the library exports.
+
+`posix-local.c` also runs on a card in memory, looks for names left behind, and writes its speed in the log.

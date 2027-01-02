@@ -24,10 +24,12 @@ How it works: `doc/internals/c-library.md`.
 | `library/posix/thread.c`, `thread-attributes.c`, `thread-keys.c`, `mutex.c`, `condition.c`, `read-write-lock.c`, `barrier.c`, `cancel.c`, `thread-signal.c`, `schedule.c`, `thread-wait.c`, `threads.h` | In `posix.1`: `pthread.h` and `sched.h` |
 | `library/posix/semaphore.c`, `named-semaphore.c`, `semaphores.h`, `c11-threads.c` | In `posix.1`: `semaphore.h` and `threads.h` |
 | `library/posix/sockets.h`, `socket.c`, `socket-tcp.c`, `socket-udp.c`, `socket-move.c`, `socket-options.c`, `socket-address.c` | In `posix.1`: sockets of TCP and UDP |
+| `library/posix/socket-local.c`, `named-pipe.c` | In `posix.1`: local sockets and `socketpair`; `mkfifo` and the wait in `open` |
 | `library/posix/network.h`, `network-names.c`, `network-tables.c`, `interfaces.c` | In `posix.1`: `netdb.h`, `net/if.h` and `ifaddrs.h` |
 | `library/shared/network-entry.h`, `network-entry.c` | Also compiled into `base2h.1`: an entry in `/net/tcp/connections` or `/net/udp/connections` |
 | `third_party/musl/src/network/` | In `posix.1`: `inet_pton` and its companions, the order of bytes, and the older functions of names, which call ours |
 | `test/kernel/posix-sockets.c`, `test/programs/posix-sockets.c`, `posix-udp.c`, `posix-serve.c` | Sockets and names compared with Linux, with our own cases behind letters; and a server for `test/user/posix.py` |
+| `test/kernel/posix-local.c`, `test/programs/posix-local.c` | Local sockets and named pipes compared with Linux, and ours: names left behind, a card, the speed |
 | `test/kernel/posix-udp-fake.c` | `posix-udp.c` with a false network: names, interfaces, no room |
 | `library/base2h/entry.c`, `details.c`, `date.c` | Also compiled into `posix.1`: a thing in its folder, and its values |
 | `third_party/musl/src/legacy/`, `src/linux/`, `src/stat/`, `src/time/utime.c` | In `posix.1`: `utimes` and its companions, and `utmpx.h` |

@@ -47,6 +47,7 @@ __attribute__((visibility("hidden"))) void library_begin(void)
         .terminal_of = terminal_of,
         .reading = terminal_reading,
         .record_of = socket_of_stream,
+        .opened = special_opened,
     });
     inherit_take();
 }

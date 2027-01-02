@@ -1,4 +1,5 @@
 /* posix.1: creating and removing folders, and the current one. */
+#include "sockets.h"
 #include "start.h"
 
 #include <stdio.h>
@@ -53,6 +54,15 @@ static int find_type(const char *path, B2hFileType *type)
     return 0;
 }
 
+/* Of a special link, where it leads, which goes with it. */
+static void remove_special(const Thing *thing)
+{
+    if (thing->special == IS_NAMED_PIPE)
+        remove_pipe(thing->target);
+    else if (thing->special == IS_LOCAL_SOCKET)
+        local_remove(thing->target);
+}
+
 PUBLIC int rmdir(const char *path)
 {
     B2hFileType type;
@@ -72,13 +82,26 @@ PUBLIC int rmdir(const char *path)
 
 PUBLIC int unlink(const char *path)
 {
-    B2hFileType type;
+    char full[FOLDER_PATH_SIZE];
+    Thing *thing = full_path(path, full) < 0 ? NULL : find_thing(full, false); /* `full`: without the / at the end */
+    int result = -1;
 
-    if (find_type(path, &type) < 0)
+    if (!thing)
         return -1;
-    if (type == B2H_FOLDER)
-        return failed(EISDIR);
-    return must_be_folder(path) ? failed(ENOTDIR) : remove(path);
+    if (thing->info.type == B2H_FOLDER)
+        errno = EISDIR;
+    else if (must_be_folder(path))
+        errno = ENOTDIR;
+    else
+        result = remove(path);
+
+    const int error = errno;
+
+    if (result == 0)
+        remove_special(thing);
+    free(thing);
+    errno = error;
+    return result;
 }
 
 /* ---- The current folder ---- */

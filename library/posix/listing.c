@@ -96,6 +96,22 @@ static unsigned char type_of(const B2hFileInfo *item)
     }
 }
 
+/* Of a link its folder is asked once more: a named pipe and a local socket are links of ours. */
+static unsigned char type_of_link(const DIR *listing)
+{
+    char *paths = malloc(2 * FOLDER_PATH_SIZE), *target = paths + FOLDER_PATH_SIZE;
+    unsigned char type = DT_LNK;
+
+    if (paths && path_join(listing->path, listing->item.name, paths) == OK &&
+        b2h_link_target(paths, target, FOLDER_PATH_SIZE) == OK) {
+        const Special special = special_of_target(target);
+
+        type = special == IS_NAMED_PIPE ? DT_FIFO : special == IS_LOCAL_SOCKET ? DT_SOCK : DT_LNK;
+    }
+    free(paths);
+    return type;
+}
+
 static struct dirent *give(DIR *listing, const char *name, unsigned char type)
 {
     struct dirent *entry = &listing->entry;
@@ -124,7 +140,8 @@ PUBLIC struct dirent *readdir(DIR *listing)
             return NULL;
         }
         if (strlen(listing->item.name) < sizeof listing->entry.d_name)
-            return give(listing, listing->item.name, type_of(&listing->item));
+            return give(listing, listing->item.name,
+                        listing->item.type == B2H_LINK ? type_of_link(listing) : type_of(&listing->item));
         b2h_log("readdir: a name with more than 255 bytes was left out");
     }
 }

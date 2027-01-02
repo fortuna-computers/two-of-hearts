@@ -367,14 +367,15 @@ and so does the [POSIX library](posix.md): they are exported for it. After an er
 | `descriptor_flags`, `descriptor_add_flags` | how it was opened; later also `O_APPEND` and `O_CLOEXEC` |
 | `descriptor_set_flags` | the same, and also takes them off; `O_NONBLOCK` too |
 | `descriptor_stream`, `descriptor_folder` | its stream, or the path of its folder |
-| `descriptor_stream_to_write` | the same stream, but of `/dev/tty` opened for both, which are two, the one to write |
+| `descriptor_stream_to_write` | the same stream, but of `/dev/tty` and of a [named pipe](posix.md#named-pipes) opened for both, which are two, the one to write |
+| `descriptor_held` | another stream that is open as long as this one, for a new program: of a named pipe |
 | `descriptor_is_file` | whether it has an end and a position |
 | `descriptor_terminal` | which terminal it is, as the POSIX library says: for programs without it, none |
 | `descriptors_ask_all` | puts in the table all that the program was started with |
 | `descriptors_begin_copy`, `descriptors_end_copy` | between them, what this thread does is on a copy of the table, for [a new program](posix.md#starting-programs); other threads don't see it |
 | `descriptor_next` | goes through the open numbers |
 | `descriptor_next_given` | goes through the numbers that a new program gets |
-| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and when an interruption ends a read, a write or a sleep; how a thread that can be cancelled waits; which streams are terminals, and how to read there; which are sockets, of those that the program was started with |
+| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and when an interruption ends a read, a write or a sleep; how a thread that can be cancelled waits; which streams are terminals, and how to read there; which are sockets, of those that the program was started with; what else to do when something that isn't a file is opened |
 
 - **At most 1,024**, and the next one is `EMFILE`.
 - **0, 1 and 2** are asked of `base2h` when first used. One that wasn't given is `/dev/null`.

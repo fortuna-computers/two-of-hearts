@@ -25,6 +25,7 @@ static void free_socket(DescriptorRecord *record)
 
     free(socket->ahead);
     udp_forget_message(socket);
+    free(socket->local);
     free(socket);
 }
 
@@ -78,8 +79,16 @@ Stream *socket_stream(const Socket *socket)
     return __atomic_load_n(&socket->record.stream, __ATOMIC_ACQUIRE);
 }
 
+Stream *socket_writer(Socket *socket)
+{
+    return socket->local ? __atomic_load_n(&socket->local->writer, __ATOMIC_ACQUIRE) : socket_stream(socket);
+}
+
 void socket_drop_stream(Socket *socket)
 {
+    if (socket->local)
+        local_drop(socket);
+
     Stream *old = __atomic_exchange_n(&socket->record.stream, NULL, __ATOMIC_ACQ_REL);
 
     udp_close_answers(socket);
@@ -104,16 +113,22 @@ PUBLIC int socket(int domain, int type, int protocol)
     const int flags = type & (SOCK_NONBLOCK | SOCK_CLOEXEC);
 
     type &= ~flags;
-    if (domain != AF_INET)
+    if (domain != AF_INET && domain != AF_UNIX)
         return failed(EAFNOSUPPORT);
     if (type < SOCK_STREAM || type > SOCK_PACKET)
         return failed(EINVAL);
-    if ((type != SOCK_STREAM && type != SOCK_DGRAM) ||
-        (protocol != 0 && protocol != (type == SOCK_STREAM ? IPPROTO_TCP : IPPROTO_UDP)))
+
+    const int only = domain == AF_UNIX ? PF_UNIX : type == SOCK_STREAM ? IPPROTO_TCP : IPPROTO_UDP;
+
+    if ((type != SOCK_STREAM && type != SOCK_DGRAM) || (protocol != 0 && protocol != only))
         return failed(EPROTONOSUPPORT);
 
     Socket *socket = socket_make(type);
 
+    if (socket && domain == AF_UNIX && !local_make(socket)) {
+        socket_release(socket);
+        return -1;
+    }
     return socket ? socket_give_number(socket, flags) : -1;
 }
 
@@ -129,7 +144,7 @@ bool is_socket_path(const char *path)
 {
     char folder[NETWORK_PATH_SIZE];
 
-    return !*path || type_of_path(path, folder) != 0; /* "": a socket without a stream */
+    return !*path || local_kind(path) || type_of_path(path, folder) != 0; /* "": a socket without a stream */
 }
 
 /* What is known only by `settings`. Of UDP only a server becomes a socket, and its address of connect isn't known. */
@@ -158,15 +173,22 @@ static void fill_from_settings(Socket *socket)
     res2h_db_close(settings);
 }
 
-bool socket_of_stream(Stream *stream, DescriptorRecord **record)
+bool socket_of_stream(int number, Stream *stream, DescriptorRecord **record)
 {
-    char path[NETWORK_PATH_SIZE], folder[NETWORK_PATH_SIZE];
+    char path[LOCAL_NAME_SIZE], folder[NETWORK_PATH_SIZE];
     Res2hInfo info = { .path = path, .path_size = sizeof path };
 
     *record = NULL;
     /* A path that doesn't fit is an error, and none of these. */
     if (res2h_info(HANDLE(stream), &info) != OK)
         return true;
+    if (local_kind(path)) {
+        Socket *local = NULL;
+        const bool has_memory = local_take_over(number, stream, path, &local);
+
+        *record = local ? &local->record : NULL;
+        return has_memory;
+    }
 
     const int type = type_of_path(path, folder);
 
@@ -212,6 +234,24 @@ SocketLimit socket_limit(bool tries_once, const struct timeval *limit)
 uint32_t socket_limit_left(const SocketLimit *limit)
 {
     return limit->tries_once ? 0 : piece_of(limit->has_end ? &limit->until : NULL);
+}
+
+Error socket_wait(Socket *socket, Stream *stream, WaitFor wanted, const SocketLimit *limit)
+{
+    const uint32_t left = socket_limit_left(limit);
+
+    if (!socket->local || socket->type == SOCK_DGRAM)
+        return wait_for_stream(own_thread(), stream, wanted, left);
+    __lock(socket->lock);
+
+    Stream *const server = local_look(socket);
+
+    __unlock(socket->lock);
+
+    Wait waits[] = { { HANDLE(stream), wanted, false }, { HANDLE(server), WAIT_READ, false }, { 0 } };
+    const Error e = wait_for_streams(own_thread(), waits, server ? 2 : 1, left);
+
+    return server && e == ERROR_GONE ? OK : e; /* another thread has closed one of them */
 }
 
 /* One with a limit in time never goes on after the function of a signal, as in Linux. */
