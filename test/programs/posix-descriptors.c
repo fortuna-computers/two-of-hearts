@@ -592,7 +592,8 @@ static int given_child(const char *which)
     MUST(open("/dev/null", O_RDWR) == 8); /* 3 and 7 are there */
     MUST(read(3, text, 2) == 2 && memcmp(text, "ab", 2) == 0 && lseek(3, 0, SEEK_CUR) == 2);
     MUST(lseek(3, -9, SEEK_SET) == -1 && errno == EINVAL);
-    MUST(write(7, "back", 4) == 4 && fcntl(7, F_GETFD) == 0);
+    errno = ENOENT; /* a write that goes well leaves it, also the first one, which asks whether 7 is a socket */
+    MUST(write(7, "back", 4) == 4 && errno == ENOENT && fcntl(7, F_GETFD) == 0);
 
     /* Only the kernel knows for what each is open. */
     MUST(write(3, "x", 1) == -1 && errno == EBADF && read(7, text, 1) == -1 && errno == EBADF);

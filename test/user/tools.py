@@ -526,6 +526,7 @@ def test_smoke(computer):
     says(computer, "gzip letters; gunzip <letters.gz; tar -czf one.tgz letters.gz; rm letters.gz; tar -xzf one.tgz; gunzip letters.gz; cat letters", "b\\na\\nb\\na\\n")
     computer.write_file("/tmp/made", b"b\na\n")
     says(computer, "printf '%%!sort\\n%%p\\n' | vi -s -e made", "R0002 <made\na\nb\n")
+    says(computer, "ls none", "", 1, rb"ls: .*none: No such file or directory\n")
     says(computer, "[ a = a ]", "")
     says(computer, "[ a = b ]", "", 1)
     says(computer, "[ a = a", "", 2, rb"\[: no matching \]\n")

@@ -833,10 +833,19 @@ static Error write_stream(const Opened *opened, Stream *stream, const char *from
     }
 }
 
-/* Of a number that was looked at, in which case the record must be released. */
+/* Of a number that was looked at, in which case the record must be released. Having none is no error here, so errno
+ * stays: many programs look at it only after they have written the first words of their message. */
 static DescriptorRecord *record_of(int number, const Opened *opened, int *flags)
 {
-    return opened->record || opened->may_have_record ? descriptor_hold(number, flags) : NULL;
+    if (!opened->record && !opened->may_have_record)
+        return NULL;
+
+    const int before = errno;
+    DescriptorRecord *const record = descriptor_hold(number, flags);
+
+    if (!record)
+        errno = before;
+    return record;
 }
 
 ssize_t descriptor_read(int number, void *to, size_t size)
