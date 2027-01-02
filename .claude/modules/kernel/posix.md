@@ -485,6 +485,13 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `stat` and `access` find `/dev/tty`, since scripts ask for it.
   - `uname` has the name of `/net/settings`, and `syslog` writes in our log.
   - Not discussed (Claude, in the plans): `wordexp` is left out, since musl's needs `fork`; `select` doesn't change the time that it was given; `RLIMIT_AS` is `memory_limit`.
+- **2027-01-01, The rest of files, as built (8.3.2.3).** (Claude.)
+  - `posix.1` compiles in `entry.c`, `date.c` and `details.c` of `base2h`, hidden. Why: reading what a folder tells is written once, and `base2h.1` exports nothing more.
+  - `core.1` has `descriptor_next`. Why: `sync` also saves what has `O_CLOEXEC`, which `descriptor_next_given` leaves out.
+  - The mark `read_only` stays while a date is changed. Why: the kernel accepts it, in `/tmp` and on a card.
+  - With `UTIME_OMIT` for both dates not even the path counts, as in Linux.
+  - `pathconf` says 1024 for `_PC_PATH_MAX`. Why: it is the kernel's real limit, though musl's `PATH_MAX` is 4096.
+  - `statvfs` of a card whose lock is on has `ST_RDONLY`, as `/rom`.
 - **2027-01-01, `pthread_create` gives its thread the stack (8.3.3, 7.36).** (Andre, Claude's pick.) The library takes the stack from `malloc`, and the kernel's `thread_start` gets its address as one more argument. Why: on the Nano each further thread's stack took one of the program's 8 areas of memory protection, which `malloc` and `mmap` share, so with 4 threads `malloc` stopped at 960 KB, and a program that had used all 8 could start none. `pthread_attr_setstack` also needs it. The cost: a stack that overflows damages the program's own memory, where the processor stopped it at once; the library looks at a mark at its bottom, which can miss one. Only for `posix.1`: the threads of `base2h` keep the safer stacks. Rejected: as it was.
 - **2027-01-01, Local sockets: a stream of the server, and streams for each connection (8.3.3).** (Claude's pick, Andre agreed.) The server listens in a stream of messages in its own `/proc/N/shared`, with a link at the path asked for; the client makes the streams of the connection and sends their names there. Why: when the server ends its stream goes too, so the next client hears "refused", as in Unix; in `/shared` it would wait forever. Only programs with `posix.1` speak this. Open files go through one by `res_give` (7.32), in the giver's own `shared`, so that nothing stays behind.
 - **2027-01-01, The third slice of the POSIX library, from planning (8.3.3, 7.36, 7.37).** (Claude's picks, Andre agreed.)
