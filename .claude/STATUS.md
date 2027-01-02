@@ -40,7 +40,6 @@ Short on purpose: it is read at the start of every session. It says where the pr
 - In `library/base2h`, never ask for memory (`malloc`, `create_unnamed`) with `library_lock`, only with `memory_lock`: `waiting.h` says why (9.1.14).
 - `test/programs/posix-echo.c` and `posix-cat.c` are unused and wait for Andre to delete them, with their two lines in the `Makefile` (`reports/8.4.1.md`).
 - A new header in `library/c/adapted/`: build once with `CCACHE_RECACHE=1 make`, or `ccache` gives back the old objects.
-- **Every error of a ported tool ends with "Not a socket"** since 8.3.3.3: a small repair in `library/c/descriptors.c` (OPEN_QUESTIONS).
 
 ## By hand, for Andre
 On the board, with the OS. What is started with `run` and uses the keyboard or the screen needs `scripts/pc-link.py --nano do init stop` first:
