@@ -17,6 +17,7 @@ being built in parts: this page says what is there now, and [what is left](#what
 - [Time](#time)
 - [Locale](#locale)
 - [Random bytes and rounding](#random-bytes-and-rounding)
+- [`long double` and complex numbers](#long-double-and-complex-numbers)
 - [When the program is wrong](#when-the-program-is-wrong)
 - [Descriptors](#descriptors)
 - [Errors](#errors)
@@ -38,6 +39,7 @@ being built in parts: this page says what is there now, and [what is left](#what
 | `base2h.1` | `res2h.1` | [our own functions](../developer/b2h-folder.md), and the variables of `getenv` |
 | `core.1` | both | [files](#files), with `stdio.h`, [`printf`, `scanf` and `strtod`](#formats-and-decimals), [time](#time) and the [locale](#locale) |
 | `math.1` | `core.1`, `res2h.1` | [`math.h`](#mathematics), for `float` and `double` |
+| `rare-math.1` | `math.1`, `core.1`, `res2h.1` | [`long double` and `complex.h`](#long-double-and-complex-numbers) |
 | `text.1` | `core.1`, `res2h.1` | [regular expressions](#regular-expressions), [wide characters](#wide-characters) and [`iconv`](#character-sets) |
 | `posix.1` | `core.1`, `base2h.1`, `res2h.1` | [POSIX](posix.md), for ported programs |
 | `soundfiles.1` | `res2h.1` | [sound files](../developer/soundfiles.md) |
@@ -61,7 +63,8 @@ musl's `getenv`, `setenv`, `putenv`, `unsetenv`, `clearenv` and `environ` (`src/
 | `wctype.h` | In `text.1`, [all](#wide-characters) |
 | `regex.h`, `fnmatch.h` | In `text.1`, [all](#regular-expressions). `glob` and `wordexp` aren't there yet |
 | `iconv.h` | In `text.1`, [all](#character-sets) |
-| `math.h` | In `math.1`, [all for `float` and `double`](#mathematics), but for the five that `core.1` needs itself and has: `frexp`, `scalbn`, `fmod`, `copysign` and `fabs`. What takes or gives a `long double`, and `nexttoward`, isn't there yet |
+| `math.h` | In `math.1`, [all for `float` and `double`](#mathematics), but for the five that `core.1` needs itself and has: `frexp`, `scalbn`, `fmod`, `copysign` and `fabs`. What takes or gives a `long double`, and `nexttoward`, is in `rare-math.1`, [all](#long-double-and-complex-numbers) |
+| `complex.h` | In `rare-math.1`, [all](#long-double-and-complex-numbers) |
 | `stdio.h` | In `core.1`, all but `popen`, `pclose`, `renameat`, `ctermid` and `cuserid` |
 | `stdio_ext.h` | In `core.1`, all |
 | `time.h`, `sys/time.h` | In `core.1`, [all but](#time) `timer_create` and its companions, `getdate` and `clock_getcpuclockid`; of `sys/time.h` only `gettimeofday` |
@@ -74,7 +77,7 @@ All of musl's headers are there, so a program that calls anything else compiles,
 is missing.
 
 It takes 55 KB of a program's memory on the Nano, where its file has 70 KB, all with our own functions.
-`core.1` takes 59 KB, and its file has 72 KB. `math.1` takes 88 KB, and its file has 98 KB.
+`core.1` takes 59 KB, and its file has 72 KB. `math.1` takes 88 KB, and its file has 98 KB. `rare-math.1` takes 105 KB, and its file has 113 KB.
 `text.1` takes 65 KB, and its file has 74 KB, without [its tables](#the-tables). Each running program has its own copy.
 
 ## What is left
@@ -83,7 +86,6 @@ Of standard C, these functions aren't there yet:
 
 | | Comes with |
 |---|---|
-| `math.h` for `long double`, and `complex.h` | 8.2.6 |
 | `threads.h` | 8.3.3 |
 
 `signal`, `raise` and `system` are in the [POSIX library](posix.md). `test/pc/c17-functions.txt` has each of them by name. `stdatomic.h` isn't
@@ -310,6 +312,32 @@ any other, `setlocale` and `newlocale` give NULL. `strcoll` compares as `strcmp`
 - `fenv.h` is of the processor: on the Nano only `float` leaves marks, such as `FE_INEXACT`, and follows `fesetround`. `double` is
   made in software: it leaves no marks and always rounds to the nearest. In the emulator `double` does both.
 
+## `long double` and complex numbers
+
+`rare-math.1` has the functions of `math.h` for `long double`, which end in `l`, with `nexttoward`, and all of
+`complex.h`. A program names it before `math.1`. It takes about 105 KB of each program that uses it on the Nano, besides
+the 88 of `math.1`.
+
+- **A program that calculates with `long double` needs it on the Nano**, even for `a + b`: GCC calls a function for it.
+  The same goes for multiplying and dividing complex numbers of any kind. Without the library the linker says that
+  `__addtf3`, `__muldc3` or the like is missing.
+- **`long double` isn't the same everywhere**: 128 bits with 34 digits on the Nano and on AArch64, 80 bits with 19 digits
+  in the emulator on x86-64.
+- **How exact it is.** Adding, subtracting, multiplying, dividing, `fmal`, `fmodl`, `remainderl` and those that round
+  give the nearest number there is. For the others, as part of the result:
+
+| | 128 bits | 80 bits |
+|---|---|---|
+| `sqrtl`, `cbrtl`, `hypotl`, `sinl`, `cosl`, `tanl`, `asinl`, `acosl`, `atanl`, `atan2l`, `exp2l`, `exp10l` up to 16 | 1e-30 | 1e-17 |
+| `expl`, `expm1l`, `logl`, `log2l`, `log10l`, `log1pl`, `powl`, `sinhl`, `coshl`, `tanhl`, `asinhl`, `acoshl`, `atanhl`, `erfl`, `erfcl`, `tgammal`, `lgammal`, other `exp10l` | **1e-15, as `double`** | 1e-17 |
+| `cexpl`, `csqrtl`, `csinhl`, `ccoshl`, `ctanhl`, and `csinl`, `ccosl`, `ctanl` | 1e-14, as `double` | 1e-14, as `double` |
+
+- In the second row musl has nothing for 128 bits: it calls the function for `double`. So a number beyond `double`, such as
+  `expl(1000)`, is infinity on the Nano. The third row does that everywhere.
+- The other functions of complex `long double` use those of the first two rows.
+- It is slow: on the Nano adding takes 1 us, multiplying 3, `sqrtl` 5, dividing 36 and `sinl` 50.
+- Dividing always rounds to the nearest. The others follow `fesetround`, which is in `core.1`.
+
 ## When the program is wrong
 
 `assert` and `abort` are in `res2h.1`, so a program can use them without loading `core.1`.
@@ -388,13 +416,16 @@ The Nano's processor calculates with whole numbers of 32 bits and with `float`. 
 |---|---|---|
 | `float`, 32 bits | The processor | The processor |
 | `double`, and 64 bits | `res2h.1`, from LLVM's [compiler-rt](https://github.com/fortuna-computers/two-of-hearts/tree/master/third_party/compiler-rt) | The processor, or GCC's own library |
-| `long double`, 128 bits | Only to and from `double`, in `core.1`, from GCC's own library. The rest isn't there yet: the linker says so | The processor, or GCC's own library |
+| `long double`, 128 bits | `rare-math.1`, from GCC's own library, and the division is ours; to and from `double` in `core.1` | The processor, or GCC's own library |
+| Multiplying and dividing complex numbers | `rare-math.1`, from compiler-rt, and ours for `long double` | GCC's own library |
 
 - Any program or library that is linked with `res2h.1` can calculate with `double`. A division takes about 0.5 us on
   the Nano.
 - For `double`, GCC's own library isn't used on the Nano: its division reads a table at a fixed address, and a shared
   library can be anywhere. What is used of it for `long double` is hidden there, so the `Makefile` gives it other names
-  (`LONG_DOUBLE` in `library/files.mk`), and `library/c/long-double.c` exports it.
+  (`LONG_DOUBLE` and `LONG_DOUBLE_ARITHMETIC` in `library/files.mk`), and `library/c/long-double.c` and
+  `long-double-arithmetic.c` export it. Its division of `long double` reads a table too, so
+  `library/c/divide-long-double.c` has one that goes bit by bit.
 - `double` always rounds to the nearest, whatever rounding the processor has for `float`.
 - The results are those of the PC, to the last bit, also with infinities and the smallest numbers. A NaN may have
   other bits.
@@ -453,7 +484,7 @@ library, and a program has its own, in `start.c`.
 | `third_party/micromod/` | The MOD player, unchanged, with a `README.md`; `library/soundfiles/mod.c` includes it |
 | `third_party/libxm/` | The XM player, unchanged, with a `README.md`; `library/soundfiles/libxm-*.c` include its files |
 | `third_party/libvterm/` | The codes of a terminal, with one change, and a `README.md`; `library/terminal/` uses it |
-| `third_party/compiler-rt/` | What GCC calls for `double` and 64 bits, unchanged, with a `README.md` |
+| `third_party/compiler-rt/` | What GCC calls for `double`, 64 bits and complex numbers, unchanged, with a `README.md` |
 | `library/files.mk` | The libraries of `/rom/lib`, the files that each is made of (for both platforms, and for one processor only), and the other libraries that it needs |
 
 ## Building
@@ -522,6 +553,10 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/kernel/c-math.c`, on both, starts `c-math.c`, which compares each function of `math.1` with about 40 numbers that
   `c-math.py` writes: mostly what Python and the PC's C library calculate. Each result that is too far is in the log, and
   then how long some functions take.
+- `test/kernel/c-rare-math.c`, on both, starts `c-rare-math.c` for `rare-math.1`. `c-rare-math.py` writes what it compares
+  with: 500 divisions of 128 bits and 50 other calculations, to the last bit, from exact fractions; five values of each
+  function of `long double`, from series with 120 digits; and five of each complex one, from Python's `cmath`. The Nano's
+  division is also compiled into this program in the emulator, so it is tested there on any processor.
 - `test/kernel/c-text.c`, on both, starts `c-text.c`: about 80 regular expressions and 27 patterns for `fnmatch`, with what the PC's C
   library finds written beside them; wide characters in memory and files; and `iconv`. `c-text.py` writes what Python makes of a text in
   each character set, and a sum of every pair of bytes of the Asian ones, which the program also uses to see that nothing is
@@ -563,7 +598,7 @@ objects: build once with `CCACHE_RECACHE=1 make`.
 - `test/nano/terminal-speed.c`, on the board: its memory and how fast text goes through it, in the log, with
   `test/programs/terminal-speed.c`.
 - `test/pc/library-names.sh`: what our libraries export is what their headers declare, `core.1` has all of
-  `stdio.h` but a list of what comes later, and `math.1` and `core.1` have all of `math.h` but `long double`, each function once; and the same of the headers of `text.1`. A new library is one more line there.
+  `stdio.h` but a list of what comes later, and `core.1`, `math.1` and `rare-math.1` have all of `math.h` and `complex.h`, each function once; and the same of the headers of `text.1`. A new library is one more line there.
 - `test/pc/c-library-names.sh`: each function of standard C is in one library, or in the list of what comes later,
   `test/pc/c17-functions.txt`.
 - `test/pc/c-library.sh`: no call to Linux, the libraries in the image, and a program without its library.

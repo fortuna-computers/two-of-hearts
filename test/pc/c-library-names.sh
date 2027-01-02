@@ -2,7 +2,7 @@
 # The C library has all the functions of standard C17 that test/pc/c17-functions.txt says are there, each in one of its
 # libraries only, and none of those that it leaves for later.
 # BUILD is the folder with the compiled libraries.
-libraries='res2h.1 base2h.1 core.1 math.1 text.1' # of the C library: a new one goes here too
+libraries='res2h.1 base2h.1 core.1 math.1 rare-math.1 text.1' # of the C library: a new one goes here too
 list=test/pc/c17-functions.txt
 failed=0
 

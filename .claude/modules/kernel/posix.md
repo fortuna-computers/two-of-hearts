@@ -35,13 +35,15 @@ How it works: `doc/internals/c-library.md`.
 | `library/c/adapted/iconv.c`, `library/c/iconv-tables.h`, `iconv-tables.c`, `scripts/make-iconv-tables.c` | `iconv`, which maps its Asian tables, and what makes their files |
 | `test/pc/c17-functions.txt`, `c-library-names.sh` | The functions of standard C, and which task brings those that are left |
 | `library/c/long-double.c` | On the Nano: `long double` to `double` and back, from GCC's library |
+| `library/c/long-double-arithmetic.c`, `divide-long-double.c`, `complex-long-double.c` | In `rare-math.1`, on the Nano: what GCC calls for `long double` and complex numbers |
+| `third_party/musl/src/complex/`, `RARE_MATH` in `library/files.mk`, `library/c/adapted/catanl.c` | `rare-math.1`: unchanged, but for `catanl`, which musl rounds to `float` |
 | `library/c/adapted/vfprintf.c`, `vfscanf.c`, `floatscan.c`, `floatscan.h`, `strtod.c` | `printf`, `scanf` and `strtod`, in `double` |
 | `library/c/remove.c`, `rename.c`, `names.h`, `names.c` | `remove` and `rename`, done to the folder, and the mark `read_only` |
 | `third_party/musl/src/stdio/`, `library/c/adapted/` | `FILE`: unchanged what doesn't touch a descriptor or a lock |
 | `library/c/adapted/` | Also musl's files that we changed: `exit.c`, `_Exit.c`, `features.h` (`hidden` does nothing), `locale_impl.h` (always UTF-8), `glue.h` and `malloc.c` (`mallocng` on our pages), `riscv32/` (`setjmp` with registers of 32 bits) |
 | `library/shared/gate.h`, `gate.c`, `calls.h`, `mark.c` | Compiled into each library: `library_entry`, the way into the kernel, its calls as functions, and the mark |
 | `Makefile`, "The libraries of /rom/lib" | The rules for both platforms; `LIBRARIES_<name>` says which test programs use them |
-| `test/programs/c-strings.c`, `c-ends.c`, `c-calculations.c`, `c-memory.c`, `c-descriptors.c`, `c-files.c`, `c-answer.c`, `c-children.h`, `c-arithmetic.c` and its table `c-arithmetic.py`, `c-math.c` and its table `c-math.py`, `test/kernel/c-math.c`, `c-text.c` and its table `c-text.py`, `test/kernel/c-text.c`, `test/kernel/c-library.c`, `test/pc/c-pages.c`, `test/user/c-library.py`, `test/pc/c-library.sh` | The tests |
+| `test/programs/c-strings.c`, `c-ends.c`, `c-calculations.c`, `c-memory.c`, `c-descriptors.c`, `c-files.c`, `c-answer.c`, `c-children.h`, `c-arithmetic.c` and its table `c-arithmetic.py`, `c-math.c` and its table `c-math.py`, `test/kernel/c-math.c`, `c-rare-math.c` and its table `c-rare-math.py`, `test/kernel/c-rare-math.c`, `c-text.c` and its table `c-text.py`, `test/kernel/c-text.c`, `test/kernel/c-library.c`, `test/pc/c-pages.c`, `test/user/c-library.py`, `test/pc/c-library.sh` | The tests |
 
 ## The check (2026-12-22)
 

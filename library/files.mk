@@ -3,7 +3,7 @@
 # How they are built: doc/internals/c-library.md.
 
 # NAME_NEEDS: the other libraries that it calls, which come before it here.
-LIBRARY_NAMES := res2h.1 base2h.1 core.1 math.1 text.1 posix.1 soundfiles.1
+LIBRARY_NAMES := res2h.1 base2h.1 core.1 math.1 rare-math.1 text.1 posix.1 soundfiles.1
 
 MUSL := third_party/musl
 COMPILER_RT := third_party/compiler-rt
@@ -131,7 +131,7 @@ posix.1_FILES_aarch64 := library/posix/vfork-aarch64.S $(MUSL)/src/signal/aarch6
 core.1_FILES_riscv32 := library/c/long-double.c $(MUSL)/src/fenv/riscv32/fenv.S
 # What long-double.c exports: these files of Espressif's libgcc.a, whose own names can't leave a library.
 LONG_DOUBLE := extenddftf2 trunctfdf2
-# The marks and the rounding of the processor (fenv.h), which math.1 looks at.
+# The marks and the rounding of the processor (fenv.h), which math.1 and rare-math.1 look at.
 core.1_FILES_x86_64  := $(MUSL)/src/fenv/x86_64/fenv.s
 core.1_FILES_aarch64 := $(MUSL)/src/fenv/aarch64/fenv.s
 
@@ -155,14 +155,42 @@ MATH := __cos.c __cosdf.c __expo2.c __expo2f.c __fpclassify.c __fpclassifyf.c __
         scalbf.c scalbln.c scalblnf.c scalbnf.c signgam.c significand.c significandf.c sin.c sincos.c \
         sincosf.c sinf.c sinh.c sinhf.c sqrt.c sqrt_data.c sqrtf.c tan.c tanf.c tanh.c tanhf.c tgamma.c \
         tgammaf.c trunc.c truncf.c
-# $(call math-files,PROCESSOR,NAMES): all of MATH, these from the processor's folder.
-math-files = $(addprefix $(MUSL)/src/math/$(1)/,$(2)) $(addprefix $(MUSL)/src/math/,$(filter-out $(2),$(MATH)))
-math.1_FILES_riscv32 := $(call math-files,riscv32,copysignf.c fabsf.c fmaf.c fmaxf.c fminf.c sqrtf.c)
-math.1_FILES_x86_64  := $(call math-files,x86_64,fabsf.c llrint.c llrintf.c lrint.c lrintf.c sqrt.c sqrtf.c)
+# $(call math-files,PROCESSOR,NAMES,ALL): the files ALL, but these from the processor's folder, as C or as assembly.
+math-files = $(addprefix $(MUSL)/src/math/$(1)/,$(2)) $(addprefix $(MUSL)/src/math/,$(filter-out $(2:.s=.c),$(3)))
+math.1_FILES_riscv32 := $(call math-files,riscv32,copysignf.c fabsf.c fmaf.c fmaxf.c fminf.c sqrtf.c,$(MATH))
+math.1_FILES_x86_64  := $(call math-files,x86_64,fabsf.c llrint.c llrintf.c lrint.c lrintf.c sqrt.c sqrtf.c,$(MATH))
 math.1_FILES_aarch64 := $(call math-files,aarch64,ceil.c ceilf.c fabsf.c floor.c floorf.c \
         fma.c fmaf.c fmax.c fmaxf.c fmin.c fminf.c llrint.c llrintf.c llround.c llroundf.c lrint.c lrintf.c \
         lround.c lroundf.c nearbyint.c nearbyintf.c rint.c rintf.c round.c roundf.c sqrt.c sqrtf.c trunc.c \
-        truncf.c)
+        truncf.c,$(MATH))
+
+# What has to do with long double in math.h, and complex.h. Nothing else needs them, so most programs don't load them.
+rare-math.1_NEEDS := math.1 core.1 res2h.1
+rare-math.1_FILES := $(LIBRARY_SHARED) library/c/adapted/catanl.c \
+    $(addprefix $(MUSL)/src/complex/,__cexp.c __cexpf.c cabs.c cabsf.c cabsl.c cacos.c cacosf.c cacosh.c \
+        cacoshf.c cacoshl.c cacosl.c carg.c cargf.c cargl.c casin.c casinf.c casinh.c casinhf.c casinhl.c \
+        casinl.c catan.c catanf.c catanh.c catanhf.c catanhl.c ccos.c ccosf.c ccosh.c ccoshf.c ccoshl.c \
+        ccosl.c cexp.c cexpf.c cexpl.c cimag.c cimagf.c cimagl.c clog.c clogf.c clogl.c conj.c conjf.c conjl.c \
+        cpow.c cpowf.c cpowl.c cproj.c cprojf.c cprojl.c creal.c crealf.c creall.c csin.c csinf.c csinh.c \
+        csinhf.c csinhl.c csinl.c csqrt.c csqrtf.c csqrtl.c ctan.c ctanf.c ctanh.c ctanhf.c ctanhl.c ctanl.c)
+RARE_MATH := __cosl.c __fpclassifyl.c __invtrigl.c __math_invalidl.c __polevll.c __rem_pio2l.c __signbitl.c \
+        __sinl.c __tanl.c acoshl.c acosl.c asinhl.c asinl.c atan2l.c atanhl.c atanl.c cbrtl.c ceill.c \
+        copysignl.c coshl.c cosl.c erfl.c exp10l.c exp2l.c expl.c expm1l.c fabsl.c fdiml.c floorl.c fmal.c \
+        fmaxl.c fminl.c fmodl.c frexpl.c hypotl.c ilogbl.c ldexpl.c lgammal.c llrintl.c llroundl.c log10l.c \
+        log1pl.c log2l.c logbl.c logl.c lrintl.c lroundl.c modfl.c nanl.c nearbyintl.c nextafterl.c nexttoward.c \
+        nexttowardf.c nexttowardl.c powl.c remainderl.c remquol.c rintl.c roundl.c scalblnl.c scalbnl.c \
+        sincosl.c sinhl.c sinl.c sqrtl.c tanhl.c tanl.c tgammal.c truncl.c
+rare-math.1_FILES_x86_64  := $(call math-files,x86_64,__invtrigl.s acosl.s asinl.s atan2l.s atanl.s ceill.s \
+        exp2l.s expl.s expm1l.s fabsl.c floorl.s fmodl.c llrintl.c log10l.s log1pl.s log2l.s logl.s lrintl.c \
+        remainderl.c remquol.c rintl.c sqrtl.c truncl.s,$(RARE_MATH))
+rare-math.1_FILES_aarch64 := $(call math-files,aarch64,,$(RARE_MATH))
+# For the Nano also what GCC calls to calculate with long double, which has 128 bits there, and with complex numbers.
+rare-math.1_FILES_riscv32 := $(call math-files,riscv32,,$(RARE_MATH)) \
+    $(addprefix library/c/,long-double-arithmetic.c divide-long-double.c complex-long-double.c) \
+    $(addprefix $(COMPILER_RT)/,muldc3.c divdc3.c mulsc3.c divsc3.c)
+# What long-double-arithmetic.c exports, from libgcc.a. Its division, divtf3, can't be in a shared library.
+LONG_DOUBLE_ARITHMETIC := addtf3 subtf3 multf3 eqtf2 getf2 letf2 unordtf2 extendsftf2 trunctfsf2 fixtfsi fixunstfsi \
+    fixtfdi fixunstfdi floatsitf floatunsitf floatditf floatunditf
 
 # Regular expressions, wide characters and iconv.
 text.1_NEEDS := core.1 res2h.1

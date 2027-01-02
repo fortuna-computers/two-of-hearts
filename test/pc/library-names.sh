@@ -77,13 +77,15 @@ for name in $later; do
     exported '' "$BUILD/lib/core.1" | grep -qxF "$name" && fail "core.1 has $name now: take it out of the list"
 done
 
-# All of math.h, each in only one of core.1 and math.1, but for long double, which comes later (8.2.6).
-different=$(diff <(grep -vE '__inline|define|nexttoward|^\s' third_party/musl/include/math.h |
-    grep -oP '^(int|float|double|long|long long|void)\s+\K\w+(?=\()' | grep -vP '(?<!cei)l$' | sort -u) \
-    <({ exported '' "$BUILD/lib/math.1"; exported '' "$BUILD/lib/core.1"; } | sort -u) | grep '^<')
-[ -z "$different" ] || fail "core.1 and math.1 lack of math.h: $different"
-different=$(comm -12 <(exported '' "$BUILD/lib/math.1") <(exported '' "$BUILD/lib/core.1") | grep -vxF library_entry)
-[ -z "$different" ] || fail "in both core.1 and math.1: $different"
+# All of math.h and complex.h, each in only one of core.1, math.1 and rare-math.1.
+different=$(diff <({ grep -vE '__inline|define|^\s' third_party/musl/include/math.h |
+    grep -oP '^(int|float|double|long|long long|long double|void)\s+\K\w+(?=\()'
+    grep -oP '^(double|float|long double)( complex)? \K\w+(?=\()' third_party/musl/include/complex.h; } | sort -u) \
+    <(for library in core.1 math.1 rare-math.1; do exported '' "$BUILD/lib/$library"; done | sort -u) | grep '^<')
+[ -z "$different" ] || fail "core.1, math.1 and rare-math.1 lack of math.h and complex.h: $different"
+different=$(for library in core.1 math.1 rare-math.1; do exported '' "$BUILD/lib/$library"; done | sort | uniq -d |
+    grep -vxF library_entry)
+[ -z "$different" ] || fail "in more than one of core.1, math.1 and rare-math.1: $different"
 
 # All of regex.h, fnmatch.h, iconv.h and wctype.h in text.1.
 for header in regex fnmatch iconv wctype; do

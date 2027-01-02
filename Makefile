@@ -169,6 +169,7 @@ LIBRARIES_posix-system   := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-echo     := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-cat      := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_sh-typing      := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_c-rare-math    := rare-math.1 math.1 core.1 base2h.1 res2h.1
 LIBRARIES_library-res2h  := res2h.1
 LIBRARIES_library-paths  := res2h.1
 LIBRARIES_try-res2h      := res2h.1
@@ -245,7 +246,7 @@ $(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.
 $(BUILD)/test/programs/soundfiles-xm-math.o $(NANO)/programs/soundfiles-xm-math.o: C_PROGRAM_CFLAGS += -fno-math-errno
 
 # What these compare with, such as: test/programs/c-arithmetic.py writes c-arithmetic.h.
-C_TABLES := c-arithmetic c-printf c-decimals c-math c-time c-text
+C_TABLES := c-arithmetic c-printf c-decimals c-math c-rare-math c-time c-text
 $(C_TABLES:%=$(BUILD)/test/%.h): $(BUILD)/test/%.h: test/programs/%.py
 	@mkdir -p $(@D)
 	python3 $< > $@
@@ -752,13 +753,15 @@ $(call all-library-rules,$(NANO),riscv32,$(NANO_PROGRAM_CC),$(NANO_PROGRAM_LDFLA
 
 $(call all-rom-program-rules,$(NANO),riscv32,$(NANO_PROGRAM_CC),$(NANO_PROGRAM_LDFLAGS))
 
-# The functions of GCC's library that core.1 has for long double. There they are hidden, so each is under another name
-# here, which library/c/long-double.c calls.
+# The functions of GCC's library that core.1 and rare-math.1 have for long double. There they are hidden, so each is
+# under another name here, which library/c/long-double.c and long-double-arithmetic.c call. Three files have a second
+# name for the same function.
 $(NANO)/lib/core.1: $(LONG_DOUBLE:%=$(NANO)/lib/objects/libgcc/%.o)
+$(NANO)/lib/rare-math.1: $(LONG_DOUBLE_ARITHMETIC:%=$(NANO)/lib/objects/libgcc/%.o)
 $(NANO)/lib/objects/libgcc/%.o: Makefile library/files.mk
 	@mkdir -p $(@D)
 	riscv32-esp-elf-ar p "$$($(NANO_PROGRAM_CC) -print-libgcc-file-name)" $*.o > $(@D)/$*.hidden
-	riscv32-esp-elf-objcopy --redefine-sym __$*=libgcc__$* $(@D)/$*.hidden $@
+	riscv32-esp-elf-objcopy $(foreach name,$* netf2 gttf2 lttf2,--redefine-sym __$(name)=libgcc__$(name)) $(@D)/$*.hidden $@
 
 # Another make, so that IDF is loaded once for all of them.
 .PHONY: nano-programs nano-libraries nano-rom-programs

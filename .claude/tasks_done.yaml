@@ -1398,3 +1398,11 @@
   title: "`sh`, the shell of Ace of Clubs, ported, for the programs that call one: the first program on the POSIX library"
   parent: "11"
   done: 2027-01-01
+- id: "8.2.6"
+  title: "`rare-math.1`: `long double` and complex numbers"
+  parent: "8.2"
+  done: 2027-01-01
+- id: "8.2"
+  title: The standard C library for programs (`printf`, `malloc`, `strlen`, `qsort`, ...)
+  parent: "8"
+  done: 2027-01-01

@@ -3,11 +3,11 @@
 # From annex B of N1570 (C11): C17 added no function. Left out: annex K, the macros, and stdatomic.h, which is the
 # compiler's.
 
-complex.h 8.2.6: cacos cacosf cacosl casin casinf casinl catan catanf catanl ccos ccosf ccosl csin csinf csinl ctan
-complex.h 8.2.6: ctanf ctanl cacosh cacoshf cacoshl casinh casinhf casinhl catanh catanhf catanhl ccosh ccoshf ccoshl
-complex.h 8.2.6: csinh csinhf csinhl ctanh ctanhf ctanhl cexp cexpf cexpl clog clogf clogl cabs cabsf cabsl cpow cpowf
-complex.h 8.2.6: cpowl csqrt csqrtf csqrtl carg cargf cargl cimag cimagf cimagl conj conjf conjl cproj cprojf cprojl
-complex.h 8.2.6: creal crealf creall
+complex.h here: cacos cacosf cacosl casin casinf casinl catan catanf catanl ccos ccosf ccosl csin csinf csinl ctan
+complex.h here: ctanf ctanl cacosh cacoshf cacoshl casinh casinhf casinhl catanh catanhf catanhl ccosh ccoshf ccoshl
+complex.h here: csinh csinhf csinhl ctanh ctanhf ctanhl cexp cexpf cexpl clog clogf clogl cabs cabsf cabsl cpow cpowf
+complex.h here: cpowl csqrt csqrtf csqrtl carg cargf cargl cimag cimagf cimagl conj conjf conjl cproj cprojf cprojl
+complex.h here: creal crealf creall
 ctype.h here: isalnum isalpha isblank iscntrl isdigit isgraph islower isprint ispunct isspace isupper isxdigit tolower
 ctype.h here: toupper
 fenv.h here: feclearexcept fegetexceptflag feraiseexcept fesetexceptflag fetestexcept fegetround fesetround fegetenv
@@ -22,10 +22,10 @@ math.h here: cbrtf fabsf hypot hypotf pow powf sqrt sqrtf erf erff erfc erfcf lg
 math.h here: ceilf floor floorf nearbyint nearbyintf rint rintf lrint lrintf llrint llrintf round roundf lround
 math.h here: lroundf llround llroundf trunc truncf fmodf remainder remainderf remquo remquof copysignf nan nanf
 math.h here: nextafter nextafterf fdim fdimf fmax fmaxf fmin fminf fma fmaf
-math.h 8.2.6: acosl asinl atanl atan2l cosl sinl tanl acoshl asinhl atanhl coshl sinhl tanhl expl exp2l expm1l frexpl
-math.h 8.2.6: ilogbl ldexpl logl log10l log1pl log2l logbl modfl scalbnl scalblnl cbrtl fabsl hypotl powl sqrtl erfl
-math.h 8.2.6: erfcl lgammal tgammal ceill floorl nearbyintl rintl lrintl llrintl roundl lroundl llroundl truncl fmodl
-math.h 8.2.6: remainderl remquol copysignl nanl nextafterl nexttoward nexttowardf nexttowardl fdiml fmaxl fminl fmal
+math.h here: acosl asinl atanl atan2l cosl sinl tanl acoshl asinhl atanhl coshl sinhl tanhl expl exp2l expm1l frexpl
+math.h here: ilogbl ldexpl logl log10l log1pl log2l logbl modfl scalbnl scalblnl cbrtl fabsl hypotl powl sqrtl erfl
+math.h here: erfcl lgammal tgammal ceill floorl nearbyintl rintl lrintl llrintl roundl lroundl llroundl truncl fmodl
+math.h here: remainderl remquol copysignl nanl nextafterl nexttoward nexttowardf nexttowardl fdiml fmaxl fminl fmal
 math.h here: frexp scalbn fabs fmod copysign
 setjmp.h here: setjmp longjmp
 signal.h 8.3: signal raise
