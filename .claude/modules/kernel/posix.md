@@ -578,3 +578,9 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `send` before a connection is `ENOTCONN`, where Linux gives `EPIPE`. Why: POSIX says so, and a program sees its mistake.
   - Without a free number, `accept` closes the visitor. Why: the kernel has handed it over already, and it can't go back in the queue.
   - A socket without an entry isn't handed to a child. Why: there is no stream to give.
+- **2027-01-02, How UDP and the names of the network are built (8.3.3.4).** (Claude, by the plan.)
+  - Each message goes first to memory of the library, and then to the program. Why: MSG_PEEK, `poll`, cutting and throwing away strangers' messages are then one way, for one copy more.
+  - `poll` says that a UDP socket can send, unless its last message had no room. Why: the kernel tells of room only on the stream to one address.
+  - The port of `bind` stays when `connect` is undone, also one that the kernel chose. Linux drops that one. Why: a program that called `bind` counts on its port.
+  - Interfaces have fixed numbers, `ethernet` 1 and `wifi` 2, and there is none for 127.0.0.1. Why: a number then never changes, and the kernel has only these two.
+  - `ENOBUFS`, and not `ENOMEM`, when the driver has no memory to send. Why: ported programs know it, and try again.
