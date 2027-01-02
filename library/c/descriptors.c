@@ -734,7 +734,7 @@ off_t descriptor_move(int number, off_t distance, int whence)
 
 /* ---- What it is ---- */
 
-Stream *descriptor_stream(int number)
+static Stream *stream_of(int number, bool to_write)
 {
     Opened opened;
 
@@ -742,7 +742,17 @@ Stream *descriptor_stream(int number)
         return NULL;
     if (opened.folder)
         errno = EISDIR;
-    return opened.stream;
+    return to_write && opened.to_write ? opened.to_write : opened.stream;
+}
+
+Stream *descriptor_stream(int number)
+{
+    return stream_of(number, false);
+}
+
+Stream *descriptor_stream_to_write(int number)
+{
+    return stream_of(number, true);
 }
 
 bool descriptor_folder(int number, char *path, size_t size)

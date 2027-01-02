@@ -370,6 +370,7 @@ and so does the [POSIX library](posix.md): they are exported for it. After an er
 | `descriptor_flags`, `descriptor_add_flags` | how it was opened; later also `O_APPEND` and `O_CLOEXEC` |
 | `descriptor_set_flags` | the same, and also takes them off; `O_NONBLOCK` too |
 | `descriptor_stream`, `descriptor_folder` | its stream, or the path of its folder |
+| `descriptor_stream_to_write` | the same stream, but of `/dev/tty` opened for both, which are two, the one to write |
 | `descriptor_is_file` | whether it has an end and a position |
 | `descriptor_terminal` | which terminal it is, as the POSIX library says: for programs without it, none |
 | `descriptors_ask_all` | puts in the table all that the program was started with |

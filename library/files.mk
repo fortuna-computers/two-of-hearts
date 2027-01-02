@@ -119,7 +119,7 @@ posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
     $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c stat.c folder.c listing.c link.c \
         at.c date.c owner.c space.c pattern-classes.c users.c system.c limits.c log.c \
         start.c inherit.c script.c children.c foreground.c group.c wait.c spawn.c exec.c vfork.c shell.c \
-        signal.c kill.c signal-wait.c terminal.c) \
+        signal.c kill.c signal-wait.c terminal.c poll.c timer.c) \
     $(addprefix $(MUSL)/src/signal/,sigemptyset.c sigfillset.c sigaddset.c sigdelset.c sigismember.c sigisemptyset.c \
         sigorset.c sigandset.c sigrtmin.c sigrtmax.c siginterrupt.c) \
     $(addprefix $(MUSL)/src/misc/,getopt.c getopt_long.c getsubopt.c basename.c dirname.c get_current_dir_name.c) \

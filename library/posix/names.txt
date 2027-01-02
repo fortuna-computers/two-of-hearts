@@ -11,6 +11,7 @@ __syscall_ret
 __xpg_basename
 _exit
 access
+alarm
 alphasort
 basename
 cfgetispeed
@@ -85,6 +86,7 @@ getgrouplist
 getgroups
 gethostid
 gethostname
+getitimer
 getloadavg
 getlogin
 getlogin_r
@@ -154,6 +156,7 @@ pause
 pclose
 pipe
 pipe2
+poll
 popen
 posix_close
 posix_fadvise
@@ -181,7 +184,9 @@ posix_spawnattr_setschedpolicy
 posix_spawnattr_setsigdefault
 posix_spawnattr_setsigmask
 posix_spawnp
+ppoll
 pread
+pselect
 psignal
 pututline
 pututxline
@@ -199,12 +204,14 @@ rewinddir
 rmdir
 scandir
 seekdir
+select
 setegid
 seteuid
 setgid
 setgrent
 setgroups
 sethostname
+setitimer
 setlogmask
 setpgid
 setpriority
@@ -265,6 +272,7 @@ times
 truncate
 ttyname
 ttyname_r
+ualarm
 umask
 uname
 unlink

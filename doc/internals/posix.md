@@ -14,6 +14,8 @@ in parts: this page says what is there now.
 - [Groups](#groups)
 - [Signals](#signals)
 - [Ctrl-C](#ctrl-c)
+- [Waiting for several](#waiting-for-several)
+- [Alarms](#alarms)
 - [The terminal](#the-terminal)
 - [A program that uses it](#a-program-that-uses-it)
 - [What differs from Linux](#what-differs-from-linux)
@@ -25,13 +27,15 @@ in parts: this page says what is there now.
 | Header | |
 |---|---|
 | `fcntl.h` | `open`, `openat`, `creat`, `fcntl`, `posix_fadvise`, `posix_fallocate` |
-| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `pread`, `pwrite`, `fsync`, `fdatasync`, `sync`, `syncfs`, `posix_close`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `eaccess`, `euidaccess`, `faccessat`, `truncate`, `unlink`, `unlinkat`, `rmdir`, `link`, `linkat`, `symlink`, `symlinkat`, `readlink`, `readlinkat`, `chown`, `fchown`, `lchown`, `fchownat`, `pathconf`, `fpathconf`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `fexecve`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid`, `pause`; `isatty`, `ttyname`, `ttyname_r`, `ctermid`, `tcgetpgrp`, `tcsetpgrp`; `getuid`, `setuid` and all their companions, `getgroups`, `getlogin`, `getlogin_r`, `issetugid`; `gethostname`, `sethostname`, `getdomainname`, `gethostid`, `sysconf`, `confstr`, `getpagesize`, `getdtablesize`, `nice` |
+| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `pread`, `pwrite`, `fsync`, `fdatasync`, `sync`, `syncfs`, `posix_close`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `eaccess`, `euidaccess`, `faccessat`, `truncate`, `unlink`, `unlinkat`, `rmdir`, `link`, `linkat`, `symlink`, `symlinkat`, `readlink`, `readlinkat`, `chown`, `fchown`, `lchown`, `fchownat`, `pathconf`, `fpathconf`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `fexecve`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid`, `pause`, `alarm`, `ualarm`; `isatty`, `ttyname`, `ttyname_r`, `ctermid`, `tcgetpgrp`, `tcsetpgrp`; `getuid`, `setuid` and all their companions, `getgroups`, `getlogin`, `getlogin_r`, `issetugid`; `gethostname`, `sethostname`, `getdomainname`, `gethostid`, `sysconf`, `confstr`, `getpagesize`, `getdtablesize`, `nice` |
 | `pwd.h`, `grp.h` | all but the functions on a `FILE` |
 | `utmpx.h`, `utmp.h` | all of it, but nobody is ever there |
 | `sys/utsname.h` | `uname` |
 | `sys/resource.h`, `sys/times.h` | `getpriority`, `setpriority`, `getrlimit`, `setrlimit`, `getrusage`; `times` |
 | `syslog.h` | all of it |
 | `signal.h` | all but `sigqueue`, `pthread_sigmask`, `pthread_kill`, `psiginfo`, and the old `sighold`, `sigignore`, `sigpause`, `sigrelse`, `sigset` and `bsd_signal` |
+| `poll.h` | `poll`, `ppoll` |
+| `sys/select.h` | `select`, `pselect` |
 | `termios.h` | all of it |
 | `sys/ioctl.h` | `ioctl`, only for [terminals](#the-terminal) |
 | `setjmp.h` | `sigsetjmp`, `siglongjmp`; the rest is in the C library |
@@ -39,7 +43,7 @@ in parts: this page says what is there now.
 | `sys/wait.h` | `wait`, `waitpid`, `waitid`, `wait3`, `wait4` |
 | `stdio.h` | `popen`, `pclose`, `renameat`; the rest is in the C library |
 | `sys/stat.h` | `stat`, `lstat`, `fstat`, `fstatat`, `chmod`, `fchmod`, `lchmod`, `fchmodat`, `umask`, `mkdir`, `mkdirat`, `futimens`, `utimensat` |
-| `sys/time.h`, `utime.h` | `utimes`, `futimes`, `lutimes`, `futimesat`; `utime` |
+| `sys/time.h`, `utime.h` | `setitimer`, `getitimer`, only with `ITIMER_REAL`; `utimes`, `futimes`, `lutimes`, `futimesat`; `utime` |
 | `sys/statvfs.h`, `sys/statfs.h` | `statvfs`, `fstatvfs`; `statfs`, `fstatfs` |
 | `dirent.h` | `opendir`, `fdopendir`, `readdir`, `readdir_r`, `rewinddir`, `telldir`, `seekdir`, `closedir`, `dirfd`, `scandir`, `alphasort`, `versionsort` |
 | `glob.h` | `glob`, `globfree` |
@@ -54,7 +58,7 @@ The headers are musl's, and have all of POSIX: a program that calls anything els
 which function is missing. What is standard C is in the [C library](c-library.md), and so are `tmpfile`, `tmpnam` and `tempnam`.
 `fnmatch` is in [`text.1`](c-library.md#regular-expressions). `wordexp` isn't there.
 
-On the Nano it takes 73 KB of a program's memory, and its file has 91 KB.
+On the Nano it takes 78 KB of a program's memory, and its file has 97 KB.
 
 ## Descriptors
 
@@ -308,6 +312,7 @@ another it is `EINVAL`. From then on:
 | "stop" from another program | `SIGTERM` |
 | "continue" | `SIGCONT` |
 | a child ended, was paused or goes on | `SIGCHLD` |
+| `resized` from the kernel: the [terminal](pty.md#settings) has a new size | `SIGWINCH` |
 | any other text | nothing |
 
 **Without a function** `SIGCHLD`, `SIGCONT`, `SIGURG` and `SIGWINCH` do nothing; `SIGSTOP`, `SIGTSTP`, `SIGTTIN` and `SIGTTOU`
@@ -361,6 +366,40 @@ added too.
 
 - The list has room for 16. One that doesn't fit runs all the same, with a line in the log.
 - For a moment after its start a child isn't there yet.
+
+## Waiting for several
+
+`poll`, `ppoll`, `select` and `pselect` are one wait of the kernel, [`res_wait`](calls.md#call-36-res_wait), which says only whether
+a read or a write would go on without waiting. `select` is made of `poll`.
+
+- **Always ready**, to read and to write: a file and a folder. Then nothing waits.
+- **A terminal** is ready to read when a [`read`](#reading-keys) would give something: with `ICANON`, a whole line. `/dev/tty`
+  opened for both is asked on both sides.
+- **At most 64 sides** that can wait: reading and writing the same number are two. More is `EINVAL`. `select` takes numbers up to 1023.
+- **The end of a pipe** is `POLLIN`, and then `read` gives 0. A pipe that nobody reads is `POLLOUT`, and then a write is `EPIPE`.
+  `POLLHUP`, `POLLERR` and `POLLPRI` never come, and in the third set of `select` nothing is ever ready.
+- **A signal whose function runs** ends the wait with `EINTR`, also with `SA_RESTART`. One that is ignored or blocked doesn't, and the
+  time goes on.
+- **With a mask**, `ppoll` and `pselect` look again every 50 ms, so no signal that it lets through is missed. Without one, a signal
+  that comes between the program's last look and the wait doesn't end it, as in Linux.
+- `select` doesn't change the time that it was given.
+
+On the Nano `poll` of a pipe that is ready takes 81 us, 216 with a time limit, for which the clock is read twice, and
+`select` 89.
+
+## Alarms
+
+`alarm`, `ualarm` and `setitimer` share one timer, which sends `SIGALRM`. The kernel has none for programs, so the first
+one that is set starts a thread, which stays and sleeps until the time. It takes one of the program's
+[areas of memory](nano.md#memory-protection), as any thread.
+
+- The program listens to [signals](#signals) from then on. So the first time must be in the main thread: `EINVAL` otherwise.
+- If no thread can start, `setitimer` is `ENOMEM`. `alarm` can't tell an error, so the log does.
+- An interval doesn't drift. Ends that pass while the last one wasn't sent yet are lost.
+- After `exec` there is no alarm. In the lines of [`vfork`'s child](#starting-programs) `setitimer` is `EINVAL`, and `alarm` does nothing, with
+  a line in the log: this program's stays as it is.
+
+On the Nano setting one takes 0.29 ms.
 
 ## The terminal
 
@@ -493,7 +532,14 @@ nothing of it.
 | `IXON`, `IGNCR`, `VINTR`, `VEOF` and all else in `termios` that isn't [above](#the-terminal) | changes nothing: Ctrl-S, Ctrl-Z and Ctrl-\\ are keys like the others | works |
 | `TCSAFLUSH`, `tcflush`, with `ICANON` | a line that isn't finished stays, unless `ICANON` changes | goes too |
 | A program behind that reads from the terminal, or changes it | does so | is paused, by `SIGTTIN` or `SIGTTOU` |
-| A new size of the terminal | no `SIGWINCH` yet (8.3.2) | `SIGWINCH` |
+| `poll` at the end of a pipe | `POLLIN`, or nothing if it wasn't asked for | `POLLHUP`, always |
+| `poll` of a pipe that nobody reads | `POLLOUT` | `POLLERR` too |
+| `poll` of a device, for what it wasn't opened for | never ready | ready |
+| `poll` of a number handed over as 3 or more, for what it can't do | ready, and then `EBADF` | never ready |
+| More than 64 that can wait, in `poll` or `select` | `EINVAL` | work |
+| The time given to `select` | stays | what is left of it |
+| An alarm after `exec` | gone | stays |
+| `ITIMER_VIRTUAL`, `ITIMER_PROF` | `EINVAL` | work |
 | `ws_xpixel`, `ws_ypixel` | 0 | kept |
 | A size of 0 | `EINVAL` | accepted |
 | `tcsetpgrp` with a group that isn't there | `EPERM`; 0 is `EINVAL` | `ESRCH` |
@@ -525,6 +571,8 @@ nothing of it.
 | `library/posix/vfork.c`, `vfork-*.S` | `vfork`, and its jump for each processor |
 | `library/posix/children.c`, `wait.c`, `group.c`, `foreground.c` | what is known of each child; waiting; groups; the terminal's list |
 | `library/posix/signal.c`, `kill.c`, `signal-wait.c`, `signals.h` | what each signal does, and the mask; sending; `pause`, `sigwait` and the jumps |
+| `library/posix/poll.c` | `poll` and `select`: one wait for each side of each number |
+| `library/posix/timer.c` | `alarm` and `setitimer`: the thread, which a byte in a pipe wakes when the time changes |
 | `library/posix/terminal.c`, `terminal.h` | which numbers are terminals, `termios`, the size, `ioctl`. The group in front is in `foreground.c` |
 | `library/posix/own.c` | the program's numbers and its end |
 | `library/posix/posix.h` | for these files only |
@@ -541,7 +589,7 @@ nothing of it.
 
 ## Tests
 
-`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c` and `posix-terminal.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
+`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c`, `posix-terminal.c` and `posix-waits.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
 
 1. When the tests are built, the same program is compiled for the PC's own Linux and its C library (`-DON_LINUX`), and run. It
    writes a line for each call, such as `close(4): -1 EBADF`, in a new folder of `/tmp`.

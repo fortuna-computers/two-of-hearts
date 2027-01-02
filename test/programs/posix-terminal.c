@@ -1,6 +1,6 @@
 /* The terminal in posix.1, compared with Linux (posix-compare.h). It asks the other side of the terminal to type, with
  * "\1type 6162\2", or with "later" in place of "type" to do it after 0.3 s, and to change its size, with
- * "\1size 100 30\2": posix-terminal.py on Linux, and on our system test/kernel/posix-terminal.c, which starts it from
+ * "\1size 100 30\2", or "resize" to do that after 0.3 s: posix-terminal.py on Linux, and on our system test/kernel/posix-terminal.c, which starts it from
  * /tmp. With a letter: what only we have. */
 #ifndef ON_LINUX
 #include "posix-terminal-linux.h"
@@ -10,6 +10,7 @@
 #include "posix-children.h"
 
 #include <limits.h>
+#include <poll.h>
 #include <sys/ioctl.h>
 #include <termios.h>
 #include <time.h>
@@ -373,6 +374,98 @@ static void sizes(void)
     CALL(tcsetwinsize(tty, &size));
 }
 
+/* ---- Waiting ---- */
+
+static volatile sig_atomic_t new_sizes;
+
+static void count_size(int number)
+{
+    (void)number;
+    new_sizes = new_sizes + 1;
+}
+
+static const char *size_text(void)
+{
+    static char text[40];
+    struct winsize size;
+
+    MUST(tcgetwinsize(tty, &size) == 0);
+    snprintf(text, sizeof text, "%d x %d", size.ws_col, size.ws_row);
+    return text;
+}
+
+/* What the terminal has now, without waiting. */
+static const char *poll_now(int number)
+{
+    static char text[40];
+    struct pollfd one = { .fd = number, .events = POLLIN | POLLOUT };
+    const int result = poll(&one, 1, 0);
+
+    snprintf(text, sizeof text, "%d%s%s", result, one.revents & POLLIN ? " in" : "", one.revents & POLLOUT ? " out" : "");
+    return text;
+}
+
+static void waits(void)
+{
+    struct pollfd one = { .fd = tty, .events = POLLIN };
+    const int writes = open("/dev/tty", O_WRONLY);
+    char byte;
+
+    SAY("nothing typed: %s", poll_now(tty));
+    SAY("only to write: %s", poll_now(writes));
+    MUST(close(writes) == 0);
+    ask(tty, "later 61"); /* without Enter it is no line yet */
+    CALL(poll(&one, 1, 600));
+    type("b\r");
+    CALL(poll(&one, 1, 5000));
+    SAY("a line: %s", poll_now(tty));
+    SAY("%s", read_text(20));
+    SAY("and then: %s", poll_now(tty));
+    set_keys(1, 0);
+    ask(tty, "later 63");
+    CALL(poll(&one, 1, -1));
+    SAY("a key: %s", poll_now(tty));
+    SAY("%s", read_text(20));
+
+    MUST(signal(SIGWINCH, count_size) == SIG_DFL);
+    new_sizes = 0;
+    ask(tty, "resize 101 31");
+    CALL(poll(&one, 1, -1));
+    SAY("in poll: %d, %s", (int)new_sizes, size_text());
+    sigaction(SIGWINCH, &(struct sigaction){ .sa_handler = count_size }, NULL); /* or read would go on */
+    ask(tty, "resize 102 32");
+    SAY("in read: %s", read_text(20));
+    SAY("%d, %s", (int)new_sizes, size_text());
+    ask(tty, "resize 103 33");
+    for (const int64_t begin = now_ms(); new_sizes < 3;)
+        MUST(now_ms() - begin < 10000);
+    SAY("while it calculates: %s", size_text());
+    ask(tty, "size 103 33");
+    CALL(poll(&one, 1, 200));
+    SAY("the same size: %d", (int)new_sizes);
+
+    /* As vi waits: a key, and a new size right after it. That one may come between the look at new_sizes and the wait,
+     * which then doesn't end, in Linux too: so each wait is short. */
+    ask(tty, "later 78");
+    ask(tty, "size 80 24");
+    const int64_t begin = now_ms();
+
+    for (int keys_seen = 0; keys_seen < 1 || new_sizes < 4;) {
+        const int result = poll(&one, 1, 500);
+
+        MUST(now_ms() - begin < 10000 && (result >= 0 || errno == EINTR));
+        if (result == 1)
+            MUST(read(tty, &byte, 1) == 1 && byte == 'x' && ++keys_seen == 1);
+    }
+    SAY("a key and a size: %d, %s", (int)new_sizes, size_text());
+    signal(SIGWINCH, SIG_DFL);
+    ask(tty, "resize 90 25"); /* without a function it ends nothing */
+    CALL(poll(&one, 1, 600));
+    SAY("without a function: %d, %s", (int)new_sizes, size_text());
+    ask(tty, "size 80 24");
+    put_back();
+}
+
 /* ---- Ctrl-C and groups ---- */
 
 static volatile sig_atomic_t interrupts;
@@ -524,6 +617,7 @@ static int compare(void)
     keys();
     limits();
     sizes();
+    waits();
     interrupt();
     groups();
     handed_over();
@@ -696,6 +790,33 @@ static int ask_key(void)
     return 0;
 }
 
+/* For test/user/posix.py: says the size at the start and at each new one, until a key. */
+static int follow_size(void)
+{
+    struct pollfd one = { .fd = 0, .events = POLLIN };
+    struct termios before, t;
+    int said_sizes = -1;
+
+    tty = 0;
+    signal(SIGWINCH, count_size);
+    if (tcgetattr(0, &before) < 0)
+        return 2;
+    t = before;
+    t.c_lflag &= ~(tcflag_t)(ICANON | ECHO);
+    if (tcsetattr(0, TCSAFLUSH, &t) < 0)
+        return 3;
+    do {
+        while (said_sizes != new_sizes) {
+            said_sizes = new_sizes;
+            printf("size %s\n", size_text());
+            fflush(stdout);
+        }
+    } while (poll(&one, 1, -1) < 0 && errno == EINTR);
+    tcsetattr(0, TCSAFLUSH, &before);
+    printf("bye\n");
+    return 0;
+}
+
 static int64_t time_reads(int count)
 {
     const int64_t begin = now_ms();
@@ -745,6 +866,7 @@ int main(int argument_count, char **args)
         switch (args[1][0]) {
         case 'o': return ours();
         case 'k': return ask_key();
+        case 'w': return follow_size();
         case 's': return system(args[2]); /* for test/user/sh.py */
         default: return times();
         }

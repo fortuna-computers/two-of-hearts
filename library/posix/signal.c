@@ -350,10 +350,12 @@ static int signal_of(const B2hSignal *message)
     case B2H_SIGNAL_CHILD_CONTINUED: return wishes.actions[SIGCHLD].flags & SA_NOCLDSTOP ? 0 : SIGCHLD;
     case B2H_SIGNAL_OTHER: break;
     }
+    if (message->sender == 0 && strcmp(message->text, "resized") == 0) /* the terminal */
+        return SIGWINCH;
     number = signal_from_name(message->text);
     if (number == SIGKILL || number == SIGSTOP) /* `kill` never sends these as text */
         return 0;
-    if (number && signal_default(number) == SIGNAL_ENDS)
+    if (number && signal_default(number) == SIGNAL_ENDS && message->sender != getpid()) /* the timer sends no "stop" */
         announce(message->sender);
     return number;
 }

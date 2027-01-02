@@ -58,6 +58,9 @@ int descriptor_set_flags(int number, int flags);
 /* NULL, and errno: not open, or a folder (EISDIR). Of /dev/tty, opened for both, the one to read. */
 Stream *descriptor_stream(int number);
 
+/* The same, but of /dev/tty, opened for both, the one to write. */
+Stream *descriptor_stream_to_write(int number);
+
 /* Its full path. false, and errno: not open, ENOTDIR: not a folder, ERANGE: it doesn't fit in size. */
 bool descriptor_folder(int number, char *path, size_t size);
 

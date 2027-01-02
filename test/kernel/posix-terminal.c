@@ -44,7 +44,7 @@ static void wait_ms(unsigned ms)
         thread_sleep((uint32_t)((end - now + 999) / 1000));
 }
 
-/* "type 6162", "later 6162" or "size 100 30". */
+/* "type 6162", "later 6162", "size 100 30" or "resize 100 30", which is later too. */
 static void obey(const char *request)
 {
     char keys[100];
@@ -52,7 +52,9 @@ static void obey(const char *request)
     int columns, rows;
     unsigned byte;
 
-    if (sscanf(request, "size %d %d", &columns, &rows) == 2) {
+    if (sscanf(request, "size %d %d", &columns, &rows) == 2 || sscanf(request, "resize %d %d", &columns, &rows) == 2) {
+        if (*request == 'r')
+            wait_ms(300);
         set_size(columns, rows);
         return;
     }

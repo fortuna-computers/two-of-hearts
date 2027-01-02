@@ -1434,3 +1434,11 @@
   title: "`posix.1`: users, `uname`, priorities, and what a child inherits"
   parent: "8.3.2"
   done: 2027-01-02
+- id: "8.3.2.6"
+  title: "`posix.1`: `poll`, `select`, `alarm` and `SIGWINCH`"
+  parent: "8.3.2"
+  done: 2027-01-02
+- id: "8.3.2"
+  title: "`posix.1`: what the coreutils and vi need: the rest of files and folders, the users, `poll`"
+  parent: "8.3"
+  done: 2027-01-02

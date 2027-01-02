@@ -1,6 +1,6 @@
 """Runs a program of Linux in a new terminal of 80 x 24, and does what the program asks there, as
 test/kernel/posix-terminal.c does on our system: "\\1type 6162\\2" types these bytes, "later" in its place does it after
-0.3 s, and "\\1size 100 30\\2" changes the size. The program keeps this script's output as its own, and the result is the
+0.3 s, and "\\1size 100 30\\2" changes the size, or "resize" after 0.3 s. The program keeps this script's output as its own, and the result is the
 program's. What else it writes in the terminal goes to the error output."""
 import fcntl
 import os
@@ -18,7 +18,7 @@ def set_size(terminal, columns, rows):
 
 def obey(terminal, request):
     what, *values = request.decode().split()
-    if what == "later":
+    if what in ("later", "resize"):
         time.sleep(0.3)
     if what in ("type", "later"):
         os.write(terminal, bytes.fromhex(values[0]))

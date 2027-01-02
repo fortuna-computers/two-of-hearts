@@ -27,6 +27,20 @@ def test_one_key(computer):
         t.wait_line("")
 
 
+def test_new_size(computer):
+    """It waits for a key, and hears of each new size meanwhile."""
+    computer.write_file(ASKS, program_file("posix-terminal"))
+    with shell.terminal(computer) as t:
+        t.type(f"{ASKS} w\r")
+        t.wait("size 80 x 24\r\n")
+        t.resize(100, 30)
+        t.wait("size 100 x 30\r\n")
+        t.resize(90, 20)
+        t.wait("size 90 x 20\r\n")
+        t.type("x")
+        t.wait("bye\r\n")
+
+
 def test_ctrl_c(computer):
     computer.write_file(ASKS, program_file("posix-terminal"))
     with shell.terminal(computer) as t:
