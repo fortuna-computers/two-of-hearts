@@ -2,12 +2,10 @@
 #ifndef BASE2H_ADDRESS_H
 #define BASE2H_ADDRESS_H
 
+#include "network-entry.h" /* write_number */
 #include "network.h"
 
 #define ADDRESS_TEXT_SIZE 264 /* of the longest: a name of 253 characters and its port, or a little more */
-
-/* The digits, and a final zero, which is where it returns. */
-char *write_number(char *to, unsigned number);
 
 /* False: NULL, empty, too long, or with a "/", which would lead to another path. The kernel checks the rest. */
 bool address_to_text(const char *address, uint16_t port, char text[ADDRESS_TEXT_SIZE]);

@@ -2,13 +2,11 @@
 #include "network.h"
 
 #include <stdlib.h>
-#include <string.h>
 
 #include "address.h"
+#include "connection.h"
 #include "network-entry.h"
 #include "waiting.h"
-
-#define MESSAGE_SIZE 128 /* "10.0.0.5:53124 /net/tcp/connections/7" */
 
 struct B2hServer {
     Stream *data;
@@ -17,21 +15,19 @@ struct B2hServer {
 Error b2h_network_serve(const char *address, uint16_t port, B2hServer **server)
 {
     char from[ADDRESS_TEXT_SIZE], folder[NETWORK_PATH_SIZE];
-    DbValue value = { .type = DB_INT, .integer = port };
 
     *server = NULL;
     /* Port 0 would be any free one, and no function tells which. */
     if (port == 0 || (address && !address_to_text(address, port, from)))
         return ERROR_BAD_REQUEST;
-    if (address)
-        value = (DbValue){ .type = DB_TEXT, .text = from };
 
     B2hServer *s = malloc(sizeof *s);
 
     if (!s)
         return ERROR_NO_MEMORY;
 
-    Error e = network_entry_create(TCP, address ? "from" : "port", &value, OPEN_READ, folder, &s->data);
+    const NetworkEntry wanted = { .from = address ? from : NULL, .port = port };
+    Error e = network_entry_create(TCP, &wanted, OPEN_READ, folder, &s->data);
 
     if (e != OK) {
         free(s);
@@ -56,25 +52,6 @@ Handle *b2h_network_serve_handle(B2hServer *server)
 
 /* ---- Visitors ---- */
 
-/* The folder of the next one. */
-static Error read_visitor(B2hServer *server, char folder[NETWORK_PATH_SIZE], uint32_t limit_ms)
-{
-    char message[MESSAGE_SIZE];
-    size_t got;
-    Error e = res2h_stream_read(server->data, message, sizeof message - 1, &got, limit_ms);
-
-    if (e != OK)
-        return e;
-    message[got] = '\0';
-
-    const char *space = strchr(message, ' ');
-
-    if (!space || strlen(space + 1) + sizeof "/settings" > NETWORK_PATH_SIZE)
-        return ERROR_OTHER_VERSION; /* of the kernel, which writes another message */
-    strcpy(folder, space + 1);
-    return OK;
-}
-
 Error b2h_network_visitor(B2hServer *server, B2hConnection **visitor, uint32_t limit_ms)
 {
     char folder[NETWORK_PATH_SIZE];
@@ -85,7 +62,7 @@ Error b2h_network_visitor(B2hServer *server, B2hConnection **visitor, uint32_t l
     if (e != OK)
         return e;
     for (;;) {
-        e = read_visitor(server, folder, limit_left(&limit));
+        e = network_entry_visitor(server->data, folder, NULL, limit_left(&limit));
         if (e != OK)
             return e;
         e = connection_of_visitor(folder, visitor);

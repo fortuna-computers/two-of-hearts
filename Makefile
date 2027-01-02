@@ -105,7 +105,7 @@ library-file-flags = $(if $(filter third_party/% library/c/adapted/%,$<),-w,-Wal
 OUR_LIBRARY_CFLAGS := $(filter-out -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                       -iquote library -iquote library/shared -iquote kernel
 library-is-ours = $(filter library/res2h/% library/base2h/% library/posix/% library/soundfiles/% library/terminal/% third_party/libvterm/% \
-                    library/shared/folder-key.c kernel/%,$<)
+                    library/shared/folder-key.c library/shared/network-entry.c kernel/%,$<)
 library-own-flags = $(if $(filter $(LIBRARY_DECODERS),$<),-O2 $(LIBRARY_DECODER_INCLUDES)) \
                         $(if $(filter $(LIBXM_FILES),$<),$(LIBXM_CFLAGS)) \
                         $(if $(filter $(TERMINAL_FILES),$<),-O2 $(TERMINAL_INCLUDES)) \
@@ -169,6 +169,8 @@ LIBRARIES_posix-inherit  := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-waits    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-pthreads := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-more-threads := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-sockets  := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-serve    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-programs := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-signals  := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-terminal := posix.1 core.1 base2h.1 res2h.1

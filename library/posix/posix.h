@@ -69,6 +69,19 @@ uint64_t path_number(const char *path, uint64_t start);
  * folder. NULL, and errno: to be freed after use. */
 char *path_at(int folder, const char *path);
 
+/* ---- Parts: descriptor.c ---- */
+
+struct iovec;
+
+/* The bytes of all the parts. -1, and errno. */
+ssize_t parts_size(const struct iovec *parts, int count);
+
+/* All of them in one piece of memory, to be freed after use. NULL, and errno. */
+char *parts_join(const struct iovec *parts, int count, size_t total);
+
+/* Puts these bytes, at most parts_size, in the parts. */
+void parts_fill(const struct iovec *parts, const char *from, size_t size);
+
 /* ---- Locks ---- */
 
 /* musl's (library/c/lock.c), for what several threads may change: only for a moment, never while a call waits. */

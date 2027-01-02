@@ -7,6 +7,7 @@
 
 #include "../base2h/entry.h"
 #include "calls.h"
+#include "sockets.h"
 
 #define BLOCK_SIZE 4096
 #define ALL_MAY_WRITE (S_IWUSR | S_IWGRP | S_IWOTH)
@@ -18,7 +19,7 @@ static mode_t not_for_new = S_IWGRP | S_IWOTH; /* umask */
 
 static mode_t permissions(mode_t type, bool executable, bool read_only)
 {
-    if (type == S_IFLNK)
+    if (type == S_IFLNK || type == S_IFSOCK)
         return 0777;
     if (type == S_IFCHR || type == S_IFIFO)
         return 0666;
@@ -80,7 +81,7 @@ PUBLIC int lstat(const char *restrict path, struct stat *restrict to)
     return stat_path(path, false, to);
 }
 
-/* What a number has open, and the path that it was opened with. 0, or -1 and errno. */
+/* What a number has open, and the path that it was opened with, "" for a socket without one. 0, or -1 and errno. */
 static int look_at_open(int number, ResourceInfo *info, char path[FOLDER_PATH_SIZE])
 {
     Stream *stream = descriptor_stream(number);
@@ -89,6 +90,10 @@ static int look_at_open(int number, ResourceInfo *info, char path[FOLDER_PATH_SI
     *info = (ResourceInfo){ .path = path, .path_size = FOLDER_PATH_SIZE };
     if (stream)
         return result_of(kernel_res_info(stream, info));
+    if (errno == ENOTCONN) {
+        info->type = RESOURCE_STREAM;
+        return 0;
+    }
     if (errno != EISDIR || !descriptor_folder(number, path, FOLDER_PATH_SIZE))
         return -1;
     info->type = RESOURCE_FOLDER;
@@ -134,9 +139,11 @@ PUBLIC int fstat(int number, struct stat *to)
     if (info.type == RESOURCE_FOLDER)
         return stat_path(path, true, to);
     if (info.type == RESOURCE_STREAM)
-        type = res2h_exists(path) ? S_IFCHR : S_IFIFO; /* a pipe's name is gone once both ends are open */
+        type = is_socket_path(path) ? S_IFSOCK
+               : res2h_exists(path) ? S_IFCHR
+                                    : S_IFIFO; /* a pipe's name is gone once both ends are open */
     fill(to, type, info.size, info.changed, info.executable, info.read_only);
-    if (!info.device)
+    if (!info.device && *path)
         follow_all(path);
     to->st_ino = info.device ? (ino_t)info.id : path_number(path, PATH_NUMBER_START);
     to->st_dev = (dev_t)info.device;

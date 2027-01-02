@@ -10,20 +10,6 @@
 #define NAMES "/net/names/"
 #define DIGITS "0123456789"
 
-char *write_number(char *to, unsigned number)
-{
-    char digits[10];
-    int count = 0;
-
-    do
-        digits[count++] = (char)('0' + number % 10);
-    while ((number /= 10) > 0);
-    while (count > 0)
-        *to++ = digits[--count];
-    *to = '\0';
-    return to;
-}
-
 bool address_to_text(const char *address, uint16_t port, char text[ADDRESS_TEXT_SIZE])
 {
     size_t length = address ? strlen(address) : 0;

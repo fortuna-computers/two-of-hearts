@@ -1459,3 +1459,7 @@
   title: "`posix.1`: read-write locks, semaphores, cancelling, C11's threads"
   parent: "8.3.3"
   done: 2027-01-02
+- id: "8.3.3.3"
+  title: "`posix.1`: TCP sockets"
+  parent: "8.3.3"
+  done: 2027-01-02

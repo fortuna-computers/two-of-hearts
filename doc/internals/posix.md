@@ -17,6 +17,7 @@ in parts: this page says what is there now.
 - [Waiting for several](#waiting-for-several)
 - [Alarms](#alarms)
 - [Threads](#threads)
+- [Sockets](#sockets)
 - [The terminal](#the-terminal)
 - [A program that uses it](#a-program-that-uses-it)
 - [What differs from Linux](#what-differs-from-linux)
@@ -41,6 +42,8 @@ in parts: this page says what is there now.
 | `threads.h` | all of C11's, on the functions of `pthread.h`. Here and not in the C library |
 | `poll.h` | `poll`, `ppoll` |
 | `sys/select.h` | `select`, `pselect` |
+| `sys/socket.h` | [TCP over IPv4](#sockets): `socket`, `connect`, `bind`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `sendmsg`, `recvmsg`, `shutdown`, `getsockname`, `getpeername`, `getsockopt`, `setsockopt`, `sockatmark` |
+| `arpa/inet.h`, `netinet/in.h` | all of them: `inet_pton`, `inet_ntop`, `inet_addr`, `inet_aton`, `inet_ntoa`, `htons` and the like |
 | `termios.h` | all of it |
 | `sys/ioctl.h` | `ioctl`, only for [terminals](#the-terminal) |
 | `setjmp.h` | `sigsetjmp`, `siglongjmp`; the rest is in the C library |
@@ -63,7 +66,7 @@ The headers are musl's, and have all of POSIX: a program that calls anything els
 which function is missing. What is standard C is in the [C library](c-library.md), and so are `tmpfile`, `tmpnam` and `tempnam`.
 `fnmatch` is in [`text.1`](c-library.md#regular-expressions). `wordexp` isn't there.
 
-On the Nano it takes 100 KB of a program's memory, and its file has 127 KB.
+On the Nano it takes 112 KB of a program's memory, and its file has 142 KB.
 
 ## Descriptors
 
@@ -94,8 +97,8 @@ What is done to a file by its path is done to [its folder](folder.md#a-folder-as
 
 | | |
 |---|---|
-| The type | file, database and block: a file. Folder. Link. A stream: a device (`S_IFCHR`). A pipe (`S_IFIFO`): a stream whose path leads to nothing any more |
-| Permissions | `0644`; `0755` for folders and what has the mark `executable`; without the three `w` with `read_only`; `0777` for a link; `0666` for a stream |
+| The type | file, database and block: a file. Folder. Link. A [socket](#sockets) (`S_IFSOCK`). A stream: a device (`S_IFCHR`). A pipe (`S_IFIFO`): a stream whose path leads to nothing any more |
+| Permissions | `0644`; `0755` for folders and what has the mark `executable`; without the three `w` with `read_only`; `0777` for a link and a socket; `0666` for a stream |
 | `st_ino`, `st_dev` | [`id` and `device`](folder.md#which-file-it-is). What has none, such as `/` and all in `/dev`: a number made from the full path, and 0 |
 | `st_uid`, `st_gid`, `st_nlink` | 1000, 1000 and 1, always |
 | `st_mtim`, `st_atim`, `st_ctim` | when it was changed, all three; 0 if not known |
@@ -175,7 +178,7 @@ another is `EPERM`.
 the emulator. The release is always `1` and the version empty: the kernel tells its own to no program. The name is changed in
 `/net/settings`, not by `sethostname`.
 
-**`sysconf`** says -1, without an error, of what isn't there, such as sockets, and of how much memory there is, which no program can
+**`sysconf`** says -1, without an error, of what isn't there, such as IPv6, and of how much memory there is, which no program can
 ask. For `_SC_ARG_MAX` it is 16384: all arguments and variables together.
 
 **Priorities** are the kernel's three, in the program's [`settings`](process.md#settings):
@@ -384,6 +387,8 @@ a read or a write would go on without waiting. `select` is made of `poll`.
 - **Always ready**, to read and to write: a file and a folder. Then nothing waits.
 - **A terminal** is ready to read when a [`read`](#reading-keys) would give something: with `ICANON`, a whole line. `/dev/tty`
   opened for both is asked on both sides.
+- **A socket** that listens is ready to read when a visitor waits. One that connects is ready to write when that is over, well or
+  not. What `MSG_PEEK` has read counts as something to read. Without a connection it is ready at once, and then the call is an error.
 - **At most 64 sides** that can wait: reading and writing the same number are two. More is `EINVAL`. `select` takes numbers up to 1023.
 - **The end of a pipe** is `POLLIN`, and then `read` gives 0. A pipe that nobody reads is `POLLOUT`, and then a write is `EPIPE`.
   `POLLHUP`, `POLLERR` and `POLLPRI` never come, and in the third set of `select` nothing is ever ready.
@@ -499,6 +504,69 @@ Times:
 - `system` ends its shell, and waits for it. What the shell had started goes on.
 - A `pthread_once` whose function was cancelled counts as not run.
 - A thread of `b2h_thread_start` can't be cancelled: `ENOTSUP`.
+
+## Sockets
+
+`socket` with `AF_INET` and `SOCK_STREAM` is TCP. Under it is an entry in [`/net/tcp/connections`](net.md#the-connections-that-there-are),
+which `bind`, `listen` or `connect` creates. `read`, `write`, `poll`, `dup2` and `close` take a socket as any number.
+
+| | |
+|---|---|
+| `AF_INET6` | `EAFNOSUPPORT` |
+| `SOCK_RAW` | `EPROTONOSUPPORT` |
+| `AF_UNIX`, `SOCK_DGRAM` | not there yet: an error too |
+
+**A server.** `bind` creates it at once, so it says `EADDRINUSE`, and `getsockname` then knows the port, also after port 0.
+
+- Visitors are taken from `bind` on. At most 8 wait for `accept`, whatever number `listen` got. The driver closes one that nobody accepted in 30 s.
+- `accept` passes over a visitor that has left. The new socket has the server's options, but not its `O_NONBLOCK`.
+- If the program has no number left, `accept` is `EMFILE` and that visitor is closed.
+- `shutdown` of the server wakes who waits in `accept`, with `EINVAL`.
+
+**A connection.** `connect` waits up to 30 s, and then it is `ETIMEDOUT`.
+
+- With `O_NONBLOCK` it is `EINPROGRESS`. Then `poll` says when it is over, to write, and `SO_ERROR` why it failed, once. `connect` again is `EALREADY` meanwhile, 0 once when
+  it is done, and then `EISCONN`.
+- After a signal it is `EINTR`, and goes on connecting.
+- One that failed can be tried again with the same socket.
+- After `bind`, it goes out from that address.
+- `connect` to `AF_UNSPEC` undoes it. 0.0.0.0 is this computer.
+
+**Errors**, besides those:
+
+| | |
+|---|---|
+| `ECONNREFUSED`, `EHOSTUNREACH`, `ENETUNREACH` | nobody answers there |
+| `ENETDOWN` | there is no network now |
+| `EADDRNOTAVAIL` | `bind` to an address that isn't this computer's |
+| `ENOBUFS` | there are 32 connections and servers in the computer already |
+| `ECONNRESET` | the connection was lost, or somebody removed its entry. It is told once; then `recv` gives 0 |
+| `EPIPE`, with `SIGPIPE` | sending in one that is over, or after `shutdown`. `MSG_NOSIGNAL` leaves out the signal |
+| `ENOTCONN` | sending or receiving without a connection |
+
+**Flags**: `MSG_DONTWAIT`, `MSG_NOSIGNAL`, `MSG_WAITALL` and `MSG_PEEK`, which sees at most 16,384 bytes. `MSG_OOB` is `EOPNOTSUPP`, and `sockatmark`
+always gives 0. `recvmsg` and `sendmsg` move only bytes, and nothing beside them.
+
+**Options:**
+
+| | |
+|---|---|
+| `SO_KEEPALIVE`, `TCP_NODELAY` | the kernel's, in the connection's [`settings`](net.md#the-connections-that-there-are) |
+| `SO_RCVTIMEO`, `SO_SNDTIMEO` | `EAGAIN` after that time, also in `read`, `write` and `accept`; in `connect` it is `EINPROGRESS` |
+| `SO_RCVLOWAT` | how much `recv` waits for. `poll` doesn't look at it |
+| `SO_ERROR`, `SO_TYPE`, `SO_ACCEPTCONN` | only to ask |
+| `SO_REUSEADDR`, `SO_BROADCAST`, `SO_LINGER`, `SO_RCVBUF`, `SO_SNDBUF`, `SO_SNDLOWAT`, `SO_DEBUG`, `SO_DONTROUTE`, `SO_OOBINLINE` | kept, given back, and change nothing. `close` never waits |
+| any other | `ENOPROTOOPT` |
+
+**`shutdown`** of writing tells the other side that no more comes. Of reading, only the library stops.
+
+**A child** gets a connection or a server as any other number, and finds out by itself that it is a socket. But it is then a socket of its own:
+
+- Options, and what `MSG_PEEK` has read, aren't shared between the two programs.
+- If 0 and 1 of the child are the same connection, they are two sockets there.
+- A socket that has no entry yet isn't handed over.
+
+On the Nano, 2 MB between two threads over 127.0.0.1 go at 7.5 MB/s, where [`b2h_network`](../developer/b2h-network.md) moves 7.9.
 
 ## The terminal
 
@@ -631,6 +699,21 @@ nothing of it.
 | `IXON`, `IGNCR`, `VINTR`, `VEOF` and all else in `termios` that isn't [above](#the-terminal) | changes nothing: Ctrl-S, Ctrl-Z and Ctrl-\\ are keys like the others | works |
 | `TCSAFLUSH`, `tcflush`, with `ICANON` | a line that isn't finished stays, unless `ICANON` changes | goes too |
 | A program behind that reads from the terminal, or changes it | does so | is paused, by `SIGTTIN` or `SIGTTOU` |
+| `send` before a connection | `ENOTCONN`, as POSIX says | `EPIPE` |
+| `recv` of 0 bytes | 0 at once | waits until something comes |
+| `close` of a socket with something unread | the other side sees the end | it sees `ECONNRESET` |
+| `SO_LINGER` with a time of 0 | nothing | breaks the connection |
+| Visitors between `bind` and `listen` | are taken | `ECONNREFUSED` |
+| The number of `listen` | 8, always | counts |
+| A visitor that nobody accepts | is closed after 30 s | stays |
+| `accept` without a free number | closes the visitor | leaves it waiting |
+| `shutdown(SHUT_RD)` while another thread is in `recv` | it goes on waiting | it gets 0 |
+| `SO_RCVLOWAT` in `poll` | doesn't count | counts |
+| `SO_RCVBUF`, `SO_SNDBUF` | change nothing | change the memory |
+| `ioctl` of a socket | `ENOTTY`, also `FIONREAD` and `FIONBIO` | works |
+| A socket without an entry, in a child | isn't there | is |
+| The options of a socket, in a child | as at the start, and its own | the same |
+| `poll` of a connection that is over | `POLLIN`, `POLLOUT` | `POLLHUP`, `POLLERR` too |
 | `poll` at the end of a pipe | `POLLIN`, or nothing if it wasn't asked for | `POLLHUP`, always |
 | `poll` of a pipe that nobody reads | `POLLOUT` | `POLLERR` too |
 | `poll` of a device, for what it wasn't opened for | never ready | ready |
@@ -691,6 +774,11 @@ nothing of it.
 | `library/posix/cancel.c` | the mark, the cleanups, and a wait for a stream with the thread's own beside it |
 | `library/posix/thread-signal.c`, `schedule.c`, `c11-threads.c` | `pthread_sigmask` and `pthread_kill`; `sched.h` and its companions in `pthread.h`; `threads.h` |
 | `library/posix/thread-wait.c`, `threads.h` | how all of these wait: a queue in the program's memory, and a stream for each thread, which a byte wakes |
+| `library/posix/socket.c`, `sockets.h` | sockets: the record of each, `socket`, `bind`, `listen`, closing, and waiting |
+| `library/posix/socket-tcp.c`, `socket-move.c` | `connect`, `accept`, `shutdown`; sending and receiving, and `MSG_PEEK` |
+| `library/posix/socket-options.c`, `socket-address.c` | options; addresses, to and from the kernel's texts |
+| `library/shared/network-entry.c` | an entry in `/net`: also compiled into `base2h.1`, hidden |
+| `third_party/musl/src/network/` | `inet_pton` and its companions, `htons` and the like, unchanged |
 | `library/posix/terminal.c`, `terminal.h` | which numbers are terminals, `termios`, the size, `ioctl`. The group in front is in `foreground.c` |
 | `library/posix/own.c` | the program's numbers and its end |
 | `library/posix/posix.h` | for these files only |
@@ -707,7 +795,7 @@ nothing of it.
 
 ## Tests
 
-`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c`, `posix-terminal.c`, `posix-waits.c`, `posix-pthreads.c` and `posix-more-threads.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
+`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c`, `posix-terminal.c`, `posix-waits.c`, `posix-pthreads.c`, `posix-more-threads.c` and `posix-sockets.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
 
 1. When the tests are built, the same program is compiled for the PC's own Linux and its C library (`-DON_LINUX`), and run. It
    writes a line for each call, such as `close(4): -1 EBADF`, in a new folder of `/tmp`.
@@ -740,6 +828,9 @@ So the Nano is compared too. `test/programs/posix-compare.h` has what they use:
   `posix-terminal.py`, for which the `Makefile` has `ON_LINUX_posix-terminal`; on our system, `test/kernel/posix-terminal.c`.
 - A new program needs only its line in the `Makefile`, such as
   `LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1`, and the include of its header.
+
+`posix-sockets.c` needs no network: all is at 127.0.0.1, with ports of the kernel's choice. In the emulator, `test/user/posix.py` also
+talks from the PC to `test/programs/posix-serve.c`, a small ported server.
 
 `sh` in a terminal is the largest user of the last part: `test/kernel/sh-typing.c` starts `test/programs/sh-typing.c`, which makes
 a pty, types in it and checks what comes, without Linux.

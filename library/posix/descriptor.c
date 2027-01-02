@@ -151,8 +151,7 @@ PUBLIC ssize_t write(int number, const void *from, size_t size)
     return cancel_point_end(size > SSIZE_MAX ? failed(EINVAL) : descriptor_write(number, from, size));
 }
 
-/* The bytes of all the parts. -1, and errno. */
-static ssize_t total_size(const struct iovec *parts, int count)
+ssize_t parts_size(const struct iovec *parts, int count)
 {
     size_t total = 0;
 
@@ -166,11 +165,33 @@ static ssize_t total_size(const struct iovec *parts, int count)
     return (ssize_t)total;
 }
 
+char *parts_join(const struct iovec *parts, int count, size_t total)
+{
+    char *all = malloc(total), *to = all;
+
+    for (int i = 0; all && i < count; i++) {
+        memcpy(to, parts[i].iov_base, parts[i].iov_len);
+        to += parts[i].iov_len;
+    }
+    return all;
+}
+
+void parts_fill(const struct iovec *parts, const char *from, size_t size)
+{
+    for (; size > 0; parts++) {
+        const size_t part = parts->iov_len < size ? parts->iov_len : size;
+
+        memcpy(parts->iov_base, from, part);
+        from += part;
+        size -= part;
+    }
+}
+
 /* Both go through one piece of memory, since to the kernel they must be one read or write: what other programs write
  * may not come between the parts, and a second read could wait. */
 static ssize_t read_parts(int number, const struct iovec *parts, int count)
 {
-    ssize_t total = total_size(parts, count);
+    ssize_t total = parts_size(parts, count);
 
     if (total <= 0)
         return total < 0 ? -1 : descriptor_read(number, NULL, 0);
@@ -181,15 +202,9 @@ static ssize_t read_parts(int number, const struct iovec *parts, int count)
         return -1;
 
     ssize_t got = descriptor_read(number, all, (size_t)total);
-    const char *from = all;
 
-    for (ssize_t left = got; left > 0; parts++) {
-        size_t size = parts->iov_len < (size_t)left ? parts->iov_len : (size_t)left;
-
-        memcpy(parts->iov_base, from, size);
-        from += size;
-        left -= (ssize_t)size;
-    }
+    if (got > 0)
+        parts_fill(parts, all, (size_t)got);
     free(all);
     return got;
 }
@@ -202,19 +217,15 @@ PUBLIC ssize_t readv(int number, const struct iovec *parts, int count)
 
 static ssize_t write_parts(int number, const struct iovec *parts, int count)
 {
-    ssize_t total = total_size(parts, count);
+    ssize_t total = parts_size(parts, count);
 
     if (total <= 0)
         return total < 0 ? -1 : descriptor_write(number, NULL, 0);
 
-    char *all = malloc((size_t)total), *to = all;
+    char *all = parts_join(parts, count, (size_t)total);
 
     if (!all)
         return -1;
-    for (int i = 0; i < count; i++) {
-        memcpy(to, parts[i].iov_base, parts[i].iov_len);
-        to += parts[i].iov_len;
-    }
 
     ssize_t written = descriptor_write(number, all, (size_t)total);
 
@@ -243,7 +254,7 @@ static int open_block(int number, int wrong, Block **file)
 
     Stream *stream = descriptor_stream(number);
 
-    if (stream && !descriptor_is_file(number))
+    if (stream ? !descriptor_is_file(number) : errno == ENOTCONN)
         return failed(ESPIPE);
     if ((flags & O_ACCMODE) == wrong)
         return failed(EBADF);
@@ -362,7 +373,7 @@ static int save(int number)
     Stream *stream = descriptor_stream(number);
 
     if (!stream)
-        return errno == EISDIR ? 0 : -1; /* what is done to a folder is saved at once */
+        return errno == EISDIR ? 0 : errno == ENOTCONN ? failed(EINVAL) : -1; /* a folder's changes are saved at once */
     if (!descriptor_is_file(number))
         return failed(EINVAL);
     return result_of(res2h_flush(HANDLE(stream), NULL));

@@ -357,6 +357,8 @@ and so does the [POSIX library](posix.md): they are exported for it. After an er
 | `descriptor_open` | opens a path with the flags of `fcntl.h`, and gives the lowest free number. `/dev/tty` is [this program's terminal](posix.md#the-terminal) |
 | `descriptor_add` | gives a number to a stream that is already open, such as one end of a pipe |
 | `descriptor_add_folder` | the same for a folder, which has no stream, only its path |
+| `descriptor_add_record` | the same for what is more than a stream, such as a [socket](posix.md#sockets): a record of the POSIX library, with its own functions to read, write and close. Its stream can come later, and change |
+| `descriptor_hold`, `descriptor_release` | that record, which isn't freed between the two. `ENOTSOCK` if it has none |
 | `descriptor_read`, `descriptor_write` | as `read` and `write`, without a time limit, or without waiting after `O_NONBLOCK` |
 | `descriptor_move` | as `lseek`. `ESPIPE` if it isn't a file |
 | `descriptor_close` | as `close` |
@@ -372,7 +374,7 @@ and so does the [POSIX library](posix.md): they are exported for it. After an er
 | `descriptors_begin_copy`, `descriptors_end_copy` | between them, what this thread does is on a copy of the table, for [a new program](posix.md#starting-programs); other threads don't see it |
 | `descriptor_next` | goes through the open numbers |
 | `descriptor_next_given` | goes through the numbers that a new program gets |
-| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and when an interruption ends a read, a write or a sleep; how a thread that can be cancelled waits; which streams are terminals, and how to read there |
+| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and when an interruption ends a read, a write or a sleep; how a thread that can be cancelled waits; which streams are terminals, and how to read there; which are sockets, of those that the program was started with |
 
 - **At most 1,024**, and the next one is `EMFILE`.
 - **0, 1 and 2** are asked of `base2h` when first used. One that wasn't given is `/dev/null`.
@@ -479,7 +481,7 @@ library, and a program has its own, in `start.c`.
 | `library/res2h/` | Our [resource library](../developer/res2h.md) |
 | `library/base2h/` | Our [C library](../developer/b2h-program.md) |
 | `library/soundfiles/` | Our [library for sound files](../developer/soundfiles.md) |
-| `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, its calls as functions (`calls.h`), a path as its folder and key there (`folder-key.h`), and the mark |
+| `library/shared/` | Ours too, and compiled into each library, hidden: the way into the kernel, its calls as functions (`calls.h`), a path as its folder and key there (`folder-key.h`), a connection's entry in `/net` (`network-entry.h`), and the mark |
 | `third_party/minimp3/` | The MP3 decoder, unchanged, with a `README.md`; `library/soundfiles/mp3.c` includes it |
 | `third_party/micromod/` | The MOD player, unchanged, with a `README.md`; `library/soundfiles/mod.c` includes it |
 | `third_party/libxm/` | The XM player, unchanged, with a `README.md`; `library/soundfiles/libxm-*.c` include its files |

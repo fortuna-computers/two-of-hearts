@@ -49,8 +49,7 @@ Error b2h_udp_open(uint16_t port, B2hUdp **udp)
     if (!u)
         return ERROR_NO_MEMORY;
 
-    Error e = network_entry_create(UDP, "port", &(DbValue){ .type = DB_INT, .integer = port }, OPEN_READ, folder,
-                                   &u->data);
+    Error e = network_entry_create(UDP, &(NetworkEntry){ .port = port }, OPEN_READ, folder, &u->data);
 
     if (e == OK) {
         e = read_port(folder, u->server);

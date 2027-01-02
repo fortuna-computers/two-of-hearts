@@ -21,13 +21,15 @@
 
 /* What numbers point to. After dup2 two of them share one, so it counts them. */
 typedef struct {
-    Stream *stream; /* NULL: a folder, or still being opened */
+    Stream *stream; /* NULL: a folder, a record, or still being opened */
+    DescriptorRecord *record; /* which has the stream then */
     Stream *to_write; /* of /dev/tty opened for both, which are two streams; otherwise NULL: the same */
     void *terminal;
     bool terminal_known; /* it was asked for */
     char *folder;   /* the full path of an open folder */
     int flags; /* without O_CLOEXEC, which each number has */
     bool is_file;
+    bool may_have_record; /* given by who started the program, and its record wasn't asked for */
     bool is_given;      /* as its number, by who started the program: only the kernel knows if it reads or writes */
     bool opened_to_end; /* the kernel writes at the end, and can't be told to stop */
     bool move_to_end;   /* before each write: O_APPEND came later, so the kernel doesn't */
@@ -103,6 +105,38 @@ static void fill_in(Opened *opened, Stream *stream, int flags)
     opened->opened_to_end = opened->is_file && flags & O_APPEND;
 }
 
+/* Not one that is still being opened. */
+static bool is_there(const Opened *opened)
+{
+    return opened->stream || opened->folder || opened->record;
+}
+
+/* NULL: it has none. */
+static Stream *main_stream(const Opened *opened)
+{
+    return opened->record ? __atomic_load_n(&opened->record->stream, __ATOMIC_ACQUIRE) : opened->stream;
+}
+
+static void hold(DescriptorRecord *record)
+{
+    __atomic_add_fetch(&record->users, 1, __ATOMIC_ACQ_REL);
+}
+
+void descriptor_release(DescriptorRecord *record)
+{
+    if (__atomic_sub_fetch(&record->users, 1, __ATOMIC_ACQ_REL) == 0)
+        record->actions->free(record);
+}
+
+/* The record has the stream from now on. */
+static void fill_in_record(Opened *opened, DescriptorRecord *record, int flags)
+{
+    opened->record = record;
+    opened->stream = NULL;
+    opened->flags = (flags & ~(O_CLOEXEC | O_ACCMODE)) | O_RDWR;
+    opened->terminal_known = true; /* none */
+}
+
 /* Puts one in this number, which is free. */
 static Opened *put(int number, int flags)
 {
@@ -150,6 +184,7 @@ static bool ask(int number)
             return false;
         fill_in(opened, stream, !is_standard ? O_RDWR : number == 0 ? O_RDONLY : O_WRONLY);
         opened->is_given = !is_standard;
+        opened->may_have_record = !opened->is_file;
     } else if (is_standard) {
         return false;
     }
@@ -171,7 +206,7 @@ static Opened *find(int number)
 
     Opened *opened = number < table->size ? table->numbers[number].opened : NULL;
 
-    if (!opened || (!opened->stream && !opened->folder)) {
+    if (!opened || !is_there(opened)) {
         errno = EBADF;
         return NULL;
     }
@@ -181,6 +216,7 @@ static Opened *find(int number)
 /* To be closed without the lock. Each can be NULL. */
 typedef struct {
     Stream *stream, *to_write;
+    DescriptorRecord *record;
 } Streams;
 
 /* The number is free. Returns what to close, if no other number has it. */
@@ -191,7 +227,7 @@ static Streams take_out(int number)
 
     table->numbers[number].opened = NULL;
     if (--opened->numbers == 0) {
-        old = (Streams){ opened->stream, opened->to_write };
+        old = (Streams){ opened->stream, opened->to_write, opened->record };
         free(opened->folder);
         free(opened);
     }
@@ -231,7 +267,7 @@ static Streams share(Opened *opened, int to, int *error)
         *error = ENOMEM;
         return old;
     }
-    if (table->numbers[to].opened && !table->numbers[to].opened->stream && !table->numbers[to].opened->folder) {
+    if (table->numbers[to].opened && !is_there(table->numbers[to].opened)) {
         *error = EBUSY; /* another thread is opening it */
         return old;
     }
@@ -250,8 +286,10 @@ static bool look(int number, Opened *copy)
 
     Opened *opened = find(number);
 
-    if (opened)
+    if (opened) {
         *copy = *opened;
+        copy->stream = main_stream(opened);
+    }
     UNLOCK(lock);
     return opened != NULL;
 }
@@ -353,6 +391,12 @@ static Error open_stream(const char *path, int flags, Stream **stream)
 
 static Error close_streams(Streams old)
 {
+    if (old.record) {
+        old.record->actions->close(old.record);
+        descriptor_release(old.record);
+        return OK;
+    }
+
     const Error e = old.stream ? res2h_stream_close(old.stream) : OK;
     const Error other = old.to_write ? res2h_stream_close(old.to_write) : OK;
 
@@ -460,6 +504,62 @@ int descriptor_add_folder(const char *path, int flags)
     return number;
 }
 
+/* ---- Records ---- */
+
+int descriptor_add_record(DescriptorRecord *record, int flags)
+{
+    lock_table();
+
+    int number = reserve(flags, 0);
+
+    if (number >= 0)
+        fill_in_record(table->numbers[number].opened, record, flags);
+    UNLOCK(lock);
+    return number;
+}
+
+DescriptorRecord *descriptor_hold(int number, int *flags)
+{
+    DescriptorRecord *made = NULL;
+    Opened seen;
+
+    if (!look(number, &seen))
+        return NULL;
+
+    const bool asks = seen.may_have_record && hooks.record_of;
+
+    if (asks && !hooks.record_of(seen.stream, &made)) { /* without the lock, since it takes calls */
+        errno = ENOMEM;
+        return NULL;
+    }
+    lock_table();
+
+    Opened *now = find(number);
+
+    if (asks && now && now->may_have_record && now->stream == seen.stream) {
+        now->may_have_record = false;
+        if (made)
+            fill_in_record(now, made, now->flags);
+        made = NULL;
+    }
+
+    DescriptorRecord *record = now ? now->record : NULL;
+
+    if (record) {
+        hold(record);
+        if (flags)
+            *flags = now->flags;
+    }
+    UNLOCK(lock);
+    if (made) { /* another thread was faster */
+        made->stream = NULL;
+        descriptor_release(made);
+    }
+    if (now && !record)
+        errno = ENOTSOCK;
+    return record;
+}
+
 int descriptors_ask_all(void)
 {
     int i = 0;
@@ -494,7 +594,7 @@ int descriptors_begin_copy(void)
     for (int i = 0; !error && i < own_table.size; i++) {
         Opened *opened = own_table.numbers[i].opened;
 
-        if (opened && (opened->stream || opened->folder)) { /* not one that another thread is opening */
+        if (opened && is_there(opened)) { /* not one that another thread is opening */
             numbers[i] = own_table.numbers[i];
             opened->numbers++;
         }
@@ -530,10 +630,12 @@ int descriptor_next_given(int from, Stream **stream)
     for (int i = from; i < table->size && found < 0; i++) {
         const Number *number = &table->numbers[i];
 
-        if (number->opened && number->opened->stream && !number->close_on_exec) {
+        Stream *const main = number->opened ? main_stream(number->opened) : NULL;
+
+        if (main && !number->close_on_exec) {
             const bool writes = (i == 1 || i == 2) && number->opened->to_write;
 
-            *stream = writes ? number->opened->to_write : number->opened->stream;
+            *stream = writes ? number->opened->to_write : main;
             found = i;
         }
     }
@@ -698,13 +800,30 @@ static Error write_stream(const Opened *opened, Stream *stream, const char *from
     }
 }
 
+/* Of a number that was looked at, in which case the record must be released. */
+static DescriptorRecord *record_of(int number, const Opened *opened, int *flags)
+{
+    return opened->record || opened->may_have_record ? descriptor_hold(number, flags) : NULL;
+}
+
 ssize_t descriptor_read(int number, void *to, size_t size)
 {
     Opened opened;
     size_t got = 0;
 
+    int flags;
+
     if (!look(number, &opened))
         return -1;
+
+    DescriptorRecord *const record = record_of(number, &opened, &flags);
+
+    if (record) {
+        const ssize_t result = record->actions->read(record, flags, to, size);
+
+        descriptor_release(record);
+        return result;
+    }
     if ((opened.flags & O_ACCMODE) == O_WRONLY)
         return failed(EBADF);
     if (opened.folder)
@@ -734,8 +853,19 @@ ssize_t descriptor_write(int number, const void *from, size_t size)
     Opened opened;
     size_t written = 0;
 
+    int flags;
+
     if (!look(number, &opened))
         return -1;
+
+    DescriptorRecord *const record = record_of(number, &opened, &flags);
+
+    if (record) {
+        const ssize_t result = record->actions->write(record, flags, from, size);
+
+        descriptor_release(record);
+        return result;
+    }
     if ((opened.flags & O_ACCMODE) == O_RDONLY)
         return failed(EBADF);
     if (size == 0)
@@ -788,8 +918,8 @@ static Stream *stream_of(int number, bool to_write)
 
     if (!look(number, &opened))
         return NULL;
-    if (opened.folder)
-        errno = EISDIR;
+    if (!opened.stream)
+        errno = opened.folder ? EISDIR : ENOTCONN;
     return to_write && opened.to_write ? opened.to_write : opened.stream;
 }
 

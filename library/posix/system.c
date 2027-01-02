@@ -172,7 +172,7 @@ PUBLIC long sysconf(int name)
     case _SC_SEM_NSEMS_MAX:
     case _SC_PHYS_PAGES:
     case _SC_AVPHYS_PAGES:
-    /* What there isn't, or not yet: 8.3.3 brings sockets, mmap and timers. */
+    /* What there isn't, or not yet: 8.3.3 brings mmap and timers. */
     case _SC_THREAD_PRIORITY_SCHEDULING:
     case _SC_THREAD_PRIO_INHERIT:
     case _SC_THREAD_PRIO_PROTECT:

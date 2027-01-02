@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <sys/select.h>
 
+#include "sockets.h"
 #include "threads.h"
 
 #include "../base2h/clock.h"
@@ -41,18 +42,52 @@ static bool add_side(Sides *sides, struct pollfd *of, Stream *stream, WaitFor wa
     return true;
 }
 
+/* What the kernel doesn't know of a socket. false: it isn't one. *revents: what is ready already. *never: what it never
+ * is. */
+static bool look_at_socket(const struct pollfd *of, short *revents, int *never)
+{
+    Socket *socket = socket_hold(of->fd, NULL);
+
+    if (!socket)
+        return false;
+    *revents = 0;
+    *never = 0;
+    if (!socket_stream(socket)) /* nothing would wait */
+        *revents = of->events & (READ_BITS | WRITE_BITS);
+    else if (socket->state == SOCKET_BOUND || socket->state == SOCKET_LISTENING)
+        *never = WRITE_BITS;
+    if (socket->receiving_ended || socket_has_ahead(socket))
+        *revents |= of->events & READ_BITS;
+    if (socket->sending_ended)
+        *revents |= of->events & WRITE_BITS;
+    socket_release(socket);
+    return true;
+}
+
 /* What is known without waiting goes in revents, and the rest in sides. false: too many. */
 static bool add_number(Sides *sides, struct pollfd *of)
 {
-    const int flags = of->fd < 0 ? 0 : descriptor_flags(of->fd), way = flags & O_ACCMODE;
-    const int to_read = of->events & READ_BITS, to_write = of->events & WRITE_BITS;
+    short known = 0;
+    int never = 0;
 
     of->revents = 0;
     if (of->fd < 0)
         return true;
 
+    const bool is_socket = look_at_socket(of, &known, &never); /* first: it may change the flags */
+    const int flags = descriptor_flags(of->fd), way = flags & O_ACCMODE;
+    const int asked = of->events & ~known & ~never, to_read = asked & READ_BITS, to_write = asked & WRITE_BITS;
+
+    of->revents = known;
+    if (is_socket && !to_read && !to_write)
+        return true;
+
     Stream *stream = flags < 0 ? NULL : descriptor_stream(of->fd);
 
+    if (is_socket && !stream && errno == ENOTCONN) { /* another thread has just ended it */
+        of->revents = (short)(known | to_read | to_write);
+        return true;
+    }
     if (flags < 0 || (!stream && errno != EISDIR)) {
         of->revents = POLLNVAL;
         return true;

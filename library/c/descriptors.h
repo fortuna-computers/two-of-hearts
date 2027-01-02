@@ -40,6 +40,32 @@ int descriptor_add(Stream *stream, int flags, int lowest);
 /* The same for a folder, which has no stream: only its full path, which is copied. Reading it is EISDIR. */
 int descriptor_add_folder(const char *path, int flags);
 
+/* What the POSIX library keeps of something that is more than a stream, such as a socket: the first member of its own
+ * record. */
+typedef struct DescriptorRecord DescriptorRecord;
+
+typedef struct {
+    /* As descriptor_read and descriptor_write. flags: of the number. */
+    ssize_t (*read)(DescriptorRecord *record, int flags, void *to, size_t size);
+    ssize_t (*write)(DescriptorRecord *record, int flags, const void *from, size_t size);
+    void (*close)(DescriptorRecord *record); /* no number has it any more: the calls in progress end */
+    void (*free)(DescriptorRecord *record);  /* and no call either */
+} DescriptorActions;
+
+struct DescriptorRecord {
+    const DescriptorActions *actions;
+    Stream *stream; /* NULL: none now. The library changes it, whole, and closes it */
+    int users;      /* the table, and each call that has it now: first 1, for the table */
+};
+
+/* The lowest free number, open to read and write. After an error the record is still the caller's. */
+int descriptor_add_record(DescriptorRecord *record, int flags);
+
+/* So that it isn't freed until descriptor_release. flags: of the number, and can be NULL. NULL, and errno: not open,
+ * or ENOTSOCK: it has none. */
+DescriptorRecord *descriptor_hold(int number, int *flags);
+void descriptor_release(DescriptorRecord *record);
+
 /* `to`, which is closed if it was open, is from now on another number of what `from` is, with the same position and
  * flags, but for O_CLOEXEC. to under 0: the lowest free number from `lowest`. Returns the number. */
 int descriptor_share(int from, int to, int lowest);
@@ -57,7 +83,7 @@ int descriptor_add_flags(int number, int flags);
  * O_APPEND can't lose it. */
 int descriptor_set_flags(int number, int flags);
 
-/* NULL, and errno: not open, or a folder (EISDIR). Of /dev/tty, opened for both, the one to read. */
+/* NULL, and errno: not open, a folder (EISDIR), or a record without a stream (ENOTCONN). Of /dev/tty, opened for both, the one to read. */
 Stream *descriptor_stream(int number);
 
 /* The same, but of /dev/tty, opened for both, the one to write. */
@@ -107,6 +133,9 @@ typedef struct {
     Error (*sleep)(uint32_t ms); /* in place of a sleep of res2h_wait. Doesn't return if the thread is cancelled */
     void *(*terminal_of)(Stream *stream); /* which terminal a stream is of, for the next one. NULL: none */
     void (*reading)(void *terminal, ReadRules *rules); /* before a read there. rules: as they are without a terminal */
+    /* The record of a stream that the program was started with, which then has the stream. NULL: it has none. Asked once,
+     * unless it is false: no memory. */
+    bool (*record_of)(Stream *stream, DescriptorRecord **record);
 } DescriptorHooks;
 
 void descriptors_set_hooks(const DescriptorHooks *wanted);

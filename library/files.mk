@@ -76,10 +76,10 @@ base2h.1_NEEDS := res2h.1
 base2h.1_FILES := $(LIBRARY_SHARED) \
     $(addprefix library/base2h/,program.c entry.c folder.c details.c link.c date.c events.c keyboard.c mouse.c settings.c log.c \
         own.c waiting.c signals.c process.c sound.c notes.c \
-        address.c error-words.c network-entry.c connection.c server.c udp.c \
+        address.c error-words.c connection.c server.c udp.c \
         clock.c power.c random.c wifi.c key-text.c changes.c bluetooth.c pairing.c bluetooth-entry.c \
         communication.c pty.c thread.c) \
-    library/shared/folder-key.c kernel/utilities/utf8.c \
+    library/shared/folder-key.c library/shared/network-entry.c kernel/utilities/utf8.c \
     $(addprefix $(MUSL)/src/env/,__environ.c getenv.c setenv.c putenv.c unsetenv.c clearenv.c)
 
 # The FILE of C, on descriptors, which are numbers for the kernel's streams; printf, scanf and strtod, and the little of
@@ -114,14 +114,15 @@ core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
 # POSIX, for ported programs. library/posix/names.txt has what it exports. Its fnmatch.c is hidden, for glob: text.1 has
 # the one for programs.
 posix.1_NEEDS := core.1 base2h.1 res2h.1
-posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
+posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c library/shared/network-entry.c \
     $(addprefix library/base2h/,entry.c details.c date.c) \
     $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c stat.c folder.c listing.c link.c \
         at.c date.c owner.c space.c pattern-classes.c users.c system.c limits.c log.c \
         start.c inherit.c script.c children.c foreground.c group.c wait.c spawn.c exec.c vfork.c shell.c \
         signal.c kill.c signal-wait.c terminal.c poll.c timer.c \
         thread-wait.c thread.c thread-attributes.c thread-keys.c mutex.c condition.c \
-        read-write-lock.c barrier.c semaphore.c named-semaphore.c cancel.c thread-signal.c schedule.c c11-threads.c) \
+        read-write-lock.c barrier.c semaphore.c named-semaphore.c cancel.c thread-signal.c schedule.c c11-threads.c \
+        socket.c socket-tcp.c socket-move.c socket-options.c socket-address.c) \
     $(addprefix $(MUSL)/src/signal/,sigemptyset.c sigfillset.c sigaddset.c sigdelset.c sigismember.c sigisemptyset.c \
         sigorset.c sigandset.c sigrtmin.c sigrtmax.c siginterrupt.c) \
     $(addprefix $(MUSL)/src/misc/,getopt.c getopt_long.c getsubopt.c basename.c dirname.c get_current_dir_name.c) \
@@ -129,6 +130,8 @@ posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
     $(addprefix $(MUSL)/src/regex/,glob.c fnmatch.c) library/c/adapted/nftw.c \
     $(addprefix $(MUSL)/src/temp/,mkdtemp.c mkostemp.c mkostemps.c mkstemp.c mkstemps.c mktemp.c) \
     $(addprefix $(MUSL)/src/unistd/,ctermid.c sleep.c usleep.c) \
+    $(addprefix $(MUSL)/src/network/,inet_addr.c inet_aton.c inet_legacy.c inet_ntoa.c inet_ntop.c inet_pton.c htons.c \
+        htonl.c ntohs.c ntohl.c in6addr_any.c in6addr_loopback.c) \
     $(addprefix $(MUSL)/src/termios/,cfgetospeed.c cfmakeraw.c cfsetospeed.c) \
     $(addprefix $(MUSL)/src/,legacy/err.c legacy/ftw.c legacy/futimes.c legacy/lutimes.c legacy/utmpx.c linux/utimes.c stat/futimesat.c time/utime.c \
         internal/syscall_ret.c)

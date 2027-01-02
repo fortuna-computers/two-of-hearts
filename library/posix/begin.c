@@ -1,5 +1,6 @@
 /* posix.1: what it does before main. */
 #include "signals.h"
+#include "sockets.h"
 #include "terminal.h"
 #include "threads.h"
 
@@ -45,6 +46,7 @@ __attribute__((visibility("hidden"))) void library_begin(void)
         .sleep = cancel_sleep,
         .terminal_of = terminal_of,
         .reading = terminal_reading,
+        .record_of = socket_of_stream,
     });
     inherit_take();
 }
