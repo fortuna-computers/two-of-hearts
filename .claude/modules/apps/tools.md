@@ -52,3 +52,8 @@ Our changes in sbase:
   - In `db watch`, a key that isn't there at the start is as one that went away. What TOML can't write ends it, as in `db get`.
   - Values are read again if their type or size changed between two calls. Why: it reads while others write.
   - In `db list`, a database that is a single value, or empty, is one line without a key. Why: there is none to write.
+- **2027-01-02, `gzip`, as built (8.4.5).** (Claude.) Size and times: `reports/8.4.5.md`.
+  - The new file also gets the marks of the old one, "read-only" and "executable", as GNU's. Why: otherwise a program would come back as one that can't be run.
+  - Ctrl-C, "stop" and `SIGHUP` remove the half-written file. Why: it would look like a good one, and block the next try.
+  - `-f` passes on what isn't compressed only with `-c`, as GNU's. Why: Ace's `gunzip -f` would rename any file that ends with `.gz`.
+  - zlib's checksum has one small table in place of five (`Z_TESTW=0`), and only what `gzip` uses of zlib is linked. Why: the flash: 4.5 KB less, and no slower on the Nano.
