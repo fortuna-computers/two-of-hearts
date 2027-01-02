@@ -179,8 +179,60 @@
               conflicts_with: ["8.3.3.3", "8.3.3.4", "8.3.3.5", "8.3.3.7"]
     - id: "8.4"
       title: "The shell tools of POSIX (`ls`, `grep`, `sed`, ...): which ones, and from where"
-      model: opus
-      needs: ["8.3.2"]
+      designed: true
+      design: .claude/modules/kernel/posix.md
+      subtasks:
+        - id: "8.4.1"
+          title: "sbase: the build, and the tools that only need compiling, compared with Linux"
+          planned: true
+          model: opus
+          needs: ["8.3.2"]
+          conflicts_with: ["3.13"]
+        - id: "8.4.2"
+          title: "sbase: `cp`, `mv`, `find`, `xargs`, `time`, `tar`, `setsid`, `bc`, `getconf`, and the colors of `ls`"
+          planned: true
+          model: opus
+          needs: ["8.4.1"]
+        - id: "8.4.3"
+          title: "Our own small tools: `ps`, `uptime`, `clear`, `base64`, `df`, `stat`, `file`"
+          planned: true
+          model: opus
+          needs: ["8.4.1"]
+        - id: "8.4.4"
+          title: "`db`: databases from the command line"
+          planned: true
+          model: opus
+          needs: ["8.4.1"]
+        - id: "8.4.5"
+          title: "`gzip` and `gunzip`, on zlib, and `tar -z`"
+          planned: true
+          model: opus
+          needs: ["8.4.2"]
+        - id: "8.4.6"
+          title: "`vi`: neatvi, with `:!` and filters"
+          planned: true
+          model: opus
+          needs: ["8.4.1"]
+        - id: "8.4.7"
+          title: "`awk`: the one true awk"
+          planned: true
+          model: opus
+          needs: ["8.4.1"]
+        - id: "8.4.8"
+          title: "`less` and `more`: our own, with colors, patterns, and the text shown while it still comes"
+          planned: true
+          model: opus
+          needs: ["8.4.1"]
+        - id: "8.4.9"
+          title: "`diff` and `patch`, of OpenBSD"
+          planned: true
+          model: opus
+          needs: ["8.4.1"]
+        - id: "8.4.10"
+          title: "`free` and `htop`"
+          planned: true
+          model: opus
+          needs: ["7.38", "8.4.3", "8.4.8"]
     - id: "8.6"
       title: "Shared libraries: running programs share one copy of the code in memory"
       model: opus
