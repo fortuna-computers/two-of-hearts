@@ -218,7 +218,8 @@
       model: opus
       needs: ["11.7"]
     - id: "11.13"
-      title: "`sh` is the shell that the computer starts into, and our own shell is put away"
+      title: "`sh` is the shell that the computer starts into, and our own shell is deleted, with the git tag `own-shell`"
+      designed: true
       model: opus
       needs: ["8.4", "11.12"]
 - id: "14"
