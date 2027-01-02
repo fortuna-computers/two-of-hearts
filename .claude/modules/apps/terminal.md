@@ -1,6 +1,6 @@
 # `terminal`: shows a program and gives it the keys
 
-What it is and why: `design.md` "Terminal". Built: the core (7.30.1), the program (7.30.2), and the last 1,000 lines with the mouse (7.30.3).
+What it is and why: `design.md` "Terminal". Built: the core (7.30.1), the program (7.30.2), the last 1,000 lines with the mouse (7.30.3), and the message about the first keyboard (14.13).
 
 ## Code map
 
@@ -54,3 +54,4 @@ Those of the whole terminal are in `design.md` "Terminal".
 - **Measured on the Nano** (2027-01-01, 135x36): 448 KB of memory; 236 KB/s of plain lines, 180 of colored ones, 1,091 without scrolling; 2.1 ms to read all the cells. Scrolling costs most: libvterm moves all of its screen for each line.
 - **2027-01-02, The terminal shows the message about the first keyboard (14.13).** (Andre, Claude's pick.) On a computer without a keyboard, what `/dev/bluetooth/first_keyboard` says to do covers the last rows of the terminal, until a keyboard connects. Why: the computer now starts into the shell, where nothing says that it searches for a keyboard, nor which number to type. Rejected: init showing it alone, before it opens anything, since then not even a program that needs no keyboard would open. Dropped by Claude: the module `screen` drawing it over any text, which would have to know of Bluetooth. The window manager will need its own.
   - The small choices (Claude's picks, Andre agreed): white on blue, in one or two rows, and the text below comes back; the database gets a key `message` with the whole sentence, so that no program has to make it; at any keyboard it goes at once, without "Keyboard connected."; a keyboard lost later doesn't bring it back, and BOOT with kshell searches again.
+  - While building it (Claude's, not discussed): it is in the last rows of the part that the terminal and the screen both have. Why: what it covers can then always come back, also when there was no memory for another size. The breaking into rows is a file without the system, so that it is tested alone.
