@@ -25,9 +25,16 @@ OWN_TOOLS := base64 clear df file ps stat uptime
 OWN_SHARED_FILES := programs/tools/common.c kernel/utilities/utf8.c library/shared/folder-key.c
 OWN_TOOL_LIBRARIES := core.1 base2h.1 res2h.1
 
+# From elsewhere, one program each of several files. For each tool: TOOL_FILES_<name> and TOOL_CFLAGS_<name>.
+PORTED_TOOLS := vi
+
+# neatvi, without its client of servers for programming languages.
+TOOL_FILES_vi  := $(wildcard third_party/neatvi/*.c) programs/tools/vi-without-lsp.c
+TOOL_CFLAGS_vi := -w -D_DEFAULT_SOURCE -iquote . -ffunction-sections -fdata-sections -include programs/tools/port.h
+
 # All of them. The images of the board, of the emulator and of the tests have these.
-TOOL_NAMES := $(SBASE_TOOLS) $(OWN_TOOLS)
-# Of sbase's. Each names only those that it uses, but for posix.1.
+TOOL_NAMES := $(SBASE_TOOLS) $(OWN_TOOLS) $(PORTED_TOOLS)
+# Of others'. Each names only those that it uses, but for posix.1.
 TOOL_LIBRARIES := posix.1 text.1 math.1 core.1 base2h.1 res2h.1
 
 # What programs/gzip has of third_party/zlib. Z_TESTW=0: the checksum has one small table and not five, for 4.5 KB less

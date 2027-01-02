@@ -11,6 +11,8 @@ Most come from [sbase](https://core.suckless.org/sbase/), a small collection tha
 POSIX and few more: what is special to the GNU tools, such as `--help` and the other long options, isn't there. A wrong
 option shows the usage.
 
+[`vi`](vi.md), the editor, has a page of its own.
+
 `shell` has commands of its own with some of these names, such as `ls` and `cat`, and they come first: there,
 `/rom/bin/ls` is the one of this page.
 

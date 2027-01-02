@@ -415,6 +415,17 @@ $(1)/bin/$(4): $(1)/bin/objects/programs/tools/$(4).o $(1)/bin/objects/c-start.o
 	$(2) $$(PROGRAM_LDFLAGS) $(3) -Wl,--gc-sections -o $$@ $$(filter %.o %.a,$$^) -L$(1)/lib $$(foreach name,$$(OWN_TOOL_LIBRARIES),$$(call library-flags,$$(name))) $(5)
 endef
 
+# $(eval $(call ported-tool-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,TOOL,AFTER THE FILES)): FOLDER/bin/TOOL, of
+# PORTED_TOOLS.
+define ported-tool-rules
+$(1)/bin/objects/ported/$(5)/%.o: %.c Makefile programs/tools.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+	@mkdir -p $$(@D)
+	$(3) $$(ROM_PROGRAM_CFLAGS) $$(TOOL_CFLAGS_$(5)) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+
+$(1)/bin/$(5): $(TOOL_FILES_$(5):%.c=$(1)/bin/objects/ported/$(5)/%.o) $(1)/bin/objects/c-start.o $(TOOL_LIBRARIES:%=$(1)/lib/%)
+	$(3) $$(PROGRAM_LDFLAGS) $(4) -Wl,--gc-sections -o $$@ $$(filter %.o,$$^) -L$(1)/lib $$(foreach name,$$(TOOL_LIBRARIES),$$(call library-flags,$$(name))) $(6)
+endef
+
 # $(eval $(call tool-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,AFTER THE FILES,ARCHIVER)): all the tools.
 define tool-rules
 $(1)/bin/objects/$(SBASE)/%.o: $(SBASE)/%.c Makefile programs/tools.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
@@ -432,6 +443,8 @@ $(1)/bin/objects/own-tools.a: $(OWN_SHARED_FILES:%.c=$(1)/bin/objects/%.o)
 	$(6) rcs $$@ $$^
 
 $(foreach tool,$(OWN_TOOLS),$(eval $(call own-tool-rule,$(1),$(3),$(4),$(tool),$(5))))
+
+$(foreach tool,$(PORTED_TOOLS),$(eval $(call ported-tool-rules,$(1),$(2),$(3),$(4),$(tool),$(5))))
 endef
 
 # All of them: $(call all-rom-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,AFTER THE FILES,ARCHIVER)
@@ -447,12 +460,25 @@ $(call all-rom-program-rules,$(BUILD),$(shell uname -m),$(CC),,-lgcc,$(AR))
 ROM_PROGRAMS_BUILT := $(ROM_BIN_NAMES:%=$(BUILD)/bin/%)
 
 # The same tools for the PC's own Linux, which test/user/tools.py compares them with.
-LINUX_TOOLS := $(SBASE_TOOLS:%=$(BUILD)/tools-linux/%)
+LINUX_SBASE_TOOLS  := $(SBASE_TOOLS:%=$(BUILD)/tools-linux/%)
+LINUX_PORTED_TOOLS := $(PORTED_TOOLS:%=$(BUILD)/tools-linux/%)
+LINUX_TOOLS        := $(LINUX_SBASE_TOOLS) $(LINUX_PORTED_TOOLS)
 $(BUILD)/tools-linux/objects/%.o: %.c Makefile programs/tools.mk
 	@mkdir -p $(@D)
 	$(CC) -std=gnu17 -O1 -g $(SBASE_CFLAGS) -DBC_LIBRARY='"$(CURDIR)/$(BC_LIBRARY)"' -MMD -MP -c -o $@ $<
 $(foreach tool,$(SBASE_TOOLS),$(eval $(BUILD)/tools-linux/$(tool): $(patsubst %.c,$(BUILD)/tools-linux/objects/%.o,$(call sbase-file,$(tool)))))
-$(LINUX_TOOLS): $(SBASE_SHARED_FILES:%.c=$(BUILD)/tools-linux/objects/%.o) $(BUILD)/tools-linux/objects/test/tools-linux.o
+$(LINUX_SBASE_TOOLS): $(SBASE_SHARED_FILES:%.c=$(BUILD)/tools-linux/objects/%.o) $(BUILD)/tools-linux/objects/test/tools-linux.o
+	$(CC) -Wl,--gc-sections -o $@ $^ -lm
+
+# $(eval $(call linux-tool-rules,TOOL)): one of PORTED_TOOLS.
+define linux-tool-rules
+$(BUILD)/tools-linux/objects/ported/$(1)/%.o: %.c Makefile programs/tools.mk
+	@mkdir -p $$(@D)
+	$$(CC) -std=gnu17 -O1 -g $$(TOOL_CFLAGS_$(1)) -MMD -MP -c -o $$@ $$<
+$(BUILD)/tools-linux/$(1): $(TOOL_FILES_$(1):%.c=$(BUILD)/tools-linux/objects/ported/$(1)/%.o) $(BUILD)/tools-linux/objects/test/tools-linux.o
+endef
+$(foreach tool,$(PORTED_TOOLS),$(eval $(call linux-tool-rules,$(tool))))
+$(LINUX_PORTED_TOOLS):
 	$(CC) -Wl,--gc-sections -o $@ $^ -lm
 
 # What the build puts in both images of /rom, for make-rom.py.

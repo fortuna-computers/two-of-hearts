@@ -298,10 +298,21 @@ static int vi_readiseq(void)
 	k = vi_read();
 	if (k == '[')
 		k = vi_read();
-	if ('A' <= k && k <= 'Z')
-		return 1;
-	while (('0' <= k && k <= '9') || k == ';')
+	/* Two of Hearts: the keys that move. vi never asks for the other codes of the arrows, "\33OA" */
+	int num = 0, mods = 0;	/* the number of the key; what follows ';' says which others are held */
+	while (('0' <= k && k <= '9') || k == ';') {
+		if (k == ';')
+			mods = 1;
+		else if (!mods)
+			num = num * 10 + k - '0';
 		k = vi_read();
+	}
+	if ('A' <= k && k <= 'D')
+		vi_back("kjlh"[k - 'A']);
+	if (k == 'H' || k == 'F')
+		vi_back(k == 'H' ? '0' : '$');
+	if (k == '~' && (num == 5 || num == 6))
+		vi_back(num == 5 ? TK_CTL('b') : TK_CTL('f'));
 	return 1;
 }
 
@@ -319,8 +330,13 @@ static char *vi_prompt(char *msg, int *kmap, char *hist)
 	s = led_prompt(msg, "", kmap, xhl ? "-ex" : "___", xhist != 0 ? hist : NULL);
 	xtd_set(td);
 	led_reset(&vi_ledmod);
-	if (!s)
+	if (!s) {
+		/* Two of Hearts: an arrow ends the prompt, and the rest of its code isn't a command, such as ~ */
+		int n = vi_buflen;
+		if (vi_readiseq())
+			vi_buflen = n;
 		return NULL;
+	}
 	r = uc_dup(strlen(s) >= strlen(msg) ? s + strlen(msg) : s);
 	free(s);
 	return r;

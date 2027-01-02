@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -5,8 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <sys/socket.h>
-#include <sys/un.h>
 #include <sys/wait.h>
 #include <sys/ioctl.h>
 #include <termios.h>
@@ -21,8 +20,10 @@ static int cmd_make(char **argv, int *ifd, int *ofd)
 		pipe(pipefds0);
 	if (ofd)
 		pipe(pipefds1);
-	if (!(pid = fork())) {
-		setpgid(0, 0);
+	/* Two of Hearts: there is no fork, and after vfork only _exit */
+	if (!(pid = vfork())) {
+		/* Two of Hearts: no group of its own, so that Ctrl-C of the terminal reaches it and what it starts */
+		signal(SIGINT, SIG_DFL);
 		if (ifd) {		/* setting up stdin */
 			dup2(pipefds0[0], 0);
 			close(pipefds0[1]);
@@ -35,7 +36,7 @@ static int cmd_make(char **argv, int *ifd, int *ofd)
 			close(pipefds1[1]);
 		}
 		execvp(argv[0], argv);
-		exit(1);
+		_exit(1);
 	}
 	if (ifd)
 		close(pipefds0[0]);
@@ -75,16 +76,23 @@ char *cmd_pipe(char *cmd, char *ibuf, int oproc)
 	int ifd = -1, ofd = -1;
 	long ipos = 0, opos = 0;
 	int eof = 0;
+	struct termios termios, old;
+	int tty = isatty(0);
+	/* Two of Hearts: meanwhile Ctrl-C is not a key. It ends all that is in front but vi, which ignores it. */
+	void (*oldint)(int) = signal(SIGINT, SIG_IGN);
 	int pid = cmd_make(argv, &ifd, &ofd);
-	struct termios termios;
-	if (pid <= 0)
+	if (pid <= 0) {
+		signal(SIGINT, oldint);
 		return NULL;
-	if (!ibuf && isatty(0)) {
-		tcgetattr(0, &termios);
-		termios.c_lflag |= ICANON | ECHO;
-		tcsetattr(0, TCSAFLUSH, &termios);
-		termios.c_lflag &= ~(ICANON | ECHO);
 	}
+	if (tty) {
+		tcgetattr(0, &old);
+		termios = old;
+		termios.c_lflag |= ibuf ? ISIG : ISIG | ICANON | ECHO;
+		tcsetattr(0, ibuf ? TCSANOW : TCSAFLUSH, &termios);
+	}
+	/* Two of Hearts: otherwise the write of a long text waits for a filter that waits for its output to be read */
+	fcntl(ifd, F_SETFL, O_NONBLOCK);
 	memset(fds, 0, sizeof(fds));
 	fds[0].fd = ofd;
 	fds[1].fd = ifd;
@@ -100,8 +108,14 @@ char *cmd_pipe(char *cmd, char *ibuf, int oproc)
 		}
 		fds[1].events = ipos < sbuf_len(&isb) ? POLLOUT : 0;
 		fds[3].events = opos < sbuf_len(&osb) ? POLLOUT : 0;
-		if (poll(fds, 4, -1) < 0)
+		/* Two of Hearts: poll doesn't say that nobody reads a pipe any more, so look for the end of the program */
+		int idle = fds[0].fd < 0 && fds[1].fd >= 0 && !fds[1].events;
+		if (poll(fds, 4, idle ? 20 : -1) < 0)
 			break;
+		if (idle && waitpid(pid, NULL, WNOHANG) != 0) {
+			close(fds[1].fd);
+			fds[1].fd = -1;
+		}
 		if (fds[0].revents & POLLIN) {
 			long ret = read(fds[0].fd, buf, sizeof(buf));
 			if (ret > 0)
@@ -118,7 +132,7 @@ char *cmd_pipe(char *cmd, char *ibuf, int oproc)
 			long ret = write(fds[1].fd, sbuf_buf(&isb) + ipos, sbuf_len(&isb) - ipos);
 			if (ret > 0)
 				ipos += ret;
-			if (ret < 0) {
+			if (ret < 0 && errno != EAGAIN) {
 				close(fds[1].fd);
 				fds[1].fd = -1;
 			}
@@ -130,11 +144,10 @@ char *cmd_pipe(char *cmd, char *ibuf, int oproc)
 			long ret = read(fds[2].fd, buf, sizeof(buf));
 			if (!ibuf && ret > 0)
 				sbuf_mem(&isb, buf, ret);
-			if (ret > 0 && memchr(buf, TK_CTL('c'), ret))
-				kill(-pid, SIGINT);
 			if (!ret && !ibuf)
 				eof = 1;
-			if (ret < 0)
+			/* Two of Hearts: also at its end, which poll would give again and again */
+			if (ret <= 0)
 				fds[2].fd = -1;
 		} else if (fds[2].revents & (POLLERR | POLLHUP | POLLNVAL)) {
 			fds[2].fd = -1;
@@ -153,8 +166,9 @@ char *cmd_pipe(char *cmd, char *ibuf, int oproc)
 	close(fds[1].fd);
 	waitpid(pid, NULL, 0);
 	sbuf_free(&isb);
-	if (!ibuf && isatty(0))
-		tcsetattr(0, TCSAFLUSH, &termios);
+	if (tty)
+		tcsetattr(0, ibuf ? TCSANOW : TCSAFLUSH, &old);
+	signal(SIGINT, oldint);
 	if (oproc)
 		return sbuf_done(&osb);
 	sbuf_free(&osb);
@@ -167,28 +181,4 @@ int cmd_exec(char *cmd)
 	return 0;
 }
 
-char *cmd_unix(char *path, char *ibuf)
-{
-	char buf[512];
-	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
-	struct sockaddr_un addr;
-	long nw = 0, nc = 0;
-	long len = strlen(ibuf);
-	struct sbuf sb = {0};
-	if (fd < 0)
-		return NULL;
-	memset(&addr, 0, sizeof(addr));
-	addr.sun_family = AF_UNIX;
-	snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", path);
-	if (connect(fd, (struct sockaddr *) &addr, sizeof(addr)) < 0) {
-		close(fd);
-		return NULL;
-	}
-	while (nw < len && (nc = write(fd, ibuf + nw, len - nw)) >= 0)
-		nw += nc;
-	shutdown(fd, SHUT_WR);
-	while ((nc = read(fd, buf, sizeof(buf))) > 0)
-		sbuf_mem(&sb, buf, nc);
-	close(fd);
-	return sbuf_done(&sb);
-}
+/* Two of Hearts: cmd_unix, of :rk, is in programs/tools/vi-without-lsp.c */

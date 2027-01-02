@@ -14,6 +14,8 @@ What they do: `doc/user/tools.md`. How they are built and tested: `doc/internals
 | `third_party/sbase/` | sbase, with our changes marked `Two of Hearts:`, listed below |
 | `programs/db/` | `db`, our own: `db.c` the commands, `values.c` reading and setting a value, `toml.c` writing TOML. The last two began as copies of the shell's, which go with it (11.13) |
 | `test/user/db.py` | Its tests; the board has one |
+| `third_party/neatvi/` | `vi`, with our changes marked the same way; its `README.md` lists them |
+| `programs/tools/vi-without-lsp.c` | What `vi` calls of its parts that are left out |
 | `programs/gzip/gzip.c` | `gzip` and `gunzip` |
 | `third_party/zlib/` | zlib, unchanged, inside `gzip` |
 | `rom/bin/` | Links: `[` to `test`, `gunzip` to `gzip` |
@@ -21,6 +23,7 @@ What they do: `doc/user/tools.md`. How they are built and tested: `doc/internals
 | `test/user/tools-files.py` | The same for `cp`, `mv`, `find`, `xargs` and `tar`, in an emulator of its own |
 | `test/user/tools-gzip.py` | `gzip`, `gunzip` and `tar -z`, against Python's `gzip` and Linux's `tar` |
 | `test/user/own-tools.py` | The tests of our own small ones, in the emulator |
+| `test/user/vi.py` | `vi` in the program `terminal`: typing, keys, `:!`, filters, Ctrl-C, a new size |
 | `test/tools-linux.c` | Linked into the tools that the PC runs: UTF-8, as here |
 
 Our changes in sbase:

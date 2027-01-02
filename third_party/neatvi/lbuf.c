@@ -406,7 +406,8 @@ void lbuf_saved(struct lbuf *lb, int clear)
 			lopt_done(&lb->hist[i]);
 		lb->hist_n = 0;
 		lb->hist_u = 0;
-		lb->useq_last = lb->useq;
+		/* Two of Hearts: a new set begins, or the first change would count as saved, and :q lose it */
+		lb->useq_last = lb->useq++;
 	}
 	lb->useq_zero = lbuf_seq(lb);
 	lbuf_modified(xb);

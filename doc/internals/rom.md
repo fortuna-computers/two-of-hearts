@@ -55,7 +55,7 @@ They are compiled as [any program](c-library.md#a-program-that-uses-it), with `-
 
 ## The tools
 
-The [shell tools](../user/tools.md), such as `ls`, are one program each too, but of one file, and have no folder in `programs/`.
+The [shell tools](../user/tools.md), such as `ls`, are one program each too, but most are of one file, and they have no folder in `programs/`.
 `programs/tools.mk` has their names and says where their files are. The `Makefile` includes it and has the rules.
 
 - **From sbase**, in `third_party/sbase` (`SBASE_TOOLS`): each is the `.c` file of the same name, but for `install`, which is
@@ -63,12 +63,14 @@ The [shell tools](../user/tools.md), such as `ls`, are one program each too, but
 - **Our own**, in `programs/tools` (`OWN_TOOLS`), such as `ps`: each is the `.c` file of the same name, with its name and usage
   in `tool_name` and `tool_usage`. They share `common.c`, in an archive too. `test/user/own-tools.py` tests them.
 - To add one of either, put its name there. For a second name of a tool, put a link in `rom/bin`.
-- **The libraries**: our own use `core.1`, `base2h.1` and `res2h.1`. Those of sbase may use `posix.1`, `text.1` and `math.1`
+- **From elsewhere** (`PORTED_TOOLS`), such as [`vi`](../user/vi.md), from `third_party/neatvi`: each has several files, named in
+  `TOOL_FILES_<name>`, and its own flags in `TOOL_CFLAGS_<name>`. To add another, put its name and these two there.
+- **The libraries**: our own use `core.1`, `base2h.1` and `res2h.1`. The others may use `posix.1`, `text.1` and `math.1`
   too. `text.1`, `math.1` and `core.1` are named in a file only if it uses them, so that the others don't load them.
-- **`programs/tools/port.h`** comes before each file of sbase. It makes `PATH_MAX` 1024, the kernel's limit: some functions have several
+- **`programs/tools/port.h`** comes before each file of others. It makes `PATH_MAX` 1024, the kernel's limit: some functions have several
   paths on a stack of 64 KB.
 - Each change of ours in others' files has a comment with `Two of Hearts:`, so that
-  `grep -rn "Two of Hearts:" third_party/sbase` lists them.
+  `grep -rn "Two of Hearts:" third_party/sbase third_party/neatvi` lists them.
 - **Made files**: `bc.c`, which `bison` makes of `bc.y`, and `getconf.h` are in the repository, so the build calls neither.
   The `Makefile` has an empty rule for it, or `make` would call `yacc`. The commands: `third_party/sbase/README.md`.
 - **`bc.library`**, what `bc -l` reads, goes to `/rom/lib/bc.library` (`BC_LIBRARY`).

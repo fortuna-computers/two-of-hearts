@@ -1491,3 +1491,7 @@
   title: "Our own small tools: `ps`, `uptime`, `clear`, `base64`, `df`, `stat`, `file`"
   parent: "8.4"
   done: 2027-01-02
+- id: "8.4.6"
+  title: "`vi`: neatvi, with `:!` and filters"
+  parent: "8.4"
+  done: 2027-01-02

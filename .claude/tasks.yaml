@@ -173,11 +173,6 @@
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
-        - id: "8.4.6"
-          title: "`vi`: neatvi, with `:!` and filters"
-          planned: true
-          model: opus
-          needs: ["8.4.1"]
         - id: "8.4.7"
           title: "`awk`: the one true awk"
           planned: true

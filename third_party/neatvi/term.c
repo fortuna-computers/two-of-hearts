@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -33,7 +34,8 @@ void term_init(void)
 	}
 	cols = cols ? cols : 80;
 	rows = rows ? rows : 25;
-	term_str("\33[m");
+	/* Two of Hearts: the screen for full-screen programs, so that what was there comes back at the end */
+	term_str("\33[?1049h\33[H\33[m");
 	term_window(win_top, win_rows > 0 ? win_rows : rows);
 }
 
@@ -57,6 +59,7 @@ void term_done(void)
 	term_str("\33[r");
 	term_pos(rows - 1, 0);
 	term_kill();
+	term_str("\33[?1049l");
 	term_commit();
 	sbuf_free(&term_sbuf);
 	tcsetattr(0, 0, &termios);
@@ -64,9 +67,7 @@ void term_done(void)
 
 void term_suspend(void)
 {
-	term_done();
-	kill(0, SIGSTOP);
-	term_init();
+	/* Two of Hearts: does nothing, since nobody could continue the program */
 }
 
 static long write_fully(int fd, void *buf, long sz)
@@ -180,8 +181,11 @@ int term_read(int buffered)
 		ufds[0].events = POLLIN;
 		if (poll(ufds, 1, -1) <= 0)
 			return -1;
-		if ((n = read(0, istd, sizeof(istd))) <= 0)
+		if ((n = read(0, istd, sizeof(istd))) < 0 && errno == EINTR)
 			return -1;
+		/* Two of Hearts: the terminal is gone, and no signal says so. vi would ask again for ever. */
+		if (n <= 0)
+			exit(1);
 		istd_cnt = n;
 		istd_pos = 0;
 	}

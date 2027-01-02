@@ -276,6 +276,34 @@ def test_ed(computer):
         ed(",p\nq", "-s no-end"), ed("E left\n,p\nq"))
 
 
+@only_emulator
+@not_threads
+def test_ex(computer):
+    """vi without a screen. What it does with one: vi.py."""
+    def ex(commands, arguments="letters"):
+        text = commands.replace("\\", "\\\\").replace("%", "%%").replace("\n", "\\n").replace("'", "'\\''")
+        return f"printf '{text}\\n' | vi -s -e {arguments}"
+
+    compare(
+        computer,
+        ex("%p\nq"), ex("2p\n$p\nq"), ex("2d\n%p\nq!"), ex("2,3d\n%p\nu\n%p\nredo\n%p\nq!"), ex("%s/a/x/\n%p\nq!"), ex("%s/o/0/g\n%p\nq!", "words"),
+        ex("1s/(quick) (brown)/\\2 \\1/\np\nq!", "words"), ex("1s/é/e/\np\nq!", "accents"), ex("g/a/d\n%p\nq!"), ex("g!/a/d\n%p\nq!"), ex("v/a/d\n%p\nq!"),
+        ex("g/a/s/a/xx/\n%p\nq!"), ex("g/^$/d\n%p\nq!", "words"), ex("/fox/p\n/lazy/p\n?dog?p\nq!", "words"), ex("2a\nnew é\nlines\n.\n%p\nq!"), ex("1i\nbefore\n.\n%p\nq!"),
+        ex("2c\nother\n.\n%p\nq!"), ex("2y\n$pu\n%p\nq!"), ex("2d a\n$pu a\n%p\nq!"), ex("2ka\n'ap\n'a,$p\nq!"), ex("m\nq"), ex("2=\n=\nq"), ex("99p\nq"), ex("none\nq"),
+        # Files. The first change after opening counts too, which it didn't in neatvi.
+        ex("2w part\nq") + "; cat part", ex("$a\nmore\n.\nw\nq") + "; cat letters", ex("s/b/z/\nq\n1p\nq!") + "; cat letters", ex("r left\n%p\nq!"), ex("1r left\n%p\nq!"),
+        ex("s/b/z/\nwq") + "; cat letters", ex("s/z/b/\nx") + "; cat letters", ex("e words\n%p\nq"), ex("n\n1p\nq", "letters words"), ex("%p\nq", "none"), ex("a\nmade\n.\nw\nq", "made") + "; cat made",
+        ex("%p\nw copied\nq", "no-end") + "; cmp no-end copied", ex("w copied\nq", "long") + "; cmp long copied", ex("w none/none\nq"), ex("b\nq", "letters words"),
+        ex("s/b/z/\ne words\ne! words\n1p\nq"), "echo 1d >script; echo %p >>script; " + ex("so script\nq!"), ex("f\nq"), ex("cd /\nq"),
+        # Commands of the shell, and filters. Sorted where Linux keeps vi's own lines until its end.
+        ex("!echo from a shell\nq") + " | sort", ex("%!sort\n%p\nq!"), ex("1,2!tr a-z A-Z\n%p\nq!"), ex("r !echo a\n%p\nq!"), ex("r !echo a | tr a b\n%p\nq!"), ex("w !cat\nq") + " | sort", ex("2w !tr a b\nq") + " | sort",
+        ex("%!cat - words | sort | uniq\n%p\nq!"), ex("!echo % >made\nq") + "; cat made", ex("%!true\n%p\nq!"), ex("%!none\n%p\nq!") + " | wc -l", ex("rx a echo in a\npu a\n%p\nq!"),
+        "seq 30000 >many; " + ex("%!sort -rn\n1p\n$p\nw\nq", "many") + "; cksum many", ex("%!cat\n$p\nw\nq", "many") + "; cksum many", ex("w !head -n 1\nq", "many") + " | sort",
+        # What is left out.
+        ex("rk a none\nq"), ex("lsp none\nq"), ex("lspg\nq"), ex("lspf\nq"), ex("lspd a\nq"),
+        "env EXINIT='1d | %p' vi -s -e letters </dev/null", "mkdir home; echo 2d >home/.neatvi; env HOME=home vi -s -e letters <script", "vi -h", "vi -x", "vi -s -e letters </dev/null")
+
+
 # ---- Files ----
 
 @only_emulator
@@ -496,6 +524,8 @@ def test_smoke(computer):
     says(computer, "mkdir -p one/two; printf 'b\\na\\n' >letters; cp letters one/two; cp -r one three; find three -type f -exec cat {} ';'", "b\na\n")
     says(computer, "tar -cf one.tar one; rm -r one three; tar -tf one.tar; echo one.tar | xargs rm", "one\none/two\none/two/letters\n")
     says(computer, "gzip letters; gunzip <letters.gz; tar -czf one.tgz letters.gz; rm letters.gz; tar -xzf one.tgz; gunzip letters.gz; cat letters", "b\\na\\nb\\na\\n")
+    computer.write_file("/tmp/made", b"b\na\n")
+    says(computer, "printf '%%!sort\\n%%p\\n' | vi -s -e made", "R0002 <made\na\nb\n")
     says(computer, "[ a = a ]", "")
     says(computer, "[ a = b ]", "", 1)
     says(computer, "[ a = a", "", 2, rb"\[: no matching \]\n")
