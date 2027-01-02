@@ -455,3 +455,8 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - `SIGTTIN` and `SIGTTOU` pause with `kill`, as `SIGTSTP`; `SIGCONT` to a program that isn't paused goes as its name. Why: a program that doesn't listen must pause, and a function for `SIGCONT` must run.
   - `kill(-1)` is `EPERM`. Why: no program should end all others by a mistake.
   - `sleep` goes on after a signal that is ignored or blocked. Why: as Linux; otherwise each child that ends would end it.
+- **2027-01-01, The terminal of `posix.1`, as built (8.3.1.5).** (Claude.) Times: `reports/8.3.1.5.md`.
+  - How to read from a terminal (`VMIN`, `VTIME`, `ICRNL`) is asked by the table of `core.1`, with two more hooks, and not only in `read`. Why: `getchar` must get the same keys.
+  - A child that joins the group in front, at its start or by `setpgid`, is added to `foreground`. Why: otherwise Ctrl-C misses the programs of a pipeline that start after `tcsetpgrp`.
+  - In the lines of `vfork`'s child, `tcsetpgrp` with its own new group is `EPERM`. Why: it has no number yet, and `getpid` is the parent's, which would be put in front.
+  - `/dev/tty` opened for both is two streams in one record. A new program gets only one for each number: to write for 1 and 2, to read for the others. Why: the kernel hands over one stream for each label.
