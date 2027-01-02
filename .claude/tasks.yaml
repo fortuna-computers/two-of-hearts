@@ -59,28 +59,31 @@
       designed: true
       planned: true
       model: opus
-      needs_user: "Andre approves or changes the proposal of `.claude/reports/3.12.md` first"
     - id: "3.14"
       title: "Step 1 of `.claude/reports/3.12.md`: the tests of plain logic leave the board, with smoke tests in their place"
       designed: true
       planned: true
       model: opus
       needs: ["3.13"]
-      needs_user: "Andre approves or changes the proposal of `.claude/reports/3.12.md` first"
     - id: "3.15"
       title: "Step 2 of `.claude/reports/3.12.md`: crash cases and measurements run only by name, and tests of drivers get shorter"
       designed: true
       planned: true
       model: opus
       needs: ["3.14"]
-      needs_user: "Andre approves or changes the proposal of `.claude/reports/3.12.md` first"
     - id: "3.16"
-      title: "Steps 3 and 4 of `.claude/reports/3.12.md`: what else leaves the board, and a battery that measures the rest, with Wi-Fi"
+      title: "Steps 3 and 4 of `.claude/reports/3.12.md`, with the four `wifi` tests only by name: what else leaves the board, a command that runs every test of the board, and a battery that measures the rest, with Wi-Fi"
       designed: true
       planned: true
       model: opus
       needs: ["3.15"]
-      needs_user: "Andre approves or changes the proposal of `.claude/reports/3.12.md` first"
+    - id: "3.17"
+      title: "The PC's test suites use all the cores: more tests at once, the long ones first, and the files of `test/user` in parts"
+      designed: true
+      planned: true
+      model: opus
+      conflicts_with: ["3.13"]
+      needs_user: "Andre approves the proposal of `.claude/tasks/3.17.md` first"
 - id: "5"
   title: Kernel drivers (ESP32-P4) and interfaces
   subtasks:
