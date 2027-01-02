@@ -43,3 +43,9 @@ Our changes in sbase:
   - `bc` gives 1 after a mistake in what it read, and otherwise the result of `dc`. Why: upstream only `dc`'s could be seen, as it was the parent.
   - `tar` leaves out the devices and pipes of an archive, goes on, and ends with 1. Why: the rest of the archive is still good.
   - `cp`, `mv`, `find`, `xargs` and `tar` are tested in a file of their own. Why: each file has its emulator, so the two run at the same time, and together they came near the limit of time on a busy PC.
+- **2027-01-02, `db`, as built (8.4.4).** (Claude.) Size: `reports/8.4.4.md`. What it does: `doc/user/db.md`.
+  - `db watch` also subscribes to the folder that has the file, and opens the database again only when that tells. Why: who watches a file isn't told when it is removed, or when another takes its name. The cost: a change of the file's marks shows the same values again, and through a link it notices neither.
+  - It opens the new database before closing the old one. Why: with the last close of a changed file its folder tells of it, and it would hear itself.
+  - In `db watch`, a key that isn't there at the start is as one that went away. What TOML can't write ends it, as in `db get`.
+  - Values are read again if their type or size changed between two calls. Why: it reads while others write.
+  - In `db list`, a database that is a single value, or empty, is one line without a key. Why: there is none to write.
