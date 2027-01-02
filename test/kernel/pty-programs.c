@@ -1,4 +1,4 @@
-/* Ctrl-C and the programs in the foreground of a pty, and a pty whose owner ends. The programs are use-pty.c of
+/* Ctrl-C, a new size and the programs in the foreground of a pty, and a pty whose owner ends. The programs are use-pty.c of
  * test/programs/. */
 #include "program-tests.h"
 
@@ -7,6 +7,15 @@
 
 #define PTY "/shared/pty1"
 #define WAITERS 16
+#define MANY 1000 /* sizes: far more than the signals of a program hold */
+
+/* Whether a program can be interrupted here: not without memory protection, and with ThreadSanitizer only in its
+ * next call. */
+#if (defined ESP_PLATFORM && !PROTECT_PROGRAMS) || defined __SANITIZE_THREAD__
+#define INTERRUPTS false
+#else
+#define INTERRUPTS true
+#endif
 
 static Database *settings;
 static Stream *typed, *screen;
@@ -106,6 +115,145 @@ static void test_itself(void)
     }
 }
 
+/* 0: that side stays. */
+static void resize(int columns, int rows)
+{
+    CHECK(!columns || db_set_int(settings, "columns", columns) == OK);
+    CHECK(!rows || db_set_int(settings, "rows", rows) == OK);
+    CHECK(db_flush(settings) == OK);
+}
+
+/* The next bytes of the screen are these. */
+static void check_screen(const char *expected)
+{
+    char text[32];
+    size_t size = strlen(expected), got = 0;
+
+    while (got < size) {
+        size_t more = 0;
+
+        if (stream_read(screen, text + got, size - got, &more, SOON_US / 1000) != OK)
+            break;
+        got += more;
+    }
+    CHECK(got == size && memcmp(text, expected, size) == 0);
+}
+
+static void check_screen_empty(void)
+{
+    char byte;
+
+    CHECK(stream_read(screen, &byte, 1, NULL, 0) == ERROR_TIME_LIMIT);
+}
+
+static void test_resized(void)
+{
+    static Started programs[3];
+    Started other;
+
+    start();
+    start_waiting(&programs[0], "r", PTY "/output", "");
+    start_waiting(&programs[1], "l", PTY "/input", ""); /* doesn't listen */
+    start_waiting(&programs[2], "z", "", "");
+    CHECK(process_end(programs[2].number) == OK); /* in the list, but ended */
+    check_stopped(&programs[2]);
+    start_waiting(&other, "r", PTY "/output", "");
+    set_foreground(programs, 3);
+
+    resize(100, 30);
+    check_screen("r");
+    resize(101, 0);
+    check_screen("r");
+    resize(0, 31);
+    check_screen("r");
+    resize(101, 31); /* the same */
+    CHECK(db_set_bool(settings, "echo", false) == OK && db_flush(settings) == OK);
+    CHECK(db_set_bool(settings, "echo", true) == OK && db_flush(settings) == OK);
+
+    /* All that they were told comes before "stop", so the end of both shows that there was no more. */
+    CHECK(process_tell(programs[0].number, "stop") == OK && process_tell(other.number, "stop") == OK);
+    wait_end(&programs[0]);
+    check_worked("r", &programs[0].end);
+    wait_end(&other);
+    check_worked("r", &other.end);
+    check_screen_empty();
+
+    type("go\r");
+    wait_end(&programs[1]);
+    check_worked("l", &programs[1].end);
+    finish();
+}
+
+/* The list changes in the same flush: those of the new one are told. */
+static void test_resized_with_list(void)
+{
+    static Started programs[2];
+
+    start();
+    for (int i = 0; i < 2; i++)
+        start_waiting(&programs[i], "r", PTY "/output", "");
+    set_foreground(&programs[0], 1);
+    CHECK(db_set_int(settings, "columns", 90) == OK);
+    set_foreground(&programs[1], 1);
+    check_screen("r");
+    CHECK(process_end(programs[1].number) == OK);
+    check_stopped(&programs[1]);
+    resize(91, 0); /* to nobody */
+    CHECK(process_tell(programs[0].number, "stop") == OK);
+    wait_end(&programs[0]);
+    check_worked("r", &programs[0].end);
+    check_screen_empty();
+    finish();
+}
+
+static void test_resized_itself(void)
+{
+    Started s;
+
+    start();
+    start_waiting(&s, "s", PTY "/input", PTY "/settings");
+    set_foreground(&s, 1);
+    type("go\r");
+    wait_end(&s);
+    check_worked("s", &s.end);
+    finish();
+}
+
+static void test_many_sizes(void)
+{
+    Started s;
+    int lost = logged_times("didn't get the message");
+
+    start();
+    start_waiting(&s, "L", PTY "/input", "");
+    set_foreground(&s, 1);
+    for (int i = 0; i < MANY; i++)
+        resize(100 + i % 2, 0);
+    type("\003");
+    type("go\r");
+    wait_end(&s);
+    check_worked("L", &s.end);
+    CHECK(logged_times("didn't get the message") == lost);
+    finish();
+}
+
+static void test_resized_interrupts(void)
+{
+    static const char *const paths[] = { "", PTY "/input" };
+    Started s;
+
+    for (int i = 0; i < 2; i++) {
+        start();
+        start_waiting(&s, "f", paths[i], "");
+        set_foreground(&s, 1);
+        thread_sleep(50); /* one that comes just before a wait doesn't end it */
+        resize(100, 0);
+        wait_end(&s);
+        check_worked("f", &s.end);
+        finish();
+    }
+}
+
 typedef struct {
     Stream *stream;
     bool writes;
@@ -186,6 +334,12 @@ void kernel_main(void)
     processes_start_thread();
     test_foreground();
     test_itself();
+    test_resized();
+    test_resized_with_list();
+    test_resized_itself();
+    test_many_sizes();
+    if (INTERRUPTS)
+        test_resized_interrupts();
     test_owner_ends();
     wait_programs(0);
     test_end();

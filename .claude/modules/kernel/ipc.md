@@ -24,7 +24,7 @@ The module `ipc` (tasks 7.6.1, 7.6.2 and 7.33): the names and owners of the stre
 | `test/kernel/ipc-folders.c` | `/shared` as a folder: the options, what it tells, moving |
 | `test/kernel/ipc-given.c` | What was given, with a `GivenThing` that only counts |
 | `test/kernel/process-given.c` | The same with programs, `test/programs/give.c`; on both platforms |
-| `test/kernel/pty.c`, `pty-programs.c` | The pty; the second with programs, `test/programs/use-pty.c`: Ctrl-C, and the end of its owner |
+| `test/kernel/pty.c`, `pty-programs.c` | The pty; the second with programs, `test/programs/use-pty.c`: Ctrl-C, a new size, and the end of its owner |
 | `test/kernel/ipc-things.h` | What the two share |
 
 ## Giving something open to a running program (7.32)

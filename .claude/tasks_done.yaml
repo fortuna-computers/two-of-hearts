@@ -1406,3 +1406,7 @@
   title: The standard C library for programs (`printf`, `malloc`, `strlen`, `qsort`, ...)
   parent: "8"
   done: 2027-01-01
+- id: "8.3.2.2"
+  title: "The pty tells the programs in front of a new size: `resized`"
+  parent: "8.3.2"
+  done: 2027-01-01

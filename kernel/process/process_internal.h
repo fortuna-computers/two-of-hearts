@@ -279,6 +279,9 @@ Error process_ask_stop(int number, bool *keep);
 /* From now on it answers "stop" itself. */
 void process_answers_stop(Process *process);
 
+/* Whether it has opened its signals. A module always has. */
+bool process_reads_signals(Process *process);
+
 /* In its main thread, in a call: from now on each message in its signals makes it run this function of the program.
  * NULL: no more. ERROR_BAD_REQUEST: it hasn't opened its signals. ERROR_NOT_SUPPORTED: as code_set_interrupt. */
 Error process_set_on_signal(Process *process, void (*function)(void));

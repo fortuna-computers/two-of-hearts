@@ -19,6 +19,7 @@
 #define ERASE "\b \b" /* one column */
 
 typedef struct {
+    int columns, rows;
     bool echo, lines, ctrl_c_as_key, newlines;
     int foreground[FOREGROUND_MAX], foreground_count;
 } Values;
@@ -369,12 +370,17 @@ static Error find_bool(const Node *root, const char *name, bool *to)
     return e;
 }
 
-static Error check_side(const Node *root, const char *name)
+static Error find_side(const Node *root, const char *name, int *to)
 {
     const Node *value;
     Error e = find_value(root, name, DB_INT, &value);
 
-    return e != OK || (value->integer >= 1 && value->integer <= PTY_SIDE_MAX) ? e : ERROR_BAD_REQUEST;
+    if (e != OK)
+        return e;
+    if (value->integer < 1 || value->integer > PTY_SIDE_MAX)
+        return ERROR_BAD_REQUEST;
+    *to = (int)value->integer;
+    return OK;
 }
 
 static Error find_foreground(const Node *root, Values *values)
@@ -405,9 +411,9 @@ static Error read_values(const Node *root, Values *values)
     *values = (Values){ 0 };
     if (root->type != DB_OBJECT || root->count != COUNT)
         return ERROR_NOT_SUPPORTED;
-    Error e = check_side(root, "columns");
+    Error e = find_side(root, "columns", &values->columns);
     if (e == OK)
-        e = check_side(root, "rows");
+        e = find_side(root, "rows", &values->rows);
     if (e == OK)
         e = find_bool(root, "echo", &values->echo);
     if (e == OK)
@@ -421,15 +427,18 @@ static Error read_values(const Node *root, Values *values)
     return e;
 }
 
-static void use_values(Pty *p, const Values *values)
+/* Whether the size is another one. */
+static bool use_values(Pty *p, const Values *values)
 {
     lock(&p->lock);
+    bool resized = p->values.columns != values->columns || p->values.rows != values->rows;
     /* Between keys and lines, all that was typed so far is finished, and ends there. */
     if (p->values.lines != values->lines && p->end > p->oldest)
         finish_line(p);
     p->values = *values;
     wake_all(p);
     unlock(&p->lock);
+    return resized;
 }
 
 static Error update_settings(Resource *resource, const DbChange *changes)
@@ -447,7 +456,10 @@ static Error update_settings(Resource *resource, const DbChange *changes)
         return e;
     }
     db_memory_accept(p->settings, next);
-    use_values(p, &values);
+    /* Without the pty's lock, as "stop". An error is in the log, and the size has changed all the same. */
+    if (use_values(p, &values))
+        for (int i = 0; i < values.foreground_count; i++)
+            process_tell_listener(values.foreground[i], "resized");
     return OK;
 }
 

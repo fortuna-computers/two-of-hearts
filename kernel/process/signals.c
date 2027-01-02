@@ -57,16 +57,26 @@ static Error need_stream(Process *process)
     return process->signals.stream ? OK : memory_stream_create(&options, &process->signals.stream);
 }
 
-static Error write_message(Process *process, const char *message)
+/* once: not if the same message waits there already. */
+static Error write_message(Process *process, const char *message, bool once)
 {
     size_t written;
 
     lock(&signals_lock);
     Error e = need_stream(process);
-    if (e == OK)
+    if (e == OK && !(once && memory_stream_has(process->signals.stream, message, strlen(message))))
         e = memory_stream_write(process->signals.stream, "", message, strlen(message), &written);
     unlock(&signals_lock);
     return e;
+}
+
+static void log_lost(Process *process, const char *message, Error e)
+{
+    char name[PROCESS_NAME_SIZE];
+
+    process_name(process, name);
+    log_error("program", "%s (%d) didn't get the message \"%s\": %s", name, process_number(process), message,
+              e == ERROR_NOTHING_NOW ? "its signals are full" : error_text(e));
 }
 
 Error process_tell(int number, const char *message)
@@ -80,14 +90,26 @@ Error process_tell(int number, const char *message)
     Process *process = process_use(number);
     if (!process)
         return ERROR_GONE;
-    e = write_message(process, message);
-    if (e != OK && e != ERROR_GONE) {
-        char name[PROCESS_NAME_SIZE];
+    e = write_message(process, message, false);
+    if (e != OK && e != ERROR_GONE)
+        log_lost(process, message, e);
+    process_leave(process);
+    return e;
+}
 
-        process_name(process, name);
-        log_error("program", "%s (%d) didn't get the message \"%s\": %s", name, number, message,
-                  e == ERROR_NOTHING_NOW ? "its signals are full" : error_text(e));
-    }
+Error process_tell_listener(int number, const char *message)
+{
+    Process *process = process_use(number);
+    Error e = OK;
+
+    if (!process)
+        return OK;
+    if (process_reads_signals(process))
+        e = write_message(process, message, true); /* or many of them would leave no room for a "stop" */
+    if (e == ERROR_GONE || e == ERROR_NOTHING_NOW)
+        e = OK;
+    if (e != OK)
+        log_lost(process, message, e);
     process_leave(process);
     return e;
 }

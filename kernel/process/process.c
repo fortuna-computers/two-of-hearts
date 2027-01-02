@@ -207,6 +207,14 @@ void process_answers_stop(Process *process)
     unlock(&processes_lock);
 }
 
+bool process_reads_signals(Process *process)
+{
+    lock(&processes_lock);
+    bool reads = process->answers_stop;
+    unlock(&processes_lock);
+    return reads;
+}
+
 /* ---- The function that runs on signals ---- */
 
 Error process_set_on_signal(Process *process, void (*function)(void))

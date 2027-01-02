@@ -72,6 +72,11 @@ Error process_end(int number);
  * so. Call it without locks: it may end the program, and what it created goes away. */
 Error process_tell(int number, const char *message);
 
+/* The same for a message that may be lost, such as "resized": only to a program that has opened its `signals`, since
+ * nobody would read it in those of another, and only if the same one doesn't wait there already. OK also if it
+ * hasn't, if it has ended, and if its queue is full. Not for "stop". */
+Error process_tell_listener(int number, const char *message);
+
 /* ---- Modules of the kernel that are a parent like any other: a number, `info` and `signals` in /proc ---- */
 
 /* It has no program and no thread, can't be paused, and never ends. "stop" to it is a message like the others.

@@ -510,6 +510,7 @@ program's start, and anybody may write to it:
 | `ended 14 stopped` | the kernel | it was stopped |
 | `paused 14`, `continued 14` | the kernel | program 14, which it started, was [paused or continued](#pausing-one) |
 | `continue` | the kernel | this program was paused, and continues. Only if it had opened its `signals` |
+| `resized` | the kernel | it is in front of a [terminal](pty.md#settings), whose size changed. Only if it had opened its `signals`, and only one waits there at a time |
 
 Any other text also arrives, up to 64 bytes. A message has no zero or new line at its end, so `stop` with a new line
 isn't "stop". Its [sender](memory-stream.md#senders) is the number of the program that wrote it, or `""` if it was the
@@ -669,6 +670,7 @@ answers `ERROR_GONE`, until somebody registers a name in it again.
 - [`process_current`](#process_current): the number of the one that is running.
 - [`process_end`](#process_end): ends one.
 - [`process_tell`](#process_tell): sends a message to its `signals`.
+- [`process_tell_listener`](#process_tell_listener): the same, only if it reads them.
 - [`process_add_module`](#process_add_module): puts a module of the kernel in `/proc`.
 - [`process_forget_all`](#process_forget_all): closes and ends all that a module had.
 - [`processes_pause`](#processes_pause): pauses all (with `processes_resume`).
@@ -922,6 +924,34 @@ hasn't opened them. The kernel's modules use it, such as a [pty](pty.md#input) f
 
 The caller must hold no lock: the program may end, and what it created goes away. It can be the program of this very
 thread, which then ends when its call to the kernel does.
+
+## process_tell_listener
+
+### Synopsis
+
+```c fragment
+Error process_tell_listener(int number, const char *message);
+```
+
+### Description
+
+As [`process_tell`](#process_tell), for a message that may be lost, such as `resized` of a [pty](pty.md#settings). It does
+nothing in these cases, each of which is `OK`, without a line in the log:
+
+- The program hasn't opened its [`signals`](#signals). Nobody would read the message, and its queue would take 4 KB.
+- The same message waits there already. So many of them still leave room for a "stop".
+- The queue is full.
+- The program has ended.
+
+### Parameters
+
+- `number`: the program's. A module of the kernel always gets the message.
+- `message`: up to 64 bytes. Not "stop".
+
+### Return value
+
+- `OK`
+- Any other error, such as `ERROR_NO_MEMORY`: the message is lost, and the log says so.
 
 ## process_add_module
 

@@ -58,6 +58,8 @@ const char *b2h_pty_own(void);
 The folder of the terminal where this program runs, from the variable `TERMINAL`. It doesn't look whether the folder is
 there.
 
+A program in front of the terminal hears of its new size by the signal [`resized`](b2h-signal.md#b2hsignal).
+
 ### Return value
 
 The path, or NULL: no terminal (the variable isn't there, or is empty). The text is good until the variable is

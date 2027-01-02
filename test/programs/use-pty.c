@@ -75,6 +75,117 @@ static int interrupt(const char *path, bool answers)
     return 0;
 }
 
+static Stream *own_signals;
+
+static bool is_next_signal(const char *expected, size_t size, uint32_t limit_ms)
+{
+    char text[64];
+    size_t got;
+
+    return stream_read(own_signals, text, sizeof text, &got, limit_ms) == OK && got == size &&
+           memcmp(text, expected, size) == 0;
+}
+
+#define IS_RESIZED(limit_ms) is_next_signal("resized", 7, limit_ms)
+#define IS_STOP(limit_ms) is_next_signal("stop", 4, limit_ms)
+
+/* Writes an "r" in the output for each new size, until "stop". */
+static int tell_sizes(const char *output_path)
+{
+    Stream *output;
+    char text[64];
+    size_t got;
+
+    NEED(stream_open(own_path("/signals"), OPEN_READ, &own_signals, 0) == OK);
+    NEED(stream_open(output_path, OPEN_WRITE, &output, 0) == OK);
+    LOG("waiting");
+    for (;;) {
+        NEED(stream_read(own_signals, text, sizeof text, &got, FOREVER) == OK);
+        if (got == 4 && memcmp(text, "stop", 4) == 0)
+            return 0;
+        NEED(got == 7 && memcmp(text, "resized", 7) == 0);
+        NEED(stream_write(output, "r", 1, NULL, FOREVER) == OK);
+    }
+}
+
+/* Opens its signals only after a line: nothing came before. */
+static int listen_late(const char *input_path)
+{
+    Stream *input;
+    char line[8], text[64];
+
+    NEED(stream_open(input_path, OPEN_READ, &input, 0) == OK);
+    LOG("waiting");
+    NEED(stream_read(input, line, sizeof line, NULL, FOREVER) == OK);
+    NEED(stream_open(own_path("/signals"), OPEN_READ, &own_signals, 0) == OK);
+    NEED(stream_read(own_signals, text, sizeof text, NULL, 0) == ERROR_TIME_LIMIT);
+    return 0;
+}
+
+/* Reads its signals only after a line: of many sizes there is one message, and the "stop" had room. */
+static int read_late(const char *input_path)
+{
+    Stream *input;
+    char line[8], text[64];
+
+    NEED(stream_open(own_path("/signals"), OPEN_READ, &own_signals, 0) == OK);
+    NEED(stream_open(input_path, OPEN_READ, &input, 0) == OK);
+    LOG("waiting");
+    NEED(stream_read(input, line, sizeof line, NULL, FOREVER) == OK);
+    NEED(IS_RESIZED(0) && IS_STOP(0));
+    NEED(stream_read(own_signals, text, sizeof text, NULL, 0) == ERROR_TIME_LIMIT);
+    return 0;
+}
+
+/* Changes the size itself, when a line says that it is in the foreground. */
+static int resize(const char *input_path, const char *settings_path)
+{
+    Stream *input;
+    Database *settings;
+    char line[8];
+
+    NEED(stream_open(own_path("/signals"), OPEN_READ, &own_signals, 0) == OK);
+    NEED(stream_open(input_path, OPEN_READ, &input, 0) == OK);
+    NEED(db_open(settings_path, OPEN_WRITE, &settings, NULL, 0) == OK);
+    LOG("waiting");
+    NEED(stream_read(input, line, sizeof line, NULL, FOREVER) == OK);
+    NEED(db_set_int(settings, "columns", 33) == OK && res_flush(HANDLE(settings), NULL) == OK);
+    NEED(IS_RESIZED(0));
+    return 0;
+}
+
+static volatile int sizes, others;
+
+static void on_signal(void)
+{
+    char text[64];
+    size_t got;
+
+    while (stream_read(own_signals, text, sizeof text, &got, 0) == OK)
+        if (got == 7 && memcmp(text, "resized", 7) == 0)
+            sizes = sizes + 1;
+        else
+            others = others + 1;
+}
+
+/* input_path: where it waits for a line that never comes. Empty: it calculates. */
+static int be_interrupted(const char *input_path)
+{
+    Stream *input = NULL;
+    char line[8];
+
+    NEED(stream_open(own_path("/signals"), OPEN_READ, &own_signals, 0) == OK);
+    NEED(!*input_path || stream_open(input_path, OPEN_READ, &input, 0) == OK);
+    NEED(process_on_signal(on_signal) == OK);
+    LOG("waiting");
+    if (input)
+        NEED(stream_read(input, line, sizeof line, NULL, FOREVER) == ERROR_INTERRUPTED);
+    while (sizes == 0 && others == 0)
+        ;
+    NEED(others == 0);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     NEED(argc >= 3);
@@ -83,6 +194,11 @@ int main(int argc, char **argv)
     case 'a': return answer();
     case 'i': return interrupt(argv[2], false);
     case 'I': return interrupt(argv[2], true);
+    case 'r': return tell_sizes(argv[2]);
+    case 'l': return listen_late(argv[2]);
+    case 'L': return read_late(argv[2]);
+    case 's': return resize(argv[2], argv[3]);
+    case 'f': return be_interrupted(argv[2]);
     case 'z': LOG("waiting"); sleep_ms(FOREVER);
     }
     return __LINE__;

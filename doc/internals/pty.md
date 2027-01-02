@@ -69,13 +69,17 @@ A [database](database.md), for everybody with the path. The terminal changes the
 | `columns`, `rows` | int | as created | the size of the terminal, 1 to 1,000 |
 | `echo` | bool | true | what is typed goes to `output` |
 | `lines` | bool | true | whole lines, with editing. false: each key at once |
-| `foreground` | list of int | empty | the programs that get "stop" at Ctrl-C, by number, at most 16 |
+| `foreground` | list of int | empty | the programs in front, by number, at most 16: they get "stop" at Ctrl-C, and `resized` |
 | `ctrl_c_as_key` | bool | false | Ctrl-C is a key like the others, whoever is in `foreground` |
 | `newlines` | bool | true | in `output`, `\n` becomes `\r\n` |
 
 - A flush is all or nothing, and counts from the next byte on.
 - There can be no other key, and only the items of `foreground` can be removed or moved.
-- A program hears of a new size by [subscribing](database.md#hearing-of-changes) to `columns` and `rows`.
+- **A new size**: each program in `foreground` that has opened its [`signals`](process.md#signals) gets `resized`, once for
+  both numbers, when the new size can already be read here. Who changed it gets it too. A flush that leaves both as they
+  were tells nobody.
+- A program that isn't in front hears of a new size by [subscribing](database.md#hearing-of-changes) to `columns` and
+  `rows`.
 
 ## input
 
@@ -206,4 +210,5 @@ Nobody finds the pty any more, and the module can't use it again. `gone`: its ow
 - One lock covers the streams, and is taken inside that of `ipc`. The values have their own, and each flush copies
   them to where the streams look.
 - "stop" is sent without locks, in the thread that types: it may end a program, even the one that is writing, and
-  that program's `shared` goes with it.
+  that program's `shared` goes with it. `resized` is sent without the pty's lock, in the thread that flushes, by
+  [`process_tell_listener`](process.md#process_tell_listener).

@@ -43,6 +43,10 @@ typedef struct {
   pause: the same text from a program is `B2H_SIGNAL_OTHER`.
 - `text`: as it came.
 
+**A new size of the terminal** is `B2H_SIGNAL_OTHER` with the text `resized` and the sender 0. It comes to the programs in
+front, those that Ctrl-C stops, if they read their signals or have a function. Then read `columns` and `rows` in the
+terminal's [`settings`](../internals/pty.md#settings). Many changes may give only one signal.
+
 ## b2h_signal_read
 
 ### Synopsis
