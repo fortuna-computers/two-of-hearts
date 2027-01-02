@@ -608,6 +608,9 @@ Those about what programs see are in DECISIONS, marked (7.5).
   - They are a constant table in `places.c`, not registered by a module. Why: they take no memory, and can't go away.
   - `/` has a `get` of its own. Why: a listing doesn't tell where a link leads (`bin/to`).
   - `OPEN_NEW` at one of them is `ERROR_FILE_EXISTS`, also if its target is missing. Why: as the links in `/tmp` and on cards.
+- **2027-01-01, One search for the values of one name, as built (8.3.2.1).** (Claude's.) Why it was wanted: `posix.md` "One search gives all the values of a name". Times: `reports/8.3.2.1.md`.
+  - `folder_list_fields` passes the details on with `names_tell`, a second function of `Names`. Why: no module had to change. A module that lists its values by itself (the streams of `ipc`) tells nothing, and each value is asked for.
+  - What isn't flushed is copied from the same list without `id` and `device`. Why: nobody can set them, and until the flush the name has none.
 
 ## Open design questions
 
