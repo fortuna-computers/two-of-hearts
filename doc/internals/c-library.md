@@ -76,7 +76,7 @@ musl's `getenv`, `setenv`, `putenv`, `unsetenv`, `clearenv` and `environ` (`src/
 All of musl's headers are there, so a program that calls anything else compiles, and the linker then says which function
 is missing.
 
-It takes 55 KB of a program's memory on the Nano, where its file has 70 KB, all with our own functions.
+It takes 56 KB of a program's memory on the Nano, where its file has 70 KB, all with our own functions.
 `core.1` takes 59 KB, and its file has 72 KB. `math.1` takes 88 KB, and its file has 98 KB. `rare-math.1` takes 105 KB, and its file has 113 KB.
 `text.1` takes 65 KB, and its file has 74 KB, without [its tables](#the-tables). Each running program has its own copy.
 
@@ -400,12 +400,15 @@ no better one is `EIO`. A new error of the kernel doesn't compile until it has a
 
 ## Threads
 
-- **`errno` is each thread's own**, however the thread was started. The library finds it by the thread's number, which it
-  asks of the kernel: about 1 us on the Nano, only when `errno` is used.
-- It has places for 64 threads besides the main one. After that, a new thread takes the place of the oldest one. If that one
-  is still running, it can lose its `errno` once.
+- **`errno` is each thread's own**, however the thread was started. It is the first thing in the thread's record, where the
+  [POSIX library](posix.md#threads) also keeps what it knows of the thread (`library/c/thread-record.h`).
+- On the Nano the register `tp` has the record's address, so `errno` takes 0.07 us. The kernel starts each thread with 0 there, and
+  the first use then looks for a record. In the emulator that register is Linux's, so the library asks the kernel for the thread's number each time.
+- There are records for 64 threads besides the main one. A new thread gets a free one, or that of a thread that the kernel no longer
+  has. Only if all 64 still run, it shares that of the oldest one that isn't of `pthread_create`.
 - `malloc`, `atexit`, `at_quick_exit` and `random`, with their companions, can be called by several threads at once.
-  A thread that has to wait for another sleeps 1 ms and tries again (`library/c/lock.c`).
+  A thread that has to wait for another sleeps 1 ms and tries again (`library/c/lock.c`): these locks are only held for a moment. Those of
+  `pthread.h` have a real queue.
 - **A function of [`process_on_signal`](process.md#being-interrupted) must not call those**, nor what uses them, such as
   `strdup`. The thread that it interrupts may be inside `malloc`, with its lock, and the function would wait for it
   forever. The POSIX library knows when that is so, by `library/c/locks.h`, and [runs its functions later](posix.md#inside-a-function).

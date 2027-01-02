@@ -108,6 +108,7 @@ enter:
     mv t1, a0
     mv a0, a1
     mv a1, a2
+    li tp, 0 /* as with memory protection: the C library knows by it that a thread has no record yet */
     jalr t1
 
     begin_change

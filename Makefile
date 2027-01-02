@@ -167,6 +167,7 @@ LIBRARIES_posix-names    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-users    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-inherit  := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-waits    := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-pthreads := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-programs := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-signals  := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-terminal := posix.1 core.1 base2h.1 res2h.1
@@ -263,7 +264,7 @@ $(foreach name,$(C_TABLES),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/progr
 POSIX_PROGRAMS := $(filter posix-%,$(C_PROGRAMS))
 $(POSIX_PROGRAMS:%=$(BUILD)/test/posix/%): $(BUILD)/test/posix/%: test/programs/%.c test/programs/posix-compare.h test/programs/posix-children.h Makefile
 	@mkdir -p $(@D)
-	$(CC) -std=gnu17 -Wall -Wextra -Werror -g -D_GNU_SOURCE -DON_LINUX -o $@ $<
+	$(CC) -std=gnu17 -Wall -Wextra -Werror -g -D_GNU_SOURCE -DON_LINUX -pthread -o $@ $<
 $(POSIX_PROGRAMS:%=$(BUILD)/test/%-linux.h): $(BUILD)/test/%-linux.h: $(BUILD)/test/posix/%
 	@rm -f $@
 	$(ON_LINUX_$*) $< </dev/null >$<.txt
@@ -401,7 +402,6 @@ NAMED_FLAGS = $(if $(NAMED),-Wl$(comma)--no-as-needed -L$(@D) $(addprefix -l:,$(
 $(BUILD)/test/programs/%.o $(BUILD)/test/libraries/%.o: CFLAGS = $(PROGRAM_CFLAGS)
 # Or GCC would turn memcpy into a call to memcpy.
 $(BUILD)/test/programs/gcc-calls.o: CFLAGS = $(PROGRAM_CFLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
-$(BUILD)/test/programs/posix-threads-fast.o: CFLAGS = $(PROGRAM_CFLAGS:-Og=-O2)
 
 object = $(patsubst %.c,$(BUILD)/%.o,$(1))
 
@@ -733,8 +733,6 @@ NANO_PROGRAM_CC := riscv32-esp-elf-gcc -march=rv32imafc_zicsr_zifencei -mabi=ilp
 
 $(NANO)/programs/%.o: test/programs/%.c
 	$(NANO_PROGRAM_CC) $(PROGRAM_CFLAGS) $(if $(filter gcc-calls,$*),-fno-builtin -fno-tree-loop-distribute-patterns) -c -o $@ $<
-
-$(NANO)/programs/posix-threads-fast.o: PROGRAM_CFLAGS := $(PROGRAM_CFLAGS:-Og=-O2)
 
 $(NANO)/programs/library/%.o: library/%.c
 	@mkdir -p $(@D)

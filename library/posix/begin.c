@@ -1,6 +1,7 @@
 /* posix.1: what it does before main. */
 #include "signals.h"
 #include "terminal.h"
+#include "threads.h"
 
 #include <signal.h>
 #include <string.h>
@@ -33,6 +34,7 @@ static void find_name(void)
 __attribute__((visibility("hidden"))) void library_begin(void)
 {
     find_name();
+    threads_begin();
     descriptors_set_hooks(&(DescriptorHooks){
         .no_reader = no_reader,
         .begin = signals_begin_wait,

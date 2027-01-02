@@ -1,5 +1,5 @@
 /* posix.1: what the computer is, and its limits. */
-#include "posix.h"
+#include "threads.h"
 
 #include <limits.h>
 #include <signal.h>
@@ -124,6 +124,10 @@ PUBLIC long sysconf(int name)
     case _SC_NZERO: return NZERO;
     case _SC_MINSIGSTKSZ: return MINSIGSTKSZ;
     case _SC_SIGSTKSZ: return SIGSTKSZ;
+    case _SC_THREAD_THREADS_MAX: return THREADS_MOST;
+    case _SC_THREAD_KEYS_MAX: return PTHREAD_KEYS_MAX;
+    case _SC_THREAD_DESTRUCTOR_ITERATIONS: return PTHREAD_DESTRUCTOR_ITERATIONS;
+    case _SC_THREAD_STACK_MIN: return PTHREAD_STACK_MIN;
     /* What there is. */
     case _SC_VERSION:
     case _SC_2_VERSION:
@@ -131,6 +135,11 @@ PUBLIC long sysconf(int name)
     case _SC_FSYNC:
     case _SC_MONOTONIC_CLOCK:
     case _SC_CPUTIME:
+    case _SC_THREADS:
+    case _SC_THREAD_SAFE_FUNCTIONS:
+    case _SC_THREAD_ATTR_STACKADDR:
+    case _SC_THREAD_ATTR_STACKSIZE:
+    case _SC_CLOCK_SELECTION:
     case _SC_SPAWN: return _POSIX_VERSION;
     case _SC_XOPEN_VERSION: return _XOPEN_VERSION;
     case _SC_JOB_CONTROL:
@@ -155,15 +164,7 @@ PUBLIC long sysconf(int name)
     case _SC_ATEXIT_MAX:
     case _SC_PHYS_PAGES:
     case _SC_AVPHYS_PAGES:
-    /* What there isn't, or not yet: 8.3.3 brings the threads, sockets, mmap and timers. */
-    case _SC_THREADS:
-    case _SC_THREAD_SAFE_FUNCTIONS:
-    case _SC_THREAD_DESTRUCTOR_ITERATIONS:
-    case _SC_THREAD_KEYS_MAX:
-    case _SC_THREAD_STACK_MIN:
-    case _SC_THREAD_THREADS_MAX:
-    case _SC_THREAD_ATTR_STACKADDR:
-    case _SC_THREAD_ATTR_STACKSIZE:
+    /* What there isn't, or not yet: 8.3.3 brings the other locks, sockets, mmap and timers. */
     case _SC_THREAD_PRIORITY_SCHEDULING:
     case _SC_THREAD_PRIO_INHERIT:
     case _SC_THREAD_PRIO_PROTECT:
@@ -182,7 +183,6 @@ PUBLIC long sysconf(int name)
     case _SC_TIMER_MAX:
     case _SC_DELAYTIMER_MAX:
     case _SC_TIMEOUTS:
-    case _SC_CLOCK_SELECTION:
     case _SC_IPV6:
     case _SC_RAW_SOCKETS:
     case _SC_SS_REPL_MAX:

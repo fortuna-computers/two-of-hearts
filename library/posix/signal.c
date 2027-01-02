@@ -478,7 +478,9 @@ static int keep_parents_wishes(void)
 
     if (!copy)
         return -1;
+    __lock(lock);
     *copy = wishes;
+    __unlock(lock);
     parents_wishes = copy;
     return 0;
 }
@@ -570,10 +572,20 @@ int signals_block(SignalBits wanted, SignalBits *before)
     return 0;
 }
 
+static SignalBits blocked_now(void)
+{
+    __lock(lock);
+
+    const SignalBits bits = wishes.blocked;
+
+    __unlock(lock);
+    return bits;
+}
+
 PUBLIC int sigprocmask(int how, const sigset_t *restrict set, sigset_t *restrict before)
 {
     const SignalBits bits = set ? signal_bits(set) : 0;
-    SignalBits old = wishes.blocked;
+    SignalBits old = blocked_now();
 
     if (set) {
         SignalBits wanted;
@@ -599,7 +611,7 @@ PUBLIC int sigpending(sigset_t *set)
     for (int number = 1; number < _NSIG; number++)
         if (is_waiting(number))
             bits |= SIGNAL_BIT(number);
-    signal_bits_to_set(bits & wishes.blocked, set);
+    signal_bits_to_set(bits & blocked_now(), set);
     return 0;
 }
 
@@ -607,15 +619,20 @@ PUBLIC int sigpending(sigset_t *set)
 PUBLIC int sigaltstack(const stack_t *restrict wanted, stack_t *restrict before)
 {
     static stack_t kept = { .ss_flags = SS_DISABLE };
-    const stack_t old = kept;
 
     if (wanted) {
         if (wanted->ss_flags & ~SS_DISABLE)
             return failed(EINVAL);
         if (!(wanted->ss_flags & SS_DISABLE) && wanted->ss_size < MINSIGSTKSZ)
             return failed(ENOMEM);
-        kept = wanted->ss_flags & SS_DISABLE ? (stack_t){ .ss_flags = SS_DISABLE } : *wanted;
     }
+    __lock(lock);
+
+    const stack_t old = kept;
+
+    if (wanted)
+        kept = wanted->ss_flags & SS_DISABLE ? (stack_t){ .ss_flags = SS_DISABLE } : *wanted;
+    __unlock(lock);
     if (before)
         *before = old;
     return 0;

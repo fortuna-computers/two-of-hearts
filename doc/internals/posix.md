@@ -16,6 +16,7 @@ in parts: this page says what is there now.
 - [Ctrl-C](#ctrl-c)
 - [Waiting for several](#waiting-for-several)
 - [Alarms](#alarms)
+- [Threads](#threads)
 - [The terminal](#the-terminal)
 - [A program that uses it](#a-program-that-uses-it)
 - [What differs from Linux](#what-differs-from-linux)
@@ -34,6 +35,7 @@ in parts: this page says what is there now.
 | `sys/resource.h`, `sys/times.h` | `getpriority`, `setpriority`, `getrlimit`, `setrlimit`, `getrusage`; `times` |
 | `syslog.h` | all of it |
 | `signal.h` | all but `sigqueue`, `pthread_sigmask`, `pthread_kill`, `psiginfo`, and the old `sighold`, `sigignore`, `sigpause`, `sigrelse`, `sigset` and `bsd_signal` |
+| `pthread.h` | [threads](#threads), mutexes, conditions, keys, `pthread_once` and their attributes. Not yet: read-write locks, barriers, spin locks, cancelling, `pthread_cleanup_push`, `pthread_getschedparam` and its companions. Not planned: `pthread_setconcurrency`, `pthread_setaffinity_np`, `pthread_setattr_default_np` |
 | `poll.h` | `poll`, `ppoll` |
 | `sys/select.h` | `select`, `pselect` |
 | `termios.h` | all of it |
@@ -58,7 +60,7 @@ The headers are musl's, and have all of POSIX: a program that calls anything els
 which function is missing. What is standard C is in the [C library](c-library.md), and so are `tmpfile`, `tmpnam` and `tempnam`.
 `fnmatch` is in [`text.1`](c-library.md#regular-expressions). `wordexp` isn't there.
 
-On the Nano it takes 78 KB of a program's memory, and its file has 97 KB.
+On the Nano it takes 90 KB of a program's memory, and its file has 112 KB.
 
 ## Descriptors
 
@@ -170,7 +172,7 @@ another is `EPERM`.
 the emulator. The release is always `1` and the version empty: the kernel tells its own to no program. The name is changed in
 `/net/settings`, not by `sethostname`.
 
-**`sysconf`** says -1, without an error, of what isn't there, such as threads, and of how much memory there is, which no program can
+**`sysconf`** says -1, without an error, of what isn't there, such as sockets, and of how much memory there is, which no program can
 ask. For `_SC_ARG_MAX` it is 16384: all arguments and variables together.
 
 **Priorities** are the kernel's three, in the program's [`settings`](process.md#settings):
@@ -302,7 +304,7 @@ makes signals of them with [`b2h_signal_on`](../developer/b2h-signal.md#b2h_sign
 
 **A program that asks for nothing** never opens its `signals`, and "stop" ends it without any code. It begins to listen when it first gives a
 signal a function, ignores one that would do something, or blocks one. This first time must be in the main thread: in
-another it is `EINVAL`. From then on:
+another it is `EINVAL`, unless the main thread has called [`pthread_create`](#threads), which also begins to listen. From then on:
 
 | Comes | Is |
 |---|---|
@@ -393,13 +395,56 @@ On the Nano `poll` of a pipe that is ready takes 81 us, 216 with a time limit, f
 one that is set starts a thread, which stays and sleeps until the time. It takes one of the program's
 [areas of memory](nano.md#memory-protection), as any thread.
 
-- The program listens to [signals](#signals) from then on. So the first time must be in the main thread: `EINVAL` otherwise.
+- The program listens to [signals](#signals) from then on. So the first time must be in the main thread, or after its first `pthread_create`: `EINVAL` otherwise.
 - If no thread can start, `setitimer` is `ENOMEM`. `alarm` can't tell an error, so the log does.
 - An interval doesn't drift. Ends that pass while the last one wasn't sent yet are lost.
 - After `exec` there is no alarm. In the lines of [`vfork`'s child](#starting-programs) `setitimer` is `EINVAL`, and `alarm` does nothing, with
   a line in the log: this program's stays as it is.
 
 On the Nano setting one takes 0.29 ms.
+
+## Threads
+
+A thread of `pthread_create` is one of [the kernel's](process.md#threads), on a stack that the library gives it. There can be 64 in
+a program, with the main one; one more is `EAGAIN`, and so is one without memory.
+
+**Stacks** have 64 KB, unless `pthread_attr_setstacksize` asks for another size, up to 1 MB. Less than 4 KB counts as 4 KB. They come from `malloc`,
+so threads take none of the program's [areas of memory](nano.md#memory-protection). Up to 4 are kept for the next threads.
+
+**A stack that overflows** isn't noticed by the processor, since what is below it belongs to the program too. So the library puts a mark of 16 bytes at its
+end, and looks at it in each wait and when the thread ends. If it changed, the program ends as with `abort`, and the log says:
+
+```
+worker: stack overflow in the thread decoder
+```
+
+- It can miss one that goes past the mark without writing on it, and something else may have been damaged before.
+- `decoder` is the name of `pthread_setname_np`. Only this library knows it: the kernel's lists don't show it.
+- The guard size of the attributes is kept and changes nothing. In the emulator there is no mark: Linux guards the stacks there.
+
+**A mutex** that is free is taken without a call to the kernel. Given back, it is free, and the first thread that waits is woken to try again. One that
+comes in between may take it first. That is much faster than handing it over, but there is no order.
+
+**A wait until a date**, such as `pthread_cond_timedwait` with `CLOCK_REALTIME`, sees within a second that the date was set.
+
+**The end.** When `main` returns, all threads end, as with `exit`. After `pthread_exit` in the main thread the others go on, and the last
+one's end is the program's, with 0.
+
+**With signals.** Their functions [run in the main thread](#inside-a-function), also while it waits for a mutex, a condition or another thread, and then it waits
+on. They may call `pthread_cond_signal`. But one that interrupted such a wait must not leave by `siglongjmp`: the library would still have the thread in its queue.
+
+**Threads of [`b2h_thread_start`](../developer/b2h-thread.md)** can use all this too, and count among the 64. But `pthread_exit` there ends the program, with
+a line in the log, and what they set for a key is never given to its destructor.
+
+Times:
+
+| | Nano | Emulator |
+|---|---|---|
+| a mutex that is free, taken and given back | 0.29 us | 0.02 us |
+| the same, recursive | 0.62 us | 0.17 us |
+| four threads that want one mutex, each time | 9 us | 4 us |
+| a turn between two threads, with a condition | 185 us | 4 us |
+| `pthread_create` and `pthread_join` | 0.94 ms | 0.12 ms |
 
 ## The terminal
 
@@ -539,6 +584,12 @@ nothing of it.
 | More than 64 that can wait, in `poll` or `select` | `EINVAL` | work |
 | The time given to `select` | stays | what is left of it |
 | An alarm after `exec` | gone | stays |
+| `pthread_join`, `pthread_detach` of a thread that was joined | `ESRCH` | undefined |
+| Mutexes and conditions shared by two programs, robust ones, and those with a priority | `ENOTSUP`, when the attribute is set | work |
+| `pthread_attr_setschedpolicy` with `SCHED_FIFO` or `SCHED_RR` | `ENOTSUP` | works |
+| `pthread_attr_setstack` of less than 4 KB or more than 1 MB, `pthread_attr_setstacksize` of more than 1 MB | `EINVAL` | the least is 16 KB, and there is no most |
+| `pthread_atfork` | 0, and never runs anything, as there is no `fork` | works |
+| `pthread_create` in the lines of `vfork`'s child | `EINVAL` | works |
 | `ITIMER_VIRTUAL`, `ITIMER_PROF` | `EINVAL` | work |
 | `ws_xpixel`, `ws_ypixel` | 0 | kept |
 | A size of 0 | `EINVAL` | accepted |
@@ -573,6 +624,9 @@ nothing of it.
 | `library/posix/signal.c`, `kill.c`, `signal-wait.c`, `signals.h` | what each signal does, and the mask; sending; `pause`, `sigwait` and the jumps |
 | `library/posix/poll.c` | `poll` and `select`: one wait for each side of each number |
 | `library/posix/timer.c` | `alarm` and `setitimer`: the thread, which a byte in a pipe wakes when the time changes |
+| `library/posix/thread.c`, `thread-attributes.c`, `thread-keys.c` | starting, ending and joining, and the stacks; attributes and names; the values of each thread |
+| `library/posix/mutex.c`, `condition.c` | mutexes; conditions |
+| `library/posix/thread-wait.c`, `threads.h` | how all of these wait: a queue in the program's memory, and a stream for each thread, which a byte wakes |
 | `library/posix/terminal.c`, `terminal.h` | which numbers are terminals, `termios`, the size, `ioctl`. The group in front is in `foreground.c` |
 | `library/posix/own.c` | the program's numbers and its end |
 | `library/posix/posix.h` | for these files only |
@@ -589,7 +643,7 @@ nothing of it.
 
 ## Tests
 
-`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c`, `posix-terminal.c` and `posix-waits.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
+`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c`, `posix-terminal.c`, `posix-waits.c` and `posix-pthreads.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
 
 1. When the tests are built, the same program is compiled for the PC's own Linux and its C library (`-DON_LINUX`), and run. It
    writes a line for each call, such as `close(4): -1 EBADF`, in a new folder of `/tmp`.

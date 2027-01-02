@@ -13,13 +13,15 @@ How it works: `doc/internals/c-library.md`.
 | `third_party/compiler-rt/` | LLVM's 23.1.8, unchanged: `double` and 64 bits on the Nano |
 | `library/files.mk` | The libraries of `/rom/lib`, and the files of each, also those for one processor |
 | `library/c/start.c` | Linked into each program that uses the library: from `program_entry` to `exit` |
-| `library/c/lock.c`, `locks.h`, `errno.c` | What musl needs inside: the locks, with what the signals of `posix.1` ask of them, and the `errno` of each thread |
+| `library/c/lock.c`, `locks.h` | What musl needs inside: the locks, with what the signals of `posix.1` ask of them |
+| `library/c/errno.c`, `thread-record.h` | The record of each thread, with its `errno` and what `posix.1` has of it. Exported for `posix.1` |
 | `library/c/waits.h` | Inside `core.1`: when a signal ends a read, a write or a sleep |
 | `library/c/pages.h`, `pages.c`, `malloc.c` | The pages under `malloc`, from `memory_more`; and the names of `malloc` |
 | `library/c/no-files.c` | The `__uflow` that `strtol` never calls, hidden; `core.1` has the real one |
 | `library/c/core.c` | What `core.1` does at the start: writing the buffers at the end |
 | `library/c/descriptors.h`, `descriptors.c`, `errors.h`, `errors.c` | The numbers of open files, and `Error` as `errno`. Exported, for 8.3 |
 | `library/posix/` | `posix.1`: `begin.c` (the hooks of the table), `descriptor.c`, `pipe.c`, `path.c`, `own.c`, `stat.c`, `folder.c`, `listing.c`, `link.c`, `at.c`, `date.c`, `owner.c`, `space.c`, `pattern-classes.c` (for musl's `glob`); `users.c`, `system.c`, `limits.c`, `log.c` (the user, `uname`, `sysconf`, priorities, limits, `syslog`); starting programs: `start.c`, `start.h`, `inherit.c` (`umask`, ignored signals, priority), `script.c`, `spawn.c`, `exec.c`, `vfork.c` with `vfork-*.S`, `shell.c`, `children.c`, `wait.c`, `group.c`, `foreground.c`; signals: `signal.c`, `kill.c`, `signal-wait.c`, `signals.h`; waiting: `poll.c` (`select` too), `timer.c` (`alarm`, `setitimer`); the terminal: `terminal.c`, `terminal.h`, with `foreground.c`; and `names.txt`, what it exports. How it works: `doc/internals/posix.md` |
+| `library/posix/thread.c`, `thread-attributes.c`, `thread-keys.c`, `mutex.c`, `condition.c`, `thread-wait.c`, `threads.h` | In `posix.1`: `pthread.h` |
 | `library/base2h/entry.c`, `details.c`, `date.c` | Also compiled into `posix.1`: a thing in its folder, and its values |
 | `third_party/musl/src/legacy/`, `src/linux/`, `src/stat/`, `src/time/utime.c` | In `posix.1`: `utimes` and its companions, and `utmpx.h` |
 | `third_party/musl/src/signal/`, `src/misc/`, `src/unistd/`, `src/dirent/`, `src/termios/` | In `posix.1`: the sets of signals, `siginterrupt`, `sigsetjmp`; `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort`, `ctermid`, `cfmakeraw` and the speeds |
@@ -29,6 +31,7 @@ How it works: `doc/internals/c-library.md`.
 | `test/kernel/posix-signals.c`, `test/programs/posix-signals.c` | The same for signals, also a test of its own |
 | `test/kernel/posix-terminal.c`, `test/programs/posix-terminal.c`, `posix-terminal.py`, `test/user/posix.py` | The same for the terminal, whose other side the program asks to type; and a program that asks for a key under our shell |
 | `test/kernel/posix-waits.c`, `test/programs/posix-waits.c` | The same for `poll`, `select` and `alarm`, a test of its own: with them `posix-more` would pass the board's 30 s. A new size of the terminal is in `posix-terminal` |
+| `test/kernel/posix-pthreads.c`, `test/programs/posix-pthreads.c` | The same for `pthread.h`, with our own cases behind letters. `posix-threads*` is what is left of the trial 8.7, until 8.3.3.2 |
 | `programs/sh/` | The first program on it, which `system` and `popen` start: `modules/apps/sh.md` |
 | `library/c/abort.c`, `assert.c` | In `res2h.1`: a crash, and the line before it |
 | `third_party/musl/src/math/`, `MATH` in `library/files.mk` | `math.1`: unchanged, with the files that each processor has of its own |
