@@ -45,28 +45,8 @@ static void test_vfork(void)
     check_memory(before);
 }
 
-#ifdef ESP_PLATFORM /* its /rom has no echo and cat yet (11.8) */
-static void put_tool(const char *name, const char *path, const char *mark)
-{
-    use_program(name);
-    put(path, program, program_size);
-
-    Database *tools = open_db("/tmp/bin", OPEN_WRITE);
-
-    CHECK(db_set_bool(tools, mark, true) == OK && db_close(tools) == OK);
-}
-#endif
-
 static void test_system(void)
 {
-#ifdef ESP_PLATFORM
-    Database *tmp = open_db("/tmp", OPEN_WRITE);
-
-    CHECK(db_set_empty(tmp, "bin", DB_OBJECT) == OK && db_set_text(tmp, "bin/type", "folder") == OK);
-    CHECK(db_close(tmp) == OK);
-    put_tool("posix-echo", "/tmp/bin/echo", "echo/executable");
-    put_tool("posix-cat", "/tmp/bin/cat", "cat/executable");
-#endif
     use_program("posix-system");
     check_works(NULL, NULL, NULL);
 }

@@ -292,9 +292,10 @@ $(4)/$(5).o: test/programs/$(5).c Makefile | $(1)/lib/include/bits/alltypes.h $(
 	$(3) $$(C_PROGRAM_CFLAGS) -iquote kernel -iquote library -iquote $(BUILD)/test $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
 endef
 
-# $(call library-flags,LIBRARY), for the linker: a program names core.1 only if it uses something of it, as c-ends doesn't.
+# $(call library-flags,LIBRARY), for the linker: a program names core.1, text.1 and math.1 only if
+# it uses something of them, as c-ends doesn't of core.1.
 # A ported one always names posix.1, which has work before main.
-library-flags = $(if $(filter core.1,$(1)),-Wl$(comma)--as-needed,-Wl$(comma)--no-as-needed) -l:$(1)
+library-flags = $(if $(filter core.1 text.1 math.1,$(1)),-Wl$(comma)--as-needed,-Wl$(comma)--no-as-needed) -l:$(1)
 
 # $(eval $(call c-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,FOLDER OF THE PROGRAMS,PROGRAM,AFTER THE FILES))
 # The try-out programs also have say().
@@ -329,8 +330,13 @@ LIBRARIES_BUILT := $(LIBRARY_NAMES:%=$(BUILD)/lib/%)
 
 # ---- The programs of /rom/bin: doc/internals/rom.md ----
 
-# Each folder of programs/ is one, and LIBRARIES_<name> says what it uses, as for the test programs.
-PROGRAM_NAMES  := $(patsubst programs/%/,%,$(wildcard programs/*/))
+include programs/tools.mk
+
+# Each folder of programs/ is one, but for that of the tools, and LIBRARIES_<name> says what it uses, as for the test
+# programs.
+PROGRAM_NAMES  := $(filter-out tools,$(patsubst programs/%/,%,$(wildcard programs/*/)))
+# All the files of /rom/bin that are built.
+ROM_BIN_NAMES  := $(PROGRAM_NAMES) $(TOOL_NAMES)
 LIBRARIES_init := core.1 base2h.1 res2h.1
 LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1
 LIBRARIES_terminal := core.1 base2h.1 res2h.1
@@ -373,19 +379,47 @@ $(1)/bin/shell: $(SHELL_KSHELL_FILES:%.c=$(1)/bin/objects/shell/shared/%.o)
 $(1)/bin/init: $(1)/bin/objects/shell/words.o $(1)/bin/objects/shell/shared/kernel/utilities/utf8.o
 endef
 
-# All of them: $(call all-rom-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,AFTER THE FILES)
+# $(eval $(call tool-rule,FOLDER,COMPILER,LINKER'S FLAGS,TOOL,AFTER THE FILES)): FOLDER/bin/TOOL, of sbase.
+define tool-rule
+$(1)/bin/$(4): $(patsubst %.c,$(1)/bin/objects/%.o,$(call sbase-file,$(4))) $(1)/bin/objects/c-start.o $(1)/bin/objects/sbase.a $(TOOL_LIBRARIES:%=$(1)/lib/%)
+	$(2) $$(PROGRAM_LDFLAGS) $(3) -Wl,--gc-sections -o $$@ $$(filter %.o %.a,$$^) -L$(1)/lib $$(foreach name,$$(TOOL_LIBRARIES),$$(call library-flags,$$(name))) $(5)
+endef
+
+# $(eval $(call tool-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,AFTER THE FILES,ARCHIVER)): all the tools.
+define tool-rules
+$(1)/bin/objects/$(SBASE)/%.o: $(SBASE)/%.c Makefile programs/tools.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+	@mkdir -p $$(@D)
+	$(3) $$(ROM_PROGRAM_CFLAGS) $$(SBASE_CFLAGS) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+
+$(1)/bin/objects/sbase.a: $(SBASE_SHARED_FILES:%.c=$(1)/bin/objects/%.o)
+	$(6) rcs $$@ $$^
+
+$(foreach tool,$(SBASE_TOOLS),$(eval $(call tool-rule,$(1),$(3),$(4),$(tool),$(5))))
+endef
+
+# All of them: $(call all-rom-program-rules,FOLDER,PROCESSOR,COMPILER,LINKER'S FLAGS,AFTER THE FILES,ARCHIVER)
 define all-rom-program-rules
 $(eval $(call c-start-rule,$(1),$(2),$(3),$(1)/bin/objects))
 $(foreach program,$(PROGRAM_NAMES),$(eval $(call rom-program-rules,$(1),$(2),$(3),$(4),$(program),$(5))))
 $(eval $(call shell-rules,$(1),$(2),$(3)))
+$(eval $(call tool-rules,$(1),$(2),$(3),$(4),$(5),$(6)))
 endef
-$(call all-rom-program-rules,$(BUILD),$(shell uname -m),$(CC),,-lgcc)
+$(call all-rom-program-rules,$(BUILD),$(shell uname -m),$(CC),,-lgcc,$(AR))
 
-ROM_PROGRAMS_BUILT := $(PROGRAM_NAMES:%=$(BUILD)/bin/%)
+ROM_PROGRAMS_BUILT := $(ROM_BIN_NAMES:%=$(BUILD)/bin/%)
+
+# The same tools for the PC's own Linux, which test/user/tools.py compares them with.
+LINUX_TOOLS := $(SBASE_TOOLS:%=$(BUILD)/tools-linux/%)
+$(BUILD)/tools-linux/objects/%.o: %.c Makefile programs/tools.mk
+	@mkdir -p $(@D)
+	$(CC) -std=gnu17 -O1 -g $(SBASE_CFLAGS) -MMD -MP -c -o $@ $<
+$(foreach tool,$(SBASE_TOOLS),$(eval $(BUILD)/tools-linux/$(tool): $(patsubst %.c,$(BUILD)/tools-linux/objects/%.o,$(call sbase-file,$(tool)))))
+$(LINUX_TOOLS): $(SBASE_SHARED_FILES:%.c=$(BUILD)/tools-linux/objects/%.o) $(BUILD)/tools-linux/objects/test/tools-linux.o
+	$(CC) -Wl,--gc-sections -o $@ $^ -lm
 
 # What the build puts in both images of /rom, for make-rom.py.
 ROM_ADDED := $(foreach name,$(LIBRARY_NAMES),--add lib/$(name)=$(BUILD)/lib/$(name)) \
-             $(foreach name,$(PROGRAM_NAMES),--add bin/$(name)=$(BUILD)/bin/$(name))
+             $(foreach name,$(ROM_BIN_NAMES),--add bin/$(name)=$(BUILD)/bin/$(name))
 
 # The tables of iconv, the same for both platforms.
 TABLES_BUILT := $(ICONV_TABLES:%=$(BUILD)/iconv/%)
@@ -511,17 +545,16 @@ $(BUILD)/rom.img: $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
 	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) $(call add-tables,$(ICONV_TABLES)) rom $@
 
 # The tests' own. iconv doesn't find hkscs, until test/kernel/c-text.c puts it on the card.
-# It has small echo and cat, for what the tests run with /bin/sh, until the coreutils (11.8).
-$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(BUILD)/test/programs/posix-echo.prog $(BUILD)/test/programs/posix-cat.prog $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
+$(BUILD)/test/kernel/rom.img: $(BUILD)/test/rom.made $(LIBRARIES_BUILT) $(ROM_PROGRAMS_BUILT) $(TABLES_BUILT) FORCE
 	@mkdir -p $(@D)
 	@scripts/make-rom.py --version '$(VERSION)' $(ROM_ADDED) $(call add-tables,$(filter-out hkscs,$(ICONV_TABLES))) \
-	    --add bin/echo=$(BUILD)/test/programs/posix-echo.prog --add bin/cat=$(BUILD)/test/programs/posix-cat.prog --add lib/hkscs=$(BUILD)/iconv/hkscs --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
+	    --add lib/hkscs=$(BUILD)/iconv/hkscs --header $(BUILD)/rom-table.h $(BUILD)/test/rom $@
 
 # Written with the image. The test checks that it has the image it was built for.
 $(BUILD)/rom-table.h: $(BUILD)/test/kernel/rom.img ;
 $(BUILD)/test-build/test/kernel/rom.o: $(BUILD)/rom-table.h
 
-$(BUILD)/test/rom.made: test/make-rom.sh rom/settings/system $(wildcard test/sound-files/*) $(BUILD)/test/programs/user-test.1
+$(BUILD)/test/rom.made: test/make-rom.sh rom/settings/system rom/bin $(wildcard test/sound-files/*) $(BUILD)/test/programs/user-test.1
 	test/make-rom.sh $(@D)/rom $(BUILD)/test/programs/user-test.1
 	@touch $@
 
@@ -620,7 +653,7 @@ TEST_ENVIRONMENT := BUILD=$(BUILD) PROGRAMS=$(BUILD)/test/programs SANITIZE=$(SA
                     PC_LINK_LIBRARY=$(BUILD)/libpc-link.so
 
 # Each suite has a target that only builds it, so that test-all can time the two apart.
-test-build: all $(TEST_FILES) $(TESTS_MADE) $(PC_TESTS) $(ALONE) $(FILES) $(CRASHED) $(SCRIPTED) $(PROGRAMS)
+test-build: all $(TEST_FILES) $(TESTS_MADE) $(PC_TESTS) $(ALONE) $(FILES) $(CRASHED) $(SCRIPTED) $(PROGRAMS) $(LINUX_TOOLS)
 
 test: test-build
 	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(ALONE) $(FILES) $(CRASHED) $(SCRIPTS) test/pc/crashes.sh \
@@ -651,7 +684,7 @@ test-memory:
 test-memory-build:
 	@$(MAKE) $(MEMORY) memory-tests
 
-memory-tests: all $(TEST_FILES) $(TESTS_MADE) $(PC_TESTS) $(FILES) $(CHECKED) $(SCRIPTED) $(PROGRAMS)
+memory-tests: all $(TEST_FILES) $(TESTS_MADE) $(PC_TESTS) $(FILES) $(CHECKED) $(SCRIPTED) $(PROGRAMS) $(LINUX_TOOLS)
 
 run-memory-tests: memory-tests
 	@$(TEST_ENVIRONMENT) test/run.sh $(BUILD_NAMES) $(PC_TESTS) $(FILES) $(CHECKED) $(SCRIPTS) test/pc/calls.sh
@@ -696,7 +729,7 @@ PROTECT_PROGRAMS := $(if $(filter 0,$(PROTECTION)),0,1)
 
 # What the image of /rom has besides the folder rom: PATH=FILE, as make-rom.py takes it.
 NANO_ROM_FILES := $(foreach name,$(LIBRARY_NAMES),lib/$(name)=$(CURDIR)/$(NANO)/lib/small/$(name)) \
-                  $(foreach name,$(PROGRAM_NAMES),bin/$(name)=$(CURDIR)/$(NANO)/bin/small/$(name)) \
+                  $(foreach name,$(ROM_BIN_NAMES),bin/$(name)=$(CURDIR)/$(NANO)/bin/small/$(name)) \
                   $(foreach name,$(ICONV_TABLES),lib/iconv/$(name)=$(CURDIR)/$(BUILD)/iconv/$(name))
 
 # $(call idf,PROJECT,FOLDER,ACTIONS): IDF's build tool. IDF keeps the options it has already
@@ -760,7 +793,7 @@ $(eval $(call libraries-used,$(NANO)/programs))
 
 $(call all-library-rules,$(NANO),riscv32,$(NANO_PROGRAM_CC),$(NANO_PROGRAM_LDFLAGS),$(NANO)/programs)
 
-$(call all-rom-program-rules,$(NANO),riscv32,$(NANO_PROGRAM_CC),$(NANO_PROGRAM_LDFLAGS))
+$(call all-rom-program-rules,$(NANO),riscv32,$(NANO_PROGRAM_CC),$(NANO_PROGRAM_LDFLAGS),,riscv32-esp-elf-ar)
 
 # The functions of GCC's library that core.1 and rare-math.1 have for long double. There they are hidden, so each is
 # under another name here, which library/c/long-double.c and long-double-arithmetic.c call. Three files have a second
@@ -778,7 +811,7 @@ nano-programs: $(NANO_PROGRAMS)
 
 nano-libraries: $(LIBRARY_NAMES:%=$(NANO)/lib/%)
 
-nano-rom-programs: $(PROGRAM_NAMES:%=$(NANO)/bin/%)
+nano-rom-programs: $(ROM_BIN_NAMES:%=$(NANO)/bin/%)
 
 # In lib/small, those for the image of /rom. addr2line needs the others.
 $(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h library/base2h library/posix library/soundfiles library/shared third_party/minimp3 third_party/micromod third_party/libxm $(MUSL) $(COMPILER_RT) -type f) $(wildcard kernel/*.h) kernel/error.c
@@ -788,10 +821,10 @@ $(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h
 	@touch $@
 
 # The same for the programs of /rom/bin.
-$(NANO)/bin.made: Makefile $(shell find programs -type f) $(wildcard kernel/*.h kshell/*.h library/terminal/*.[ch]) $(SHELL_KSHELL_FILES) $(TERMINAL_FILES) $(NANO)/lib.made
+$(NANO)/bin.made: Makefile $(shell find programs $(SBASE) -type f) $(wildcard kernel/*.h kshell/*.h library/terminal/*.[ch]) $(SHELL_KSHELL_FILES) $(TERMINAL_FILES) $(NANO)/lib.made
 	@mkdir -p $(NANO)/bin/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-rom-programs && \
-	    for name in $(PROGRAM_NAMES); do riscv32-esp-elf-strip -o $(NANO)/bin/small/$$name $(NANO)/bin/$$name || exit 1; done
+	    for name in $(ROM_BIN_NAMES); do riscv32-esp-elf-strip -o $(NANO)/bin/small/$$name $(NANO)/bin/$$name || exit 1; done
 	@touch $@
 
 $(NANO)/programs.made: Makefile $(wildcard test/programs/*.[ch] test/programs/*.py test/sound-files/*.mp3 test/sound-files/*.mod test/sound-files/*.xm test/libraries/*.[ch] kernel/*.h library/terminal/*.[ch]) $(TERMINAL_FILES) $(NANO)/lib.made

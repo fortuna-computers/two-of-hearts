@@ -33,6 +33,7 @@ class Kind(NamedTuple):
     """What depends on where the tests run."""
     programs: pathlib.Path  # the folder with those of test/programs, compiled
     soon_s: float  # only what hangs takes so long
+    is_board: bool = False
 
 
 _kind = None  # of all the tests of this process
@@ -74,6 +75,12 @@ def soon():
 def not_threads(test):
     """Marks a test that can't run under ThreadSanitizer, in make test-threads."""
     test.not_threads = True
+    return test
+
+
+def only_emulator(test):
+    """Marks a test that isn't worth its time on the board."""
+    test.only_emulator = True
     return test
 
 
@@ -404,7 +411,8 @@ def run_file(path, connect, only=None):
         raise LinkError(f"{_short(path)} has no test {only}; it has: {' '.join(tests)}")
     results, again = [], False
     for name, test in tests.items():
-        if only and name != only or os.environ.get("SANITIZE") and hasattr(test, "not_threads"):
+        if only and name != only or os.environ.get("SANITIZE") and hasattr(test, "not_threads") or \
+                _kind.is_board and hasattr(test, "only_emulator"):
             continue
         start = time.monotonic()
         problem, again = _run_test(test, path, connect, again)

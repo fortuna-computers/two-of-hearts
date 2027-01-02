@@ -399,7 +399,7 @@ def run_kernel_tests(port, tests):
 
 def run_user_tests(port, names):
     """In one normal start, which the first one causes. Returns how many files failed."""
-    user_test.set_kind(user_test.Kind(PROGRAMS, USER_SOON_S))
+    user_test.set_kind(user_test.Kind(PROGRAMS, USER_SOON_S, is_board=True))
     board = user_test.UserBoard(port)
     failed = 0
     for name in names:

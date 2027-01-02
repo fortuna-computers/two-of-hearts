@@ -7,6 +7,7 @@ with them is in [Files and folders](folder.md). Programs can open them as [strea
 
 - [Adding a file](#adding-a-file)
 - [The programs](#the-programs)
+- [The tools](#the-tools)
 - [The script](#the-script)
 - [The image](#the-image)
 - [Reading](#reading)
@@ -21,10 +22,10 @@ and start the emulator again. For the Nano, run `make nano-flash`.
 
 - The date is that of the PC's file. So is the executable mark, from the owner's permission.
 - `rom/settings` has the defaults of [the settings](settings.md#the-two-layers), a file for each database.
-- A link stays a link, with the same target.
+- A link stays a link, with the same target. `rom/bin` has only those of the tools, such as `[`, which leads to `test`.
 - What starts with a dot is left out.
 - `/rom/lib`, with the [libraries of programs](c-library.md), and `/rom/bin`, with [the programs](#the-programs), aren't
-  in `rom/`: the build makes them, and adds them with `--add`.
+  in `rom/`, but for links: the build makes them, and adds them with `--add`.
 - So is `/rom/lib/iconv`, with [the tables](c-library.md#the-tables) of character sets.
 
 `make` writes the image to `build/pc/rom.img`, beside the emulator, which finds it there.
@@ -48,6 +49,24 @@ One with [the terminal's core](../developer/terminal.md#using-it) inside is also
 They are compiled as [any program](c-library.md#a-program-that-uses-it), with `-Os`, to `build/pc/bin/` and
 `build/nano/bin/`. The board's image has those of `build/nano/bin/small/`, without symbols; the others stay for
 `addr2line`.
+
+## The tools
+
+The [shell tools](../user/tools.md), such as `ls`, are one program each too, but of one file, and have no folder in `programs/`.
+`programs/tools.mk` has their names and says where their files are. The `Makefile` includes it and has the rules.
+
+- **From sbase**, in `third_party/sbase` (`SBASE_TOOLS`): each is the `.c` file of the same name, but for `install`, which is
+  `xinstall.c`. What they share, `libutil` and `libutf`, is in an archive, so that each has only what it uses.
+- To add one of sbase, put its name there. For a second name of a tool, put a link in `rom/bin`.
+- **The libraries**: all tools may use `posix.1`, `text.1`, `math.1`, `core.1`, `base2h.1` and `res2h.1`. `text.1`, `math.1` and
+  `core.1` are named in a file only if it uses them, so that the others don't load them.
+- **`programs/tools/port.h`** comes before each file. It makes `PATH_MAX` 1024, the kernel's limit: some functions have several
+  paths on a stack of 64 KB.
+- Each change of ours in others' files has a comment with `Two of Hearts:`, so that
+  `grep -rn "Two of Hearts:" third_party/sbase` lists them.
+- **For the PC's Linux** the same files are compiled to `build/pc/tools-linux/`. `test/user/tools.py` runs about 700 command lines
+  there and in the emulator, and both must give the same output and result. To test one more, add a line to its tables. One
+  that differs on purpose is a `Differs`, with our answer and the reason. The Nano runs only its `smoke` test.
 
 ## The script
 

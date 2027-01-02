@@ -50,6 +50,21 @@ static int child_writes(size_t size)
     return 0;
 }
 
+/* The first bytes of its input, and not one more. */
+static int child_copies_first(size_t size)
+{
+    char piece[1000];
+
+    while (size > 0) {
+        const ssize_t got = read(0, piece, size < sizeof piece ? size : sizeof piece);
+
+        if (got <= 0 || write(1, piece, (size_t)got) != got)
+            return 1;
+        size -= (size_t)got;
+    }
+    return 0;
+}
+
 #ifndef ON_LINUX
 static int child_between(void);
 #endif
@@ -66,6 +81,8 @@ static int child(int count, char **args)
         return write(1, "out", 3) + write(2, "err", 3) == 6 ? 0 : 1;
     if (strcmp(word, "write") == 0)
         return child_writes((size_t)atol(args[2]));
+    if (strcmp(word, "first") == 0)
+        return child_copies_first((size_t)atol(args[2]));
     if (strcmp(word, "exec") == 0) { /* this program turns into another, with the same number */
         char number[12];
 

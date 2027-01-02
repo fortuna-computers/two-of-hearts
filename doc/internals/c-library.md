@@ -446,7 +446,8 @@ It is compiled with musl's public headers only, and not the compiler's own:
 It is linked with `library/c/start.c` and with the library, such as `-Lbuild/nano/lib -l:res2h.1`. Each program and
 library names all the libraries that it uses, since the loader looks only in those.
 
-`core.1` goes between `-Wl,--as-needed` and `-Wl,--no-as-needed`, so a program that uses nothing of it doesn't load it.
+`core.1`, `text.1` and `math.1` go between `-Wl,--as-needed` and `-Wl,--no-as-needed`, so a program that uses nothing of
+one of them doesn't load it.
 
 A test program in `test/programs/` does all that with one line in the `Makefile`:
 

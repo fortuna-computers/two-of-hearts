@@ -20,5 +20,6 @@ key tries again. [A setting](settings.md#what-opens-at-the-start) opens another 
 - [terminal](terminal.md): opens a text program in full screen, and gives it the keys and the mouse
 - [shell](shell.md): reads lines and runs programs, with pipes, files and wildcards
 - [sh](sh.md): the Unix shell that ported programs call, and their scripts
+- [Shell tools](tools.md): `ls`, `grep`, `sed`, `sort` and the other small programs of a Unix
 - [PC tool](pc-link.md): the log, drivers and modules of a running emulator, from the PC
 - [Two of Hearts API calls](api.md): all that a program can ask of the system, built or only planned

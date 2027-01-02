@@ -630,8 +630,8 @@ def test_tab(computer):
             t.wait_line(line)
         t.type("\x15pl x" + LEFT * 2 + "\t")  # in the middle
         t.wait_line("play  x", 5)
-        t.type("\x15\x0ce\t\t")
-        t.wait_screen(PROMPT + "e", "echo  edit  env  exit", PROMPT + "e")
+        t.type("\x15\x0cex\t\t")
+        t.wait_screen(PROMPT + "ex", "exit  expand  expr", PROMPT + "ex")
         t.type("\x15\x0cecho so\t\t")
         t.wait_screen(PROMPT + "echo song", "song1.mp3  song2.mp3", PROMPT + "echo song")
         t.type("\x15\x0cecho accents/\t\t")

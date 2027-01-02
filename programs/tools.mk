@@ -1,0 +1,22 @@
+# The tools of /rom/bin that are one program each, such as ls and grep: their names, and where their files are. The
+# Makefile includes it, and has the rules. Description: doc/internals/rom.md, "The tools".
+
+# From third_party/sbase: each is the file of the same name, but for install, which is xinstall.c.
+SBASE := third_party/sbase
+SBASE_TOOLS := basename cal cat chmod cksum cmp cols comm cut date dc dd dirname du echo ed env expand expr false fold \
+               grep head hostname install join kill ln logger logname ls md5sum mkdir mktemp nice nl nohup od paste \
+               pathchk printenv printf pwd readlink renice rev rm rmdir sed seq sha1sum sha256sum sha512sum sleep sort \
+               split sponge strings sync tail tee test touch tr true tsort tty uname unexpand uniq unlink uudecode \
+               uuencode wc which whoami yes
+sbase-file = $(SBASE)/$(if $(filter install,$(1)),xinstall,$(1)).c
+# What they share. In an archive, so that each has only what it uses.
+SBASE_SHARED_FILES := $(wildcard $(SBASE)/libutil/*.c $(SBASE)/libutf/*.c)
+
+# The names as its own Makefile has them. Others' code isn't written for our warnings.
+SBASE_CFLAGS := -w -D_DEFAULT_SOURCE -D_NETBSD_SOURCE -D_BSD_SOURCE -D_XOPEN_SOURCE=700 -D_FILE_OFFSET_BITS=64 \
+                -ffunction-sections -fdata-sections -include programs/tools/port.h
+
+# All of them. The images of the board, of the emulator and of the tests have these.
+TOOL_NAMES := $(SBASE_TOOLS)
+# Each names only those that it uses, but for posix.1.
+TOOL_LIBRARIES := posix.1 text.1 math.1 core.1 base2h.1 res2h.1

@@ -890,8 +890,8 @@ So the Nano is compared too. `test/programs/posix-compare.h` has what they use:
 - Nothing that changes from run to run may be in a line, such as the number of a program or a time.
 - What Linux can't tell, such as what was handed over as `3`, has a letter as its argument, and runs only on our system.
 - Those that start programs also have `posix-children.h`: the program is its own child, by a link `child`.
-- `posix-system.c` runs our [`/bin/sh`](../user/sh.md), and compares it with Linux's. `echo` and `cat` are the small `posix-echo.c` and
-  `posix-cat.c`, until there are real ones: in the `/rom` of the PC's tests, and for the board in `/tmp/bin`.
+- `posix-system.c` runs our [`/bin/sh`](../user/sh.md), and compares it with Linux's. `echo` and `cat` are
+  [the tools](../user/tools.md) of `/rom/bin`.
 - `posix-terminal.c` runs in a terminal, and asks its other side to type and to change the size. On Linux that is
   `posix-terminal.py`, for which the `Makefile` has `ON_LINUX_posix-terminal`; on our system, `test/kernel/posix-terminal.c`.
 - A new program needs only its line in the `Makefile`, such as

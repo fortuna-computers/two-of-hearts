@@ -426,6 +426,7 @@ own. After each one, the programs that it left are ended, and all in `/tmp` is r
   reaches it. Wait for an event, never for a fixed time.
 - **`@not_threads`** before a test leaves it out of `make test-threads`, where a program that never calls the kernel can't
   be ended.
+- **`@only_emulator`** leaves it out on the Nano: for what isn't worth the board's time.
 - Use only `/tmp`, not the card, which on the Nano has the user's files. What can only be on the card, such as a library,
   gets a name that nobody else uses, and is removed in every outcome. Don't open kshell.
 - **`@restarts`** before a test that restarts the computer: it returns after the link has ended, and the runner waits

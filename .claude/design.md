@@ -1071,6 +1071,7 @@ A flush applies all the changes, or none (`modules/kernel/resolver.md` "A flush 
 | [fs](modules/kernel/fs.md) | Files on the cards, each card an instance with its own path, and mounting. |
 | [format](modules/apps/format.md) | Kshell's command that prepares a card as FAT32 or exFAT. |
 | [sh](modules/apps/sh.md) | The Unix shell of Ace, for the ported programs that call one. |
+| [tools](modules/apps/tools.md) | The shell tools of `/rom/bin`, such as `ls` and `grep`: sbase, others' and our own. |
 | [terminal](modules/apps/terminal.md) | The program that shows another in the text mode and gives it the keys, and its core with libvterm. |
 | [play](modules/apps/play.md) | The program that plays sound files from the shell. |
 | [i2c](modules/kernel/i2c.md) | `/dev/i2c`: the chips on the I2C bus, for programs. |

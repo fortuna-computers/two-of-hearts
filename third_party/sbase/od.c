@@ -282,6 +282,9 @@ main(int argc, char *argv[])
 					}
 				}
 				addtype(*s, len);
+				/* Two of Hearts: the size is read too, or `-t x1` takes the 1 for a type. */
+				if (*(s+1) && strchr("123456789CSIL", *(s+1)))
+					s++;
 				break;
 			default:
 				usage();

@@ -493,7 +493,7 @@ def test_tool(folder):
 
 USER_TESTS = '''
 from pc_link import CREATE, WRITE
-from pc_link.user_test import check, not_threads, program_file, soon
+from pc_link.user_test import check, not_threads, only_emulator, program_file, soon
 
 def start_echo(computer):
     computer.write_file("/tmp/echo.prog", program_file("echo-input"))
@@ -535,6 +535,10 @@ def test_after_crash(computer):
 @not_threads
 def test_not_threads(computer):
     pass
+
+@only_emulator
+def test_only_emulator(computer):
+    pass
 '''
 
 
@@ -552,7 +556,8 @@ def test_user_tests(folder):
     results = user_test.run_file(good, emulator.connect)
     problems = {name: problem for name, problem, _ in results}
     names = ["check", "error", "leaves", "finds_nothing", "crash", "after_crash"]
-    check(list(problems) == names + ["not_threads"] * (not os.environ.get("SANITIZE")), list(problems))
+    names += ["not_threads"] * (not os.environ.get("SANITIZE"))
+    check(list(problems) == [*names, "only_emulator"], list(problems))
     check({name for name in problems if problems[name]} == {"check", "error", "crash"}, problems)
 
     line = USER_TESTS.split("\n").index('    check(1 == 2, "one is two")') + 1
@@ -569,6 +574,9 @@ def test_user_tests(folder):
     check([one[:2] for one in only] == [("finds_nothing", None)], only)
     check("has no test nobody; it has: check error" in
           str(catch(LinkError, user_test.run_file, good, emulator.connect, "nobody")), "a name that isn't there")
+    user_test.set_kind(user_test.Kind(pathlib.Path(PROGRAMS), SOON_S, is_board=True))
+    check(user_test.run_file(good, emulator.connect, "only_emulator") == [], "it ran for the board")
+    user_test.set_kind(user_test.Kind(pathlib.Path(PROGRAMS), SOON_S))
     check(emulator.end() is None, "it ended well")
 
     for name, text, expected in (("wrong.py", "def test_a(:\n", "SyntaxError"), ("none.py", "", "has no function test_*"),

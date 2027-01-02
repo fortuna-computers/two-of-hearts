@@ -170,12 +170,6 @@
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
-        - id: "8.4.1"
-          title: "sbase: the build, and the tools that only need compiling, compared with Linux"
-          planned: true
-          model: opus
-          needs: ["8.3.2"]
-          conflicts_with: ["3.13"]
         - id: "8.4.2"
           title: "sbase: `cp`, `mv`, `find`, `xargs`, `time`, `tar`, `setsid`, `bc`, `getconf`, and the colors of `ls`"
           planned: true

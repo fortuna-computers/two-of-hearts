@@ -1467,3 +1467,7 @@
   title: "`posix.1`: UDP, and the names of the network"
   parent: "8.3.3"
   done: 2027-01-02
+- id: "8.4.1"
+  title: "sbase: the build, and the tools that only need compiling, compared with Linux"
+  parent: "8.4"
+  done: 2027-01-02

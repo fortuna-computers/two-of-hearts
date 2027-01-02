@@ -21,7 +21,7 @@ shell, terminal = load("shell"), load("terminal")
 
 SH, BIN_SH = "/rom/bin/sh", "/bin/sh"  # the second is what system() starts
 CHILD = "/tmp/bin/child"  # its words: test/programs/posix-children.h and posix-programs.c
-PATH = {"PATH": "/tmp/bin"}
+PATH = {"PATH": "/tmp/bin:/rom/bin"}
 
 
 def put(computer, path, data, executable=True):
@@ -33,8 +33,7 @@ def put(computer, path, data, executable=True):
 
 def put_programs(computer):
     computer.make_folder("/tmp/bin")
-    for name, program in (("echo", "posix-echo"), ("cat", "posix-cat"), ("child", "posix-programs")):
-        put(computer, f"/tmp/bin/{name}", program_file(program))
+    put(computer, CHILD, program_file("posix-programs"))
 
 
 def start(computer, *arguments, **options):
@@ -85,7 +84,7 @@ def test_syntax(computer):
             ("echo a \"b c\" 'd  e' f\\ g", "a b c d  e f g\n"), ("echo \"$WORD\" '$WORD'", "own $WORD\n"),
             ("echo a; echo b", "a\nb\n"), ("X=\"a  b\"; echo $X; child say $X", "a  b\n/"), ("echo $NONE a", "a\n"),
             ("WORD=new; child say", "WORD=new open\n"), ("echo ${WORD}s $? # text", "owns 0\n"),
-            ("echo a\necho b\n\n", "a\nb\n"), ("cd /rom/lib; pwd", "/rom/lib\n"), ("cd bin; ./echo a", "a\n"),
+            ("echo a\necho b\n\n", "a\nb\n"), ("cd /rom/lib; pwd", "/rom/lib\n"), ("cd bin; pwd", "/tmp/bin\n"), ("cd /rom/bin; ./echo a", "a\n"),
             ("unset WORD; echo x$WORD", "x\n"), ("alias e='echo a'; e b", "e: "), ("echo *", "*\n"),
             ("child exit 7; echo $?", "7\n"), ("", ""), ("$NONE", "")):
         program = start(computer, "-c", line, env={**PATH, "WORD": "own"})
@@ -119,11 +118,12 @@ def test_errors(computer):
     usage = "usage: sh [-c COMMAND [NAME [ARG...]] | FILE [ARG...]]\n"
     check_program(start(computer, "-x"), "", usage, 2)
     check_program(start(computer, "-c"), "", "sh: -c: a command is needed\n", 2)
-    run(computer, "echo " + "a" * 4091, "", "sh: -c: line too long (at most 4094 characters)\n", 2)
-    run(computer, "echo " + "a" * 4089, "a" * 4089 + "\n")
+    short = {"PATH": "/rom/bin"}  # what the PC link starts has little room beside such a line
+    run(computer, "echo " + "a" * 4091, "", "sh: -c: line too long (at most 4094 characters)\n", 2, env=short)
+    run(computer, "echo " + "a" * 4089, "a" * 4089 + "\n", env=short)
     run_lines(computer, "echo " + "a" * 9000 + "\necho b\n", "b\n", "sh: line too long (at most 4094 characters)\n")
     # Not in the current folder, only in PATH.
-    run(computer, "echo a", "", "sh: echo: command not found\n", 127, folder="/tmp/bin", env={"PATH": "/none:/rom/lib"})
+    run(computer, "echo a", "", "sh: echo: command not found\n", 127, folder="/rom/bin", env={"PATH": "/none:/rom/lib"})
 
 
 def test_pipes(computer):
@@ -137,7 +137,7 @@ def test_pipes(computer):
     run(computer, "cat <data | cat | cat >copied", "")
     check(computer.read_file("/tmp/copied") == data, "all of it came through")
     # It writes for ever, and who reads ends first: nobody else may hold the end that reads.
-    run(computer, "child write 2000000000 | cat 5 >f", "")
+    run(computer, "child write 2000000000 | child first 5 >f", "")
     wait_running(computer, 0)
     # A child has only 0, 1 and 2.
     for line in ("child say | cat", "echo | child say", "child say 2>&1 >f; cat <f", "child say <f 2>f"):
@@ -177,7 +177,7 @@ def test_scripts(computer):
     check_program(start(computer, "wrong"), "a\n", "sh: wrong:2: unterminated '\nsh: none: command not found\n", 9)
     check_program(start(computer, "none"), "", "sh: none: no such file\n", 127)
     check_program(start(computer, "/tmp/bin"), "", "sh: /tmp/bin: Is a directory\n", 126)
-    check_program(start(computer, "bin/cat"), "", "sh: bin/cat: not a script\n", 126)
+    check_program(start(computer, "bin/child"), "", "sh: bin/child: not a script\n", 126)
     computer.write_file("/tmp/empty", b"")
     check_program(start(computer, "empty"), "")
     # A program reads the input of sh, not its script.
@@ -191,7 +191,7 @@ def test_scripts(computer):
 def test_input(computer):
     """A program reads what comes after its own line."""
     put_programs(computer)
-    run_lines(computer, "echo a\ncat 6\nfirst\necho b\nchild exit 6", "a\nfirst\nb\n", "", 6)
+    run_lines(computer, "echo a\nchild first 6\nfirst\necho b\nchild exit 6", "a\nfirst\nb\n", "", 6)
     run_lines(computer, "cat\nrest\nof it", "rest\nof it")
     run_lines(computer, "exit 7\necho never\n", "", "", 7)
     run_lines(computer, "", "")
@@ -207,7 +207,7 @@ def test_ends(computer):
     with computer.open_stream(f"/proc/{number}/signals", WRITE) as signals:
         signals.write(b"stop")
     check_program(program, "", "Terminated\n", 143)
-    file = program_file("posix-echo")
+    file = program_file("posix-programs")
     other = bytearray(file)
     other[18] ^= 0xff  # the processor, in the header of ELF
     put(computer, "/tmp/other", bytes(other))
@@ -301,7 +301,7 @@ def test_stack(computer):
 def test_terminal(computer):
     """On the monitor and with the keyboard: a command, Tab, an arrow, `exit`. Tab and the editor leave most of the stack."""
     put_programs(computer)
-    with terminal.terminal_with(computer, SH, folder="/tmp", env={"PATH": "/tmp/bin:/rom/bin"}) as program:
+    with terminal.terminal_with(computer, SH, folder="/tmp", env=PATH) as program:
         terminal.wait_screen(computer, "/tmp$", (6, 0))
         computer.type("ech")
         computer.press("TB")

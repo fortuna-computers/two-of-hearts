@@ -1,5 +1,5 @@
-/* system and popen of posix.1, and scripts, with our /bin/sh (programs/sh), compared with Linux and its own. `echo` and
- * `cat` are posix-echo.c and posix-cat.c: in the tests' image of /rom, or for the board in /tmp/bin. */
+/* system and popen of posix.1, and scripts, with our /bin/sh (programs/sh) and the `echo` and `cat` of /rom/bin, compared
+ * with Linux and its own. */
 #ifndef ON_LINUX
 #include "posix-system-linux.h"
 #define ITSELF "/tmp/posix-system.prog"

@@ -22,8 +22,6 @@ void kernel_main(void)
 
     CHECK(db_set_empty(tmp, "bin", DB_OBJECT) == OK && db_set_text(tmp, "bin/type", "folder") == OK);
     CHECK(db_close(tmp) == OK);
-    put_tool("posix-echo", "/tmp/bin/echo", "echo/executable");
-    put_tool("posix-cat", "/tmp/bin/cat", "cat/executable");
     put_tool("sh-typing", "/tmp/bin/child", "child/executable"); /* what sh starts is the same program */
     for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
         const uint64_t start = time_now_us();

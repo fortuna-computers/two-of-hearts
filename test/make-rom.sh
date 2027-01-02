@@ -9,6 +9,7 @@ library=$(realpath "$2")
 rm -rf "$1"
 mkdir -p "$1"
 system_settings=$(realpath "$(dirname "$0")/../rom/settings/system")
+links=$(realpath "$(dirname "$0")/../rom/bin")
 sound_files=$(realpath "$(dirname "$0")/sound-files")
 cd "$1"
 
@@ -52,6 +53,7 @@ cp "$system_settings" settings/system # the real one, for test/kernel/system-tim
 mkdir sounds # for the tests of soundfiles.1
 cp "$sound_files"/* sounds
 rm sounds/README.md
+cp -a "$links" bin # only links: the build adds the programs
 mkdir lib
 cp "$library" lib/both.1
 head -c 600 "$library" >lib/torn.1 # damaged

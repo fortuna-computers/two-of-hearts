@@ -17,7 +17,6 @@ How it behaves: `doc/user/sh.md`.
 | `test/pc/sh-parts.c`, `test/pc/sh-edit.c` | Ace's tests of these parts, alone |
 | `test/kernel/sh-typing.c`, `test/programs/sh-typing.c` | `sh` in a pty, on both: the program makes it, types and reads |
 | `test/user/sh.py` | The program, on both, and a short session in the program `terminal` |
-| `test/programs/posix-echo.c`, `posix-cat.c` | What the tests run, until the coreutils |
 
 ## Decisions
 
