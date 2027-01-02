@@ -35,3 +35,9 @@ Our changes in sbase:
   - The tools for the PC's Linux call `setlocale`, in `test/tools-linux.c`. Why: here text is always UTF-8, and glibc without it takes each byte for a character. Rejected: a list of lines that differ, which would test less.
   - `text.1` and `math.1` are linked with `--as-needed`, as `core.1`. Why: a tool then loads only what it uses.
   - What sbase itself does badly stays (OPEN_QUESTIONS), but for `od -t x1`. Why: fewer changes to make again with a new version.
+- **2027-01-02, The tools of sbase that start others or copy, as built (8.4.2).** (Claude.) Sizes, stack and times: `reports/8.4.2.md`.
+  - `cp` refuses to copy a folder into itself. Why: upstream goes on until the path is too long, which on the Nano overflows the stack, and `rm -r` can't remove what it leaves.
+  - `xargs` and `find` count an address for each argument, as the kernel does in its 16 KB. Why: with many short names the start failed.
+  - `bc` gives 1 after a mistake in what it read, and otherwise the result of `dc`. Why: upstream only `dc`'s could be seen, as it was the parent.
+  - `tar` leaves out the devices and pipes of an archive, goes on, and ends with 1. Why: the rest of the archive is still good.
+  - `cp`, `mv`, `find`, `xargs` and `tar` are tested in a file of their own. Why: each file has its emulator, so the two run at the same time, and together they came near the limit of time on a busy PC.
