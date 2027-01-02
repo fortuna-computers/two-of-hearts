@@ -257,7 +257,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - Counted in musl 1.2.5 built for the P4: 87 of 1,346 files have variables, 192 in all, about 7 KB. A running program would cost those 7 KB, in place of the 30 to 45 KB of code inside it, or of 550 KB with a whole copy for each.
   - The costs: those files change; about 15 variables that programs use directly (`optarg`, `environ`, ...) become macros in the headers; a program can't replace a function inside the library; other ported libraries need the same work, or have a copy for each program; the emulator, where `tp` is Linux's, would load a copy for each program.
 - The shell tools (8.4; the list and the sources are in Decisions). Open:
-  - How a program asks how much memory the computer has and has free, for `free` and `htop`: new in the kernel, and not designed.
+  - The keys of `/dev/memory`, for `free` and `htop` (`system.md`, Decisions).
   - Exactly which tools of sbase are left out because they could only fail here.
 - **Process groups without the kernel**, for planning: `setpgid`, `tcsetpgrp` and `kill` of a group can only know the programs that the library itself started, in this program. Enough for `sh`, as far as Claude sees; not checked for others.
 - Smaller points for planning, in OPEN_QUESTIONS, each naming 8.3: how locks inside the C library wait, a `FILE` in use at the end, `errno` with many threads, `..` after a link, and how much `base2h` keeps of `signals`.
