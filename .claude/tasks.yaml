@@ -204,9 +204,9 @@
     - id: "9.3"
       title: "C compiler"
     - id: "9.4"
-      title: "Assembler"
+      title: "Our own assembler, limited to what we use"
     - id: "9.5"
-      title: "Linker"
+      title: "Our own linker, limited to what we use"
     - id: "9.6"
       title: "`base2h`: the group of the screen"
       model: opus
