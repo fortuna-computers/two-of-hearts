@@ -83,7 +83,6 @@
       planned: true
       model: opus
       conflicts_with: ["3.13"]
-      needs_user: "Andre approves the proposal of `.claude/tasks/3.17.md` first"
 - id: "5"
   title: Kernel drivers (ESP32-P4) and interfaces
   subtasks:
