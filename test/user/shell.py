@@ -233,16 +233,17 @@ def test_background(computer):
     put_child(computer)
     program = start(computer, pipes=("input", "output", "error"))
     program.input.write(b"./child copy &\n")  # its input ends at once, and isn't the shell's
-    number = int(read_number(program))
+    told = Told(program)
+    number = told.number()
     wait_none_runs(computer)
     program.input.write(b"\n./child result 3 | ./child result 2 &\n")
-    other = read_number(program, f"[{number}] ended\n")
+    other = told.number(f"[{number}] ended\n")
     wait_none_runs(computer)
     program.input.write(b"\n./child crash &\n")
-    crashed = read_number(program, f"[{other}] result 2\n")
+    crashed = told.number(f"[{other}] result 2\n")
     wait_none_runs(computer)
     program.input.write(b"\n./child wait &\n")
-    waits = read_number(program, f"[{crashed}] crashed, the log says why\n")
+    waits = told.number(f"[{crashed}] crashed, the log says why\n")
     program.wait_output("waiting\n", soon())
     program.input.write(b"echo on\n")
     program.wait_output("on\n", soon())
@@ -250,7 +251,7 @@ def test_background(computer):
     computer.remove(f"/proc/{waits}")
     wait_none_runs(computer)
     program.input.write(b"\n./child wait &\n")
-    left = read_number(program, f"[{waits}] stopped\n")
+    left = told.number(f"[{waits}] stopped\n")
     program.wait_output("waiting\n", soon())
     program.input.write(b"exit\n")
     end = program.wait(soon())  # its output goes on with the one that is left
@@ -258,13 +259,22 @@ def test_background(computer):
     check(list_running(computer) == [int(left)], "exit leaves it")
 
 
-def read_number(program, before=""):
-    """That of "[14]", after this text, in its error."""
-    text = ""
-    while not text.endswith("]\n"):
-        text += program.error.read(seconds=soon()).decode()
-    check(text.startswith(f"{before}["), f"{text!r} begins with {before!r}")
-    return text.removeprefix(before)[1:-2]
+class Told:
+    """What a shell writes to its error about its background jobs, checked in order. A job can end before the shell
+    reads its next line, and is then told at once, maybe in the same piece as its number: what wasn't checked yet of
+    a piece is kept."""
+
+    def __init__(self, program):
+        self.program, self.unread = program, ""
+
+    def number(self, before=""):
+        """That of "[14]", which comes after this text."""
+        while len(self.unread) <= len(before) or "\n" not in self.unread[len(before):]:
+            self.unread += self.program.error.read(seconds=soon()).decode()
+        found = re.match(re.escape(before) + r"\[(\d+)\]\n", self.unread)
+        check(found, f"{self.unread!r} begins with {before!r} and a number")
+        self.unread = self.unread[found.end():]
+        return found[1]
 
 
 def test_stop(computer):
