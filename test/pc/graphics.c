@@ -24,6 +24,7 @@ static Device *get(void)
 static atomic_bool hidden; /* the framebuffer */
 
 static atomic_bool first_time = true;
+static atomic_bool game_at_start; /* added_event sets the game mode */
 
 static uint16_t *palette_of(Device *d)
 {
@@ -47,19 +48,25 @@ static void check_before_mode(Device *d)
 
 static void added_event(Device *d)
 {
+    const bool game = atomic_load(&game_at_start);
     Framebuffer f;
-    Rectangle all = { 0, 0, 800, 600 };
+    Rectangle all = { 0, 0, game ? GAME_WIDTH : 800, game ? GAME_HEIGHT : 600 };
 
     if (atomic_exchange(&first_time, false)) { /* no mode was ever set */
         unsigned columns, rows;
         bool kept;
         CHECK(graphics_open_text(d, &columns, &rows) == ERROR_GONE);
         CHECK(graphics_close_text(d, &kept) == ERROR_GONE);
+        CHECK(graphics_set_game_rectangle(d, NULL, NULL) == ERROR_BAD_REQUEST);
         check_before_mode(d);
+
+        /* With no signal yet, the game mode gets 960x540, which the text mode's size tells. */
+        CHECK(graphics_set_mode(d, GAME_WIDTH, GAME_HEIGHT, 256, 1, &f) == OK);
+        CHECK(graphics_open_text(d, &columns, &rows) == OK && columns == 135 && rows == 36);
     }
 
     /* A module may use the screen from its first moment. */
-    CHECK(graphics_set_mode(d, 800, 600, 256, 1, &f) == OK);
+    CHECK(graphics_set_mode(d, all.width, all.height, 256, 1, &f) == OK);
     CHECK((f.pixels == NULL) == atomic_load(&hidden));
     CHECK(graphics_fill(d, 0, &all, 1) == OK);
     lock(&module_lock);
@@ -164,14 +171,14 @@ static void test_modes(void)
     Device *d = get();
     size_t free_before;
 
-    CHECK(graphics_modes(d, NULL, 0, &count) == OK && count == 3);
-    CHECK(graphics_modes(d, list, 1, &count) == OK && count == 3);
+    CHECK(graphics_modes(d, NULL, 0, &count) == OK && count == 4);
+    CHECK(graphics_modes(d, list, 1, &count) == OK && count == 4);
     CHECK(list[0].width == 960 && list[0].height == 540 && list[0].colors == 256);
-    CHECK(graphics_modes(d, list, 8, &count) == OK && count == 3);
+    CHECK(graphics_modes(d, list, 8, &count) == OK && count == 4);
     for (unsigned i = 0; i < count; i++) {
         CHECK(list[i].monitor == MONITOR_ACCEPTS);
         CHECK(list[i].framebuffer && list[i].two_pictures && list[i].changes_palette);
-        CHECK(!list[i].game_rectangle);
+        CHECK(list[i].game_rectangle == (list[i].width != GAME_WIDTH));
         CHECK(graphics_set_mode(d, list[i].width, list[i].height, 256, 2, &f) == OK);
         CHECK(f.bytes_per_line >= list[i].width && f.pixels && f.second);
         check_mode(d, list[i].width, list[i].height, &f);
@@ -180,7 +187,6 @@ static void test_modes(void)
         check_mode(d, list[i].width, list[i].height, &f);
     }
 
-    CHECK(graphics_set_game_rectangle(d, NULL, NULL) == ERROR_NOT_SUPPORTED);
     f.pixels[0] = 42;
     before = f;
     CHECK(graphics_set_mode(d, 640, 480, 256, 1, &f) == ERROR_BAD_REQUEST);
@@ -331,7 +337,7 @@ static void test_hidden_framebuffer(void)
     restart_and_wait();
     Device *d = get();
     CHECK(graphics_set_palette(d, 0, 1, &(Color){ 0 }) == OK);
-    CHECK(graphics_modes(d, list, 8, &count) == OK && count == 3);
+    CHECK(graphics_modes(d, list, 8, &count) == OK && count == 4);
     for (unsigned i = 0; i < count; i++) {
         CHECK(!list[i].framebuffer && list[i].two_pictures);
         for (unsigned pictures = 1; pictures <= 2; pictures++) {
@@ -343,6 +349,8 @@ static void test_hidden_framebuffer(void)
         }
     }
 
+    Framebuffer f;
+    CHECK(graphics_set_mode(d, 960, 540, 256, 2, &f) == OK);
     CHECK(graphics_set_palette(d, 5, 1, &color) == OK);
     copy_now(&from[0][0], 2, 1, &corner, NO_TRANSPARENT);
     int before = atomic_load(&drawn);
@@ -745,6 +753,312 @@ static void test_text_hidden_framebuffer(void)
     restart_and_wait();
 }
 
+/* ---- The game mode, and the game rectangle ---- */
+
+/* Different for each number, and never black. `blue` tells the colors of the game from the others. */
+static Color color_of(uint8_t number, uint8_t blue)
+{
+    return (Color){ (uint8_t)((number >> 4) * 17), (uint8_t)((number & 15) * 17), blue };
+}
+
+#define PICTURE_BLUE 0xff
+#define GAME_BLUE 0x55
+#define BLACK_GAME (-1)
+
+static void fill_colors(Color colors[256], uint8_t blue)
+{
+    for (unsigned i = 0; i < 256; i++)
+        colors[i] = color_of((uint8_t)i, blue);
+}
+
+static void draw_pattern(uint8_t *to, unsigned width, unsigned height, unsigned bytes_per_line, unsigned first)
+{
+    for (unsigned y = 0; y < height; y++)
+        for (unsigned x = 0; x < width; x++)
+            to[y * bytes_per_line + x] = (uint8_t)(first + x * 7 + y * 13);
+}
+
+/* What the monitor should show. */
+static Snapshot expected;
+
+static void expect_black(unsigned width, unsigned height)
+{
+    free(expected.rgb);
+    expected = (Snapshot){ width, height, calloc((size_t)width * height, 3) };
+    CHECK(expected.rgb != NULL);
+}
+
+static void expect_pixel(int x, int y, Color c)
+{
+    if (x < 0 || y < 0 || x >= (int)expected.width || y >= (int)expected.height)
+        return;
+    memcpy(&expected.rgb[((size_t)y * expected.width + (size_t)x) * 3], (uint8_t[]){ c.red, c.green, c.blue }, 3);
+}
+
+/* A picture, with its corner at (left, top). */
+static void expect_picture(const uint8_t *from, unsigned width, unsigned height, unsigned scale, int left, int top)
+{
+    for (unsigned y = 0; y < height * scale; y++)
+        for (unsigned x = 0; x < width * scale; x++)
+            expect_pixel(left + (int)x, top + (int)y,
+                         color_of(from[y / scale * width + x / scale], PICTURE_BLUE));
+}
+
+/* The game over `picture`, which has the size of `expected`. */
+static void expect_game(const uint8_t *picture, const GameRectangle *g, int blue)
+{
+    for (int i = 0; i < GAME_WIDTH * GAME_HEIGHT * 4; i++) {
+        const int column = i % (GAME_WIDTH * 2), row = i / (GAME_WIDTH * 2);
+        const int x = g->x + column, y = g->y + row;
+
+        if (x < 0 || y < 0 || x >= (int)expected.width || y >= (int)expected.height ||
+            picture[y * (int)expected.width + x] != g->key)
+            continue;
+        const uint8_t number = g->pixels[row / 2 * (int)g->bytes_per_line + column / 2];
+        expect_pixel(x, y, blue == BLACK_GAME ? (Color){ 0 } : color_of(number, (uint8_t)blue));
+    }
+}
+
+static bool shows_expected(void)
+{
+    Snapshot s;
+
+    if (!screen_snapshot(&s))
+        return false;
+    bool same = s.width == expected.width && s.height == expected.height &&
+                memcmp(s.rgb, expected.rgb, (size_t)s.width * s.height * 3) == 0;
+    free(s.rgb);
+    return same;
+}
+
+static void set_picture_colors(Device *d)
+{
+    Color colors[256];
+
+    fill_colors(colors, PICTURE_BLUE);
+    CHECK(graphics_set_palette(d, 0, 256, colors) == OK);
+}
+
+static void check_game_mode(Device *d, unsigned signal_width, unsigned signal_height, int left, int top)
+{
+    Framebuffer f;
+    unsigned columns, rows;
+    bool kept = false;
+
+    CHECK(graphics_set_mode(d, GAME_WIDTH, GAME_HEIGHT, 256, 2, &f) == OK);
+    CHECK(f.bytes_per_line == GAME_WIDTH);
+    set_picture_colors(d);
+    draw_pattern(f.pixels, GAME_WIDTH, GAME_HEIGHT, GAME_WIDTH, 1);
+    draw_pattern(f.second, GAME_WIDTH, GAME_HEIGHT, GAME_WIDTH, 100);
+    wait_for_frames(2);
+    expect_black(signal_width, signal_height);
+    expect_picture(f.pixels, GAME_WIDTH, GAME_HEIGHT, 2, left, top);
+    CHECK(shows_expected());
+
+    expect_picture(f.second, GAME_WIDTH, GAME_HEIGHT, 2, left, top);
+    CHECK(graphics_show_picture(d, 1) == OK);
+    wait_for_frames(2);
+    CHECK(shows_expected());
+
+    /* The text mode takes the signal's size, and keeps the picture. */
+    CHECK(graphics_open_text(d, &columns, &rows) == OK);
+    CHECK(columns == signal_width / 7 - 2 && rows == signal_height / 14 - 2);
+    Snapshot text = snapshot();
+    CHECK(text.width == signal_width && text.height == signal_height && all_shows(&text, black));
+    free(text.rgb);
+    write_red(columns - 1, rows - 1);
+    CHECK(cell_is(columns - 1, rows - 1, red));
+    CHECK(graphics_close_text(d, &kept) == OK && kept);
+    CHECK(shows_expected());
+
+    /* A change of palette, from the next frame on. */
+    const int corner = 2;
+    hold();
+    const uint8_t number = f.second[corner * GAME_WIDTH + corner];
+    CHECK(graphics_set_palette(d, number, 1, &(Color){ 0, 0, 0x77 }) == OK);
+    CHECK(shows_expected());
+    let_go();
+    wait_for_frames(2);
+    Snapshot s = snapshot();
+    const unsigned x = (unsigned)left + 2 * corner, y = (unsigned)top + 2 * corner;
+    CHECK(memcmp(&s.rgb[(y * s.width + x) * 3], (uint8_t[]){ 0, 0, 0x77 }, 3) == 0);
+    free(s.rgb);
+}
+
+static void test_game_mode(void)
+{
+    static const struct {
+        uint16_t width, height;               /* of the mode before */
+        uint16_t signal_width, signal_height; /* in which the game shows */
+        int left, top;
+    } cases[] = { { 960, 540, 960, 540, 160, 30 },
+                  { 848, 480, 848, 480, 104, 0 },
+                  { 800, 600, 640, 480, 0, 0 } };
+    Framebuffer f;
+    unsigned columns, rows;
+
+    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        Device *d = get();
+
+        CHECK(graphics_set_mode(d, cases[i].width, cases[i].height, 256, 1, &f) == OK);
+        for (int again = 0; again < 2; again++) /* the second time, from the game mode */
+            check_game_mode(d, cases[i].signal_width, cases[i].signal_height, cases[i].left, cases[i].top);
+
+        /* The driver remembers the signal when it restarts. */
+        atomic_store(&game_at_start, true);
+        restart_and_wait();
+        atomic_store(&game_at_start, false);
+        check_game_mode(get(), cases[i].signal_width, cases[i].signal_height, cases[i].left, cases[i].top);
+    }
+
+    /* And each other mode has its own again. */
+    CHECK(graphics_set_mode(get(), 960, 540, 256, 1, &f) == OK);
+    CHECK(graphics_open_text(get(), &columns, &rows) == OK && columns == 135 && rows == 36);
+}
+
+/* The places of a game in a picture of 800x600 that has the key in most of it. */
+static void check_places(Device *d, const uint8_t *picture, GameRectangle game)
+{
+    static const struct { int16_t x, y; } places[] = {
+        { 33, 21 }, { -101, 50 }, { 51, -33 }, { 501, 50 }, { 50, 401 }, { -639, -479 }, { 799, 599 },
+        { -640, 0 }, { 0, -480 }, { 800, 0 }, { 0, 600 }, { INT16_MIN, INT16_MIN }, { INT16_MAX, INT16_MAX },
+    };
+
+    for (unsigned i = 0; i < sizeof places / sizeof places[0]; i++) {
+        game.x = places[i].x;
+        game.y = places[i].y;
+        CHECK(graphics_set_game_rectangle(d, &game, NULL) == OK); /* its colors stay */
+        wait_for_frames(2);
+        expect_black(800, 600);
+        expect_picture(picture, 800, 600, 1, 0, 0);
+        expect_game(picture, &game, GAME_BLUE);
+        test_check(shows_expected(), __FILE__, __LINE__, "the place of the game");
+    }
+}
+
+static void test_game_rectangle(void)
+{
+    enum { LINE = GAME_WIDTH + 5, KEY = 9 };
+    static uint8_t first[LINE * GAME_HEIGHT], second[GAME_WIDTH * GAME_HEIGHT];
+    GameRectangle game = { .pixels = first, .bytes_per_line = LINE, .x = 33, .y = 21, .key = KEY };
+    unsigned columns, rows;
+    bool kept;
+    Color colors[256];
+    Framebuffer f;
+    Device *d = get();
+
+    draw_pattern(first, LINE, GAME_HEIGHT, LINE, 3);
+    draw_pattern(second, GAME_WIDTH, GAME_HEIGHT, GAME_WIDTH, 77);
+    fill_colors(colors, GAME_BLUE);
+    CHECK(graphics_set_mode(d, 800, 600, 256, 1, &f) == OK);
+    set_picture_colors(d);
+    memset(f.pixels, KEY, 800 * 600);
+    for (unsigned y = 100; y < 140; y++) /* something in front of the game, and beside it */
+        memset(f.pixels + y * 800 + 15, KEY + 1, 61);
+
+    /* Without colors, before the first ones, the game is black. */
+    CHECK(graphics_set_game_rectangle(d, &game, NULL) == OK);
+    wait_for_frames(2);
+    expect_black(800, 600);
+    expect_picture(f.pixels, 800, 600, 1, 0, 0);
+    expect_game(f.pixels, &game, BLACK_GAME);
+    CHECK(shows_expected());
+
+    CHECK(graphics_set_game_rectangle(d, &game, colors) == OK);
+    check_places(d, f.pixels, game);
+
+    /* Another buffer and place, only from the next frame on. */
+    CHECK(graphics_set_game_rectangle(d, &game, NULL) == OK);
+    wait_for_frames(2);
+    expect_picture(f.pixels, 800, 600, 1, 0, 0);
+    expect_game(f.pixels, &game, GAME_BLUE);
+    CHECK(shows_expected());
+    hold();
+    const GameRectangle other = { .pixels = second, .bytes_per_line = GAME_WIDTH, .x = 101, .y = 90, .key = KEY };
+    fill_colors(colors, 0xaa);
+    CHECK(graphics_set_game_rectangle(d, &other, colors) == OK);
+    CHECK(shows_expected());
+    let_go();
+    wait_for_frames(2);
+    expect_picture(f.pixels, 800, 600, 1, 0, 0);
+    expect_game(f.pixels, &other, 0xaa);
+    CHECK(shows_expected());
+
+    /* What is refused changes nothing. */
+    GameRectangle bad = other;
+    bad.pixels = NULL;
+    CHECK(graphics_set_game_rectangle(d, &bad, colors) == ERROR_BAD_REQUEST);
+    bad = other;
+    bad.bytes_per_line = GAME_WIDTH - 1;
+    CHECK(graphics_set_game_rectangle(d, &bad, colors) == ERROR_BAD_REQUEST);
+    wait_for_frames(2);
+    CHECK(shows_expected());
+
+    /* The text mode hides it. */
+    CHECK(graphics_open_text(d, &columns, &rows) == OK);
+    Snapshot text = snapshot();
+    CHECK(all_shows(&text, black));
+    free(text.rgb);
+    CHECK(graphics_close_text(d, &kept) == OK);
+    CHECK(shows_expected());
+
+    /* NULL ends it, at a frame. */
+    hold();
+    CHECK(graphics_set_game_rectangle(d, NULL, NULL) == OK);
+    CHECK(shows_expected());
+    let_go();
+    wait_for_frames(2);
+    expect_picture(f.pixels, 800, 600, 1, 0, 0);
+    CHECK(shows_expected());
+
+    /* So do a change of mode and a restart, and the game mode has none. */
+    CHECK(graphics_set_game_rectangle(d, &game, NULL) == OK);
+    CHECK(graphics_set_mode(d, 800, 600, 256, 1, &f) == OK);
+    memset(f.pixels, KEY, 800 * 600);
+    wait_for_frames(2);
+    expect_picture(f.pixels, 800, 600, 1, 0, 0);
+    CHECK(shows_expected());
+    CHECK(graphics_set_game_rectangle(d, &game, NULL) == OK);
+    wait_for_frames(2);
+    CHECK(!shows_expected());
+    restart_and_wait();
+    d = get();
+    memset(f.pixels, KEY, 800 * 600);
+    wait_for_frames(2);
+    CHECK(shows_expected());
+    CHECK(graphics_set_mode(d, GAME_WIDTH, GAME_HEIGHT, 256, 1, &f) == OK);
+    CHECK(graphics_set_game_rectangle(d, &game, NULL) == ERROR_BAD_REQUEST);
+    CHECK(graphics_set_game_rectangle(d, NULL, NULL) == ERROR_BAD_REQUEST);
+    CHECK(graphics_set_mode(d, 800, 600, 256, 1, &f) == OK);
+}
+
+/* Drawn only by copies. */
+static void test_game_mode_hidden_framebuffer(void)
+{
+    static uint8_t from[GAME_WIDTH * GAME_HEIGHT];
+    const Rectangle all = { 0, 0, GAME_WIDTH, GAME_HEIGHT }, beyond = { 1, 0, GAME_WIDTH, GAME_HEIGHT };
+    Framebuffer f;
+
+    graphics_hide_framebuffer(true);
+    atomic_store(&hidden, true);
+    restart_and_wait();
+    Device *d = get();
+    CHECK(graphics_set_mode(d, 960, 540, 256, 1, &f) == OK);
+    CHECK(graphics_set_mode(d, GAME_WIDTH, GAME_HEIGHT, 256, 1, &f) == OK && !f.pixels);
+    set_picture_colors(d);
+    draw_pattern(from, GAME_WIDTH, GAME_HEIGHT, GAME_WIDTH, 1);
+    CHECK(graphics_copy(d, from, GAME_WIDTH, 0, &beyond, NO_TRANSPARENT) == ERROR_BAD_REQUEST);
+    copy_now(from, GAME_WIDTH, 0, &all, NO_TRANSPARENT);
+    wait_for_frames(2);
+    expect_black(960, 540);
+    expect_picture(from, GAME_WIDTH, GAME_HEIGHT, 2, 160, 30);
+    CHECK(shows_expected());
+
+    graphics_hide_framebuffer(false);
+    atomic_store(&hidden, false);
+    restart_and_wait();
+}
+
 /* Last: from then on the screen is that of after a crash. */
 static void test_crash_calls(void)
 {
@@ -780,6 +1094,9 @@ void kernel_main(void)
     test_text();
     test_cursor_blinks();
     test_text_hidden_framebuffer();
+    test_game_mode();
+    test_game_rectangle();
+    test_game_mode_hidden_framebuffer();
     CHECK(graphics_set_palette(get(), 5, 1, &(Color){ 0x55, 0, 0 }) == OK);
     wait_for_frames(2);
     drivers_stop();

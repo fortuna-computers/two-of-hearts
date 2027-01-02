@@ -702,6 +702,12 @@ a framebuffer, `out` is all zero. A copy or fill in progress ends first.
 The pictures of the new mode are black, also when only their number changed, and picture 0 shows.
 The palette keeps its colors. Who still draws for the old size draws on the new picture.
 
+320x240 (`GAME_WIDTH` x `GAME_HEIGHT`) is the game mode, where the list has it. It is shown at 2x, in
+a signal that the driver chooses by the one that is on, with black around it where the signal is
+bigger ([in the emulator](emulator.md#the-game-mode)).
+
+It ends the [game rectangle](#graphics_set_game_rectangle).
+
 - `ERROR_BAD_REQUEST`: not a mode of the list, not 1 or 2 pictures, or 2 in a mode without
   `two_pictures`.
 - `ERROR_NO_MEMORY`: no room for a picture, only when it is asked for the first time.
@@ -816,8 +822,15 @@ Error graphics_set_game_rectangle(Device *d, const GameRectangle *game,
 
 Optional. From the next frame on, shows the game's buffer at 2x over the picture, only where
 the picture has the number `key`, so that what is drawn there appears in front of the game.
-`palette` is the game's 256 colors, or NULL to keep the ones it had. Only one at a time; a
-NULL `game` ends it. The buffer is read until a later call takes effect.
+`palette` is the game's 256 colors, or NULL to keep the ones it had, black before the first. They are
+rounded as those of the picture. Only one at a time. The buffer is read until a later call takes
+effect, at [`graphics_frame_event`](#graphics_frame_event).
+
+The place may be anywhere, also partly or all outside the picture. A NULL `game` ends it, and so do
+`graphics_set_mode` and a restart of the driver. The text mode hides it.
+
+`ERROR_BAD_REQUEST`, with nothing changed: no mode was set, the mode has no `game_rectangle`, as
+320x240, `pixels` is NULL, or `bytes_per_line` is under 320.
 
 ### graphics_fill
 
@@ -832,7 +845,8 @@ Optional. As `graphics_copy`, but fills the rectangle with one color.
 
 The driver shows a grid of characters in the font [Fortuna](utilities.md#utilitiesfonth) in
 place of the picture, which stays as it was. It has an empty border of one character around it,
-so it has `width / 7 - 2` columns and `height / 14 - 2` rows (135x36 at 960x540). It is only a
+so it has `width / 7 - 2` columns and `height / 14 - 2` rows (135x36 at 960x540), of the size of the
+signal, which in the game mode isn't that of the picture. It is only a
 grid with a cursor: a terminal, with its codes and keys, is for a module above.
 
 While it shows, the picture's calls (`graphics_copy`, `graphics_fill`,

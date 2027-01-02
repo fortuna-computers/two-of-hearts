@@ -121,6 +121,7 @@ A [block](block.md) with a copy of the picture that shows: `width` x `height` by
   then. So a program that [waits for its frames](#two-pictures) is never caught half way.
 - With one picture, or if a program draws in the one that shows, the copy may have half of a drawing.
 - With the text mode on, or while kshell is open, it has the picture underneath.
+- In 320x240 it is the picture of 320x240, not what the monitor shows at 2x.
 - From the PC, [`pc-link.py screenshot`](../user/pc-link.md#screenshots) saves what shows as a PNG, also the text.
 
 | Error | |
@@ -263,6 +264,10 @@ nothing happens.
 
 - **`pictures`** changes in the same way, alone or in the same flush. With a change of size alone the number stays, or
   is 1 if the new size can't have two.
+- **320x240**, for games, is in `modes` where the driver has it: in the emulator, not yet on the Nano. The monitor shows
+  it at 2x, with black around it where it doesn't fill the screen ([how](emulator.md#the-game-mode)). The picture is of
+  320x240 for the program, and the [text](#devscreentext) has the size of what the monitor gets, such as 135 x 36
+  characters.
 - All the pictures of the new size are black, and the palette keeps its colors. The [text](#devscreentext) is a new one,
   empty, and shows if `text_mode` is on.
 - **Who had `pixels0` or `pixels1` open** gets `ERROR_GONE` from all its calls, and opens it again. The pointer stays

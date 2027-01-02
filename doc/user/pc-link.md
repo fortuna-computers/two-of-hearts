@@ -227,6 +227,8 @@ It saves what the screen shows as a PNG, with one pixel for each pixel of the sc
   drawn, although on the monitor it blinks.
 - While [kshell](#kshell) is open it fails, as the other commands. In the emulator,
   [`make screenshot`](../internals/emulator.md#screenshots) still works then, and with a stuck kernel.
+- In the size for games, 320x240, the picture has 320x240 pixels, not the 2x of the monitor. In the text mode it fails
+  then, with "the size of the screen kept changing"; in the emulator, `make screenshot` works.
 - With the video on a card without a framebuffer there is only a screenshot of the text mode.
 - A picture that a program is drawing may come out half drawn.
 - On the Nano, at 960x540, a picture takes about 2 s, and the text mode about 0.2 s.

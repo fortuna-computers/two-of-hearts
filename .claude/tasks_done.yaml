@@ -1446,3 +1446,7 @@
   title: "`posix.1`: threads, mutexes and conditions"
   parent: "8.3.3"
   done: 2027-01-02
+- id: "14.3"
+  title: "Emulator: the game mode, 320x240 at 2x, and the game rectangle, for a game in a window"
+  parent: "14"
+  done: 2027-01-02

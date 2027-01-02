@@ -202,6 +202,9 @@ static bool picture_has(const Snapshot *s, KshellColor color, const char *wanted
     return false;
 }
 
+/* Of the picture with the reason, whether the mode was set before or by the crash. */
+static unsigned crash_width = 960, crash_height = 540;
+
 /* A thread of Linux, which the crash doesn't stop. */
 static void *watch_picture(void *arg)
 {
@@ -212,8 +215,9 @@ static void *watch_picture(void *arg)
         usleep(50000);
         if (!screen_crash_snapshot(&s))
             continue;
-        /* The reason depends on the scenario. It is at 960x540, set before or by the crash. */
-        bool found = picture_has(&s, COLOR_ERROR, "The kernel crashed: ") && s.width == 960 && s.height == 540;
+        /* The reason depends on the scenario. */
+        bool found = picture_has(&s, COLOR_ERROR, "The kernel crashed: ") && s.width == crash_width &&
+                     s.height == crash_height;
         free(s.rgb);
         if (found)
             break;
@@ -264,6 +268,21 @@ static GraphicsEvents screen_events = {
     .frame_event = ignore_event,
     .drawn_event = ignore_event,
 };
+
+/* A game on a 4:3 monitor: the text has the size of the signal, not that of the game. */
+static void crash_in_game_mode(void)
+{
+    Framebuffer f;
+
+    devices_borrow(&screen_events.common);
+    Device *d = atomic_load(&screen_borrowed);
+    CHECK(d != NULL);
+    CHECK(graphics_set_mode(d, 800, 600, 256, 1, &f) == OK);
+    CHECK(graphics_set_mode(d, GAME_WIDTH, GAME_HEIGHT, 256, 1, &f) == OK);
+    crash_width = 640;
+    crash_height = 480;
+    crash_with_watcher();
+}
 
 /* The crash comes inside a call of the driver, with its lock taken, while the text mode shows. */
 static void crash_in_text_call(void)
@@ -894,6 +913,7 @@ static const Scenario scenarios[] = {
     { "second-crash", use_second_crash, crash_in_kshell, WHOLE },
     { "picture", use_picture, crash_with_watcher, WHOLE },
     { "text-mode", use_picture, crash_in_text_call, WHOLE },
+    { "game-mode", use_picture, crash_in_game_mode, WHOLE },
     { "no-mode", use_picture, crash_with_watcher, NO_KSHELL },
     { "kshell-open", use_kshell_open, crash_with_kshell_open, WHOLE },
     { "hidden-framebuffer", use_picture, crash_with_hidden_framebuffer, WHOLE },

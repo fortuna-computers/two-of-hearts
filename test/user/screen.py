@@ -11,6 +11,7 @@ FONT_WIDTH, FONT_HEIGHT = 7, 14  # of utilities/font.h
 BARS, FIRST_COLOR = 16, 240  # of draw-picture.c
 PALETTE_BYTES = 512
 MEASURE_S = 2
+GAME = (320, 240)  # not every computer has it
 
 
 def read_line(computer):
@@ -127,17 +128,23 @@ def test_picture_of_a_program(computer):
     palette = read_block(computer, "palette")
     with computer.open_database("/dev/screen/settings") as settings:
         width, height = settings["width"], settings["height"]
+        sizes = {(settings[f"modes/{i}/width"], settings[f"modes/{i}/height"]) for i in settings.keys("modes")}
     other = (800, 600) if (width, height) != (800, 600) else (848, 480)
+    others = [other] + [size for size in [GAME] if size in sizes]
     try:
         draw(computer, width, height)
-        set_size(computer, *other)
-        black = Picture(*other, bytes(other[0] * other[1]), [(0, 0, 0)])
-        check_picture(computer, black)  # after a change of size
-        draw(computer, *other)
+        for size in others:
+            set_size(computer, *size)
+            black = Picture(*size, bytes(size[0] * size[1]), [(0, 0, 0)])
+            check_picture(computer, black)  # after a change of size
+            draw(computer, *size)
     finally:
         set_size(computer, width, height)
         with computer.open_block("/dev/screen/palette", WRITE) as block:
             block.write(0, palette)
+    with computer.open_database("/dev/screen/settings") as settings:
+        size = settings["width"], settings["height"]
+    check(size == (width, height), f"the old size is back: {size}")
 
 
 def check_screenshot(computer, size):

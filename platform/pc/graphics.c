@@ -17,22 +17,45 @@
 #define BIGGEST_HEIGHT 540
 #define PICTURE_BYTES (BIGGEST_WIDTH * BIGGEST_HEIGHT) /* enough for each mode */
 
-#define EMULATED_MODE(w, h)                                                          \
+#define EMULATED_MODE(w, h, rectangle)                                               \
     { .width = (w), .height = (h), .colors = COLORS, .monitor = MONITOR_ACCEPTS,     \
       .framebuffer = true, .two_pictures = true, .changes_palette = true,             \
-      .game_rectangle = false }
+      .game_rectangle = (rectangle) }
 
+/* The first ones in the order of VideoSignal: the signal of each has its own size. */
 static const GraphicsMode mode_list[] = {
-    EMULATED_MODE(960, 540),
-    EMULATED_MODE(800, 600),
-    EMULATED_MODE(848, 480),
+    EMULATED_MODE(960, 540, true),
+    EMULATED_MODE(800, 600, true),
+    EMULATED_MODE(848, 480, true),
+    EMULATED_MODE(GAME_WIDTH, GAME_HEIGHT, false), /* shown at 2x: see signal_of */
 };
 #define MODES (sizeof mode_list / sizeof mode_list[0])
+#define GAME_MODE (&mode_list[MODES - 1])
+
+/* What goes to the monitor. */
+typedef enum { SIGNAL_960X540, SIGNAL_800X600, SIGNAL_848X480, SIGNAL_640X480 } VideoSignal;
+typedef struct {
+    uint16_t width, height;
+} SignalSize;
+static const SignalSize signal_sizes[] = {
+    [SIGNAL_960X540] = { 960, 540 },
+    [SIGNAL_800X600] = { 800, 600 },
+    [SIGNAL_848X480] = { 848, 480 },
+    [SIGNAL_640X480] = { 640, 480 },
+};
+
+/* A game over the picture. */
+typedef struct {
+    bool is_on;
+    GameRectangle rectangle;
+    uint16_t palette[COLORS]; /* stays when the game ends */
+} Game;
 
 /* What can only change at the start of a frame. */
 typedef struct {
     unsigned picture;
     uint16_t palette[COLORS];
+    Game game;
 } Look;
 
 typedef struct {
@@ -47,6 +70,9 @@ typedef struct {
 
 static Lock graphics_lock; /* covers all below; never held during an event */
 static const GraphicsMode *mode; /* NULL until the first graphics_set_mode */
+/* NULL until then too. Stays when the driver restarts. One pointer, so that a crash in the middle of a
+ * change never finds half of a size. */
+static const SignalSize *signal_on;
 static unsigned pictures;
 static atomic_bool hidden_framebuffer;
 static Framebuffer framebuffer;
@@ -54,7 +80,9 @@ static Framebuffer framebuffer;
 static uint8_t *picture_memory[2];
 static uint16_t *palette_memory; /* 0x0RGB. The same, from the first start */
 static Look shown;
-static unsigned next_picture; /* from the next frame on */
+/* From the next frame on. */
+static unsigned next_picture;
+static Game next_game;
 static Job job;
 static Device *device;
 static Thread *thread; /* NULL when it isn't running */
@@ -137,6 +165,7 @@ static void run_graphics(void *arg)
             /* Frames that came too late are lost, not made up for. */
             frame = now_us * FRAMES_PER_SECOND / 1000000;
             shown.picture = next_picture;
+            shown.game = next_game;
             take_palette();
             bool has_picture = mode != NULL;
             unlock(&graphics_lock);
@@ -189,6 +218,22 @@ static bool have_pictures(unsigned count)
     return true;
 }
 
+static const SignalSize *signal_of(const GraphicsMode *m)
+{
+    if (m != GAME_MODE)
+        return &signal_sizes[m - mode_list];
+    if (!signal_on)
+        return &signal_sizes[SIGNAL_960X540];
+    /* A monitor of this shape is filled by the game; on the others the signal stays. */
+    return signal_on == &signal_sizes[SIGNAL_800X600] ? &signal_sizes[SIGNAL_640X480] : signal_on;
+}
+
+/* With the lock held. At once: the mode changes too. */
+static void end_game(void)
+{
+    shown.game.is_on = next_game.is_on = false;
+}
+
 /* With the lock held. */
 static void give_framebuffer(Framebuffer *out)
 {
@@ -213,6 +258,7 @@ static Error set_mode(Device *d, uint16_t width, uint16_t height, uint16_t color
         do_job();
     for (unsigned i = 0; i < count; i++)
         memset(picture_memory[i], 0, picture_size(wanted));
+    signal_on = signal_of(wanted);
     mode = wanted;
     pictures = count;
     framebuffer = (Framebuffer){
@@ -221,6 +267,7 @@ static Error set_mode(Device *d, uint16_t width, uint16_t height, uint16_t color
         .bytes_per_line = width,
     };
     shown.picture = next_picture = 0;
+    end_game();
     grid = (TextGrid){ 0 };
     give_framebuffer(out);
     unlock(&graphics_lock);
@@ -269,6 +316,11 @@ static uint16_t to_4_bits(uint8_t c)
     return (uint16_t)((c * 15 + 127) / 255);
 }
 
+static uint16_t to_12_bits(const Color *c)
+{
+    return (uint16_t)(to_4_bits(c->red) << 8 | to_4_bits(c->green) << 4 | to_4_bits(c->blue));
+}
+
 static Error set_palette(Device *d, unsigned first, unsigned count, const Color *colors)
 {
     (void)d;
@@ -276,9 +328,26 @@ static Error set_palette(Device *d, unsigned first, unsigned count, const Color 
     bool good = mode && count <= COLORS && first <= COLORS - count;
     if (good)
         for (unsigned i = 0; i < count; i++)
-            palette_memory[first + i] =
-                (uint16_t)(to_4_bits(colors[i].red) << 8 | to_4_bits(colors[i].green) << 4 |
-                           to_4_bits(colors[i].blue));
+            palette_memory[first + i] = to_12_bits(&colors[i]);
+    unlock(&graphics_lock);
+    return good ? OK : ERROR_BAD_REQUEST;
+}
+
+static Error set_game_rectangle(Device *d, const GameRectangle *game, const Color *colors)
+{
+    (void)d;
+    if (game && (!game->pixels || game->bytes_per_line < GAME_WIDTH))
+        return ERROR_BAD_REQUEST;
+
+    lock(&graphics_lock);
+    bool good = mode && mode->game_rectangle;
+    if (good) {
+        next_game.is_on = game != NULL;
+        if (game)
+            next_game.rectangle = *game;
+        for (unsigned i = 0; game && colors && i < COLORS; i++)
+            next_game.palette[i] = to_12_bits(&colors[i]);
+    }
     unlock(&graphics_lock);
     return good ? OK : ERROR_BAD_REQUEST;
 }
@@ -321,9 +390,9 @@ static Error fill(Device *d, unsigned picture, const Rectangle *rectangle, uint8
 
 /* ---- The text mode ---- */
 
-static void open_grid(const GraphicsMode *m, unsigned *columns, unsigned *rows)
+static void open_grid(const SignalSize *s, unsigned *columns, unsigned *rows)
 {
-    text_grid_open(&grid, text_cells, m->width, m->height);
+    text_grid_open(&grid, text_cells, s->width, s->height);
     *columns = grid.columns;
     *rows = grid.rows;
 }
@@ -343,7 +412,7 @@ static Error open_text(Device *d, unsigned *columns, unsigned *rows)
     lock(&graphics_lock);
     bool good = mode != NULL;
     if (good)
-        open_grid(mode, columns, rows);
+        open_grid(signal_on, columns, rows);
     unlock(&graphics_lock);
     return good ? OK : ERROR_GONE;
 }
@@ -395,11 +464,11 @@ static Error close_text(Device *d, bool *picture_kept)
  * the mode was being changed. */
 static Error crash_open_text(unsigned *columns, unsigned *rows)
 {
-    const GraphicsMode *m = mode ? mode : &mode_list[0];
+    const SignalSize *s = signal_on ? signal_on : &signal_sizes[SIGNAL_960X540];
 
     window_crashed(); /* before the change, so that only one thread is left */
     atomic_store(&crash_text, false);
-    open_grid(m, columns, rows);
+    open_grid(s, columns, rows);
     atomic_store(&crash_text, true);
     return OK;
 }
@@ -427,13 +496,34 @@ static Error crash_place_cursor(unsigned column, unsigned row, bool visible)
 
 /* ---- For the emulator itself ---- */
 
-/* Not checked by ThreadSanitizer: like a monitor, it reads while programs may be drawing. */
+/* These two aren't checked by ThreadSanitizer: like a monitor, they read while programs may be drawing. */
+
+/* The color of a pixel of the picture, or of the game over it. */
 __attribute__((no_sanitize_thread))
-static void expand(uint8_t *rgb, const GraphicsMode *m, const uint8_t *p, const Look *look)
+static uint16_t color_at(const uint8_t *picture, const Look *look, int x, int y)
 {
-    for (unsigned y = 0; y < m->height; y++)
-        for (unsigned x = 0; x < m->width; x++) {
-            const uint16_t c = look->palette[*p++];
+    const uint8_t number = picture[y * mode->width + x];
+    const GameRectangle *game = &look->game.rectangle;
+    const int inside_x = x - game->x, inside_y = y - game->y;
+
+    if (!look->game.is_on || number != game->key || inside_x < 0 || inside_x >= 2 * GAME_WIDTH ||
+        inside_y < 0 || inside_y >= 2 * GAME_HEIGHT)
+        return look->palette[number];
+    return look->game.palette[game->pixels[(size_t)(inside_y / 2) * game->bytes_per_line + (size_t)(inside_x / 2)]];
+}
+
+/* The whole signal: the picture in the middle, at 2x in the game mode, and black around it. */
+__attribute__((no_sanitize_thread))
+static void expand(uint8_t *rgb, const uint8_t *picture, const Look *look)
+{
+    const int scale = mode == GAME_MODE ? 2 : 1;
+    const int width = mode->width * scale, height = mode->height * scale;
+    const int left = (signal_on->width - width) / 2, top = (signal_on->height - height) / 2;
+
+    for (int y = -top; y < signal_on->height - top; y++)
+        for (int x = -left; x < signal_on->width - left; x++) {
+            const bool inside = x >= 0 && x < width && y >= 0 && y < height;
+            const uint16_t c = inside ? color_at(picture, look, x / scale, y / scale) : 0;
             *rgb++ = (uint8_t)((c >> 8 & 15) * 17);
             *rgb++ = (uint8_t)((c >> 4 & 15) * 17);
             *rgb++ = (uint8_t)((c & 15) * 17);
@@ -451,12 +541,12 @@ static bool new_snapshot(Snapshot *out, unsigned width, unsigned height)
     return true;
 }
 
-static bool take_snapshot(Snapshot *out, const GraphicsMode *m, const uint8_t *picture,
-                          const Look *look)
+/* With the lock held, in a mode. */
+static bool take_snapshot(Snapshot *out, const uint8_t *picture, const Look *look)
 {
-    if (!new_snapshot(out, m->width, m->height))
+    if (!new_snapshot(out, signal_on->width, signal_on->height))
         return false;
-    expand(out->rgb, m, picture, look);
+    expand(out->rgb, picture, look);
     return true;
 }
 
@@ -495,7 +585,7 @@ bool screen_snapshot(Snapshot *out)
     lock(&graphics_lock);
     const uint8_t *picture = shown.picture == 0 ? framebuffer.pixels : framebuffer.second;
     bool good = mode && thread &&
-                (grid.rows ? take_text_snapshot(out) : take_snapshot(out, mode, picture, &shown));
+                (grid.rows ? take_text_snapshot(out) : take_snapshot(out, picture, &shown));
     unlock(&graphics_lock);
     return good;
 }
@@ -537,6 +627,7 @@ GraphicsDriver graphics_driver = {
     .show_picture = show_picture,
     .palette = get_palette,
     .set_palette = set_palette,
+    .set_game_rectangle = set_game_rectangle,
     .copy = copy,
     .fill = fill,
     .open_text = open_text,
@@ -560,9 +651,10 @@ static Error start(void)
             memset(palette_memory, 0, size);
     }
     bool has_palette = palette_memory != NULL;
-    /* Not in stop(): the module doesn't know yet that the device is gone. The pictures stay. */
+    /* Not in stop(): the module doesn't know yet that the device is gone. The pictures stay, and the signal. */
     mode = NULL;
     pictures = 0;
+    end_game();
     grid = (TextGrid){ 0 };
     job.state = JOB_NONE;
     unlock(&graphics_lock);

@@ -146,12 +146,12 @@ If the socket can't be made, the emulator doesn't start, and ends with status 1.
 ## Screen
 
 The emulated screen is only memory, driven by the driver `graphics` through `graphics.h` as any
-other (see [Drivers](drivers.md)). It has every call of that header except
-`graphics_set_game_rectangle`.
+other (see [Drivers](drivers.md)). It has every call of that header.
 
-- Modes: 960x540, 800x600 and 848x480, with 256 colors and one or two pictures. The
-  monitor accepts them all. Each has a framebuffer, two pictures and a palette that
-  changes, and no game rectangle.
+- Modes: 960x540, 800x600, 848x480 and 320x240, the [game mode](#the-game-mode), with 256 colors
+  and one or two pictures. The monitor accepts them all. Each has a framebuffer, two pictures and
+  a palette that changes, and all but 320x240 have the
+  [game rectangle](drivers.md#graphics_set_game_rectangle).
 - With `--no-framebuffer` it behaves as a separate video card, to test the drawing for one:
   no mode has a framebuffer, and `graphics_set_mode` gives no address. The window and
   [screenshots](#screenshots) show the picture as usual, and the text mode works.
@@ -166,6 +166,25 @@ other (see [Drivers](drivers.md)). It has every call of that header except
   `--no-framebuffer`. The cursor shows and hides every 500 ms. `graphics_close_text` always keeps
   the picture. Its crash calls work also if no mode was set, with 960x540, and if the crash came
   while the mode was changing.
+
+### The game mode
+
+320x240 is shown at 2x, each pixel as 2x2. The signal, which is what the monitor gets, depends on
+the one that is on:
+
+| Signal before | Signal | The picture in it |
+|---|---|---|
+| none yet | 960x540 | at x = 160, y = 30 |
+| 960x540 | 960x540 | at x = 160, y = 30 |
+| 848x480 | 848x480 | at x = 104, y = 0 |
+| 800x600 | 640x480 | fills it |
+| 640x480 | 640x480 | fills it |
+
+Beside the picture it is black. Every other mode has a signal of its own size, and 640x480 isn't a
+mode. The signal is remembered when the driver restarts, so a game comes back as it was.
+
+The window, `make screenshot` and the text mode, also after a crash, have the size of the signal:
+89x32 characters at 640x480. To see both shapes, set 960x540 or 800x600 first.
 
 ## Window
 
@@ -551,9 +570,9 @@ make screenshot               # of the emulator in ~/.two-of-hearts
 make screenshot DIR=/tmp/two  # of the one in another folder
 ```
 
-It prints the path of the picture: `screenshot.png` in the emulator's folder. It has one
-pixel for each pixel of the screen, and replaces the one before. It says so if no emulator
-is running there, or if no mode has been set yet.
+It prints the path of the picture: `screenshot.png` in the emulator's folder. It has one pixel for
+each pixel of the signal, also in the [game mode](#the-game-mode), and replaces the one before. It
+says so if no emulator is running there, or if no mode has been set yet.
 
 Without `make`: send SIGUSR1 to the process whose number is in the file `lock`. The file
 `screenshot.png` appears when complete; `screenshot.error` appears instead if there is no

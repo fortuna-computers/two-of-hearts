@@ -104,7 +104,9 @@ static inline Error graphics_modes(Device *d, GraphicsMode *list, unsigned size,
  * old size appears on the new picture. The pictures of the new mode are black, and picture 0 shows; the
  * palette keeps its colors. 2 pictures in a mode without two_pictures: ERROR_BAD_REQUEST.
  * ERROR_NO_MEMORY only when a picture is asked for the first time.
- * Ends a running copy or fill first. On an error, the old mode stays. */
+ * GAME_WIDTH x GAME_HEIGHT, the game mode, is shown at 2x, in a signal that the driver chooses by the one
+ * that is on, with black around it where the signal is bigger. The text mode has the signal's size.
+ * Ends the game rectangle, and a running copy or fill first. On an error, the old mode stays. */
 static inline Error graphics_set_mode(Device *d, uint16_t width, uint16_t height, uint16_t colors,
                                       unsigned pictures, Framebuffer *out)
 {
@@ -157,7 +159,10 @@ static inline Error graphics_copy(Device *d, const uint8_t *from, uint32_t from_
 }
 
 /* Optional. Shows the game's buffer at 2x over the picture, from the next frame on, with the
- * game's colors, 256, or NULL to keep the ones it had. A NULL game ends it. */
+ * game's colors, 256, or NULL to keep the ones it had, black before the first. A NULL game ends it, and so
+ * do graphics_set_mode and a restart of the driver. The text mode hides it.
+ * ERROR_BAD_REQUEST, with nothing changed: no mode was set, the mode has no game_rectangle, `pixels` is
+ * NULL, or `bytes_per_line` is under GAME_WIDTH. */
 static inline Error graphics_set_game_rectangle(Device *d, const GameRectangle *game,
                                                 const Color *palette)
 {

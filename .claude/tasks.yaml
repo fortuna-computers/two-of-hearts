@@ -207,12 +207,6 @@
 - id: "14"
   title: Screen and graphics
   subtasks:
-    - id: "14.3"
-      title: "Emulator: the game mode, 320x240 at 2x, and the game rectangle, for a game in a window"
-      designed: true
-      planned: true
-      model: opus
-      needs: ["14.2"]
     - id: "14.6"
       title: "Bring-up: the palette lookup doubles a game's 320x240, full screen and in a window, in time"
       designed: true
