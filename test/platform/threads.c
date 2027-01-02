@@ -93,15 +93,21 @@ static long answer(void *context, long number, const long args[6])
     return 0;
 }
 
-/* False: no thread. */
-static bool try_start(Further *further, Code *code, void (*function)(void *), void *data, size_t stack)
+/* False: no thread. memory: where its stack is, or NULL. */
+static bool try_start_on(Further *further, Code *code, void (*function)(void *), void *data, void *memory,
+                         size_t stack)
 {
     *further = (Further){ .running = {
         .code = code, .owner = thread_self(),
         .run = { .handler = answer, .context = further, .run = function, .data = data } } };
-    further->running.thread = code_thread_create(code, "further", running_thread, &further->running, stack,
-                                                 PRIORITY_NORMAL);
+    further->running.thread = code_thread_create(code, "further", running_thread, &further->running, memory,
+                                                 stack, PRIORITY_NORMAL);
     return further->running.thread != NULL;
+}
+
+static bool try_start(Further *further, Code *code, void (*function)(void *), void *data, size_t stack)
+{
+    return try_start_on(further, code, function, data, NULL, stack);
 }
 
 static void start(Further *further, const Program *program, int function, void *data)
@@ -287,6 +293,69 @@ static void test_other_stacks(void)
     close_program(&program, THREADS_WRITTEN);
 }
 
+/* ---- A stack that the program gives ---- */
+
+static void start_on(Further *further, const Program *program, int function, void *memory, size_t size)
+{
+    bool started = try_start_on(further, program->code, (void (*)(void *))program->functions[function], NULL,
+                                memory, size);
+    CHECK(started);
+    if (!started)
+        test_end();
+}
+
+static void test_given_stacks(void)
+{
+    enum { THREADS = 12, SIZE = 4096, WHOLE = THREADS * SIZE }; /* more than there are areas */
+    static Further threads[THREADS], bad;
+    static Program program;
+    ThreadInfo info;
+
+    open_program(&program);
+    char *memory = shared_memory(program.code, WHOLE);
+    for (int i = 0; i < THREADS; i++)
+        start_on(&threads[i], &program, FUNCTION_LEND, memory + i * SIZE, SIZE);
+    for (int i = 0; i < THREADS; i++) {
+        WAIT_SOON(atomic_load(&threads[i].address));
+        char *address = (char *)atomic_load(&threads[i].address);
+        CHECK(address != NULL && owned(&program, (int *)address));
+        CHECK(thread_info(threads[i].running.thread, &info) && info.stack_used < info.stack);
+#ifdef ESP_PLATFORM /* the PC gives it another one */
+        CHECK(address >= memory + i * SIZE && address < memory + (i + 1) * SIZE);
+        CHECK(info.stack <= SIZE && info.stack_used > 0);
+#endif
+    }
+    for (int i = 0; i < THREADS; i++) {
+        atomic_store(&threads[i].go_on, true);
+        check_finished(finish(&threads[i].running), 0);
+        CHECK(atomic_load(&threads[i].value) == 5);
+    }
+    CHECK(owned(&program, (int *)memory)); /* it stays the program's */
+
+    /* Through the memory below, or right out of it. */
+    for (int i = 0; i < 2; i++) {
+        start_on(&bad, &program, FUNCTION_OVERFLOW, memory + i * (WHOLE / 2), SIZE);
+        check_what(finish(&bad.running), overflow_text());
+    }
+    start_on(&bad, &program, FUNCTION_CRASH, memory, SIZE);
+    check_what(finish(&bad.running), "write to 0x8");
+
+    /* Once it is over nothing touches it. */
+    for (int i = 0; i < 100; i++) {
+        start_on(&bad, &program, FUNCTION_TELL, memory, SIZE);
+        check_finished(finish(&bad.running), 0);
+        memset(memory, 0x5a, SIZE);
+        thread_sleep(i % 2);
+        for (int j = 0; j < SIZE; j++)
+            if (memory[j] != 0x5a) {
+                CHECK(!"the stack was used after its end");
+                break;
+            }
+    }
+    close_program(&program, 0);
+    mem_free(memory);
+}
+
 /* ---- What it runs ---- */
 
 static void test_functions(void)
@@ -413,6 +482,7 @@ void kernel_main(void)
     test_ends();
     test_without_main();
     test_other_stacks();
+    test_given_stacks();
     test_functions();
     test_too_many();
     test_start_and_end();

@@ -35,8 +35,8 @@ static void end_program(ProcessThread *thread, const CodeEnd *how)
         process_finish(thread->process, how->result);
 }
 
-/* The memory of the stack goes away with this thread, and a call of another one may still write there, such
- * as a read into a variable of a function that has returned. */
+/* The memory of the stack goes away with this thread, unless the program gave it, and a call of another one
+ * may still write there, such as a read into a variable of a function that has returned. */
 static void wait_for_stack(const Process *process)
 {
     uint32_t ms = 1;
@@ -116,7 +116,7 @@ void process_thread_run(void *arg)
 /* ---- Starting ---- */
 
 /* With the lock held, for which the new thread waits. */
-static Error launch(ProcessThread *thread, size_t stack)
+static Error launch(ProcessThread *thread, void *memory, size_t stack)
 {
     Process *process = thread->process;
     ProcessThread **last = &process->threads;
@@ -126,8 +126,8 @@ static Error launch(ProcessThread *thread, size_t stack)
     if (process->last_thread == INT_MAX || !process_count_memory_locked(process, thread->memory))
         return ERROR_NO_MEMORY;
     thread->number = process->last_thread + 1;
-    thread->thread = code_thread_create(process->code, thread->name, process_thread_run, thread, stack,
-                                        process->priority);
+    thread->thread = code_thread_create(process->code, thread->name, process_thread_run, thread, memory,
+                                        stack, process->priority);
     if (!thread->thread) {
         process->memory -= thread->memory;
         return ERROR_NO_MEMORY;
@@ -148,10 +148,12 @@ Error process_thread_start(Process *process, const NewThread *new, int *number)
     if (!thread)
         return ERROR_NO_MEMORY;
     *thread = (ProcessThread){ .process = process, .started = clock_now(), .run = new->run,
-                               .data = new->data, .memory = new->stack + THREAD_KERNEL_STACK_SIZE };
+                               .data = new->data, .memory = THREAD_KERNEL_STACK_SIZE };
+    if (!new->memory) /* otherwise it counts already */
+        thread->memory += new->stack;
     strncpy(thread->name, new->name, sizeof thread->name - 1);
     lock(&processes_lock);
-    Error e = launch(thread, new->stack);
+    Error e = launch(thread, new->memory, new->stack);
     if (e == OK && number)
         *number = thread->number;
     unlock(&processes_lock);

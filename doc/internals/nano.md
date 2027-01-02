@@ -280,7 +280,7 @@ then programs can touch all of the memory. The first line of the log says `memor
 
 - **The areas** are entries of the processor's list (PMP), which `platform/nano/protection.c` describes. It
   replaces IDF's own list. Eight entries are for what the program [was given](platform.md#code_add_memory), one
-  each, and so is the stack of each thread but the first. The program's part of the list is written again each time
+  each, and so is the stack of each thread but the first, unless the program gave the memory for it. The program's part of the list is written again each time
   it goes on.
 - **The libraries** are in the area of the program's variables, so a program can write over its own copy of a library, and
   crash later. The kernel still refuses to write there for it.
@@ -317,6 +317,10 @@ round. The program gets a stack apart, with nothing of the kernel in it, since t
 there. The thread's own stack, of 20 KB, has the kernel's functions at the top and serves for the calls below them. So
 a further thread takes its stack, rounded up to a power of two, and 22 KB more, with the spare.
 
+If [the program gives the memory](process.md#a-stack-of-the-programs-own) for it, the thread takes only the 22 KB, and
+no area. The kernel fills that memory first, to tell later how much was used: 0.09 ms for 64 KB. Without memory
+protection its lowest 1 KB isn't for the program.
+
 FreeRTOS finds the limits of a stack, for the guard that notices an overflow, and that save area in
 its struct of the task. So a change of stack changes these too, and copies the head of the save area to
 the end of the other stack, all with interrupts masked. With memory protection, that happens only when a
@@ -346,7 +350,8 @@ place, so that the thread goes on in `leave_program_crashed` (`gate.S`), which r
 Otherwise it is a [kernel crash](#crashes), also when the fault is in a call that the program made.
 
 With memory protection, a stack overflow is an access below the program's part of the stack, with `sp`
-there too, however far. Without it, it can be noticed in three ways:
+there too, however far. Below a stack that the program gave is its own memory, so there the overflow goes on until
+something else is a fault, and it is enough that `sp` is below. Without memory protection, it can be noticed in three ways:
 
 - **The guard**, as soon as `sp` passes the end. Both cores get its interrupt, and the one whose guard
   didn't fire returns at once.

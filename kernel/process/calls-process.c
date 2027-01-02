@@ -161,13 +161,19 @@ long call_process_replace(ProcessThread *thread, const long args[6])
     return e;
 }
 
-/* ERROR_BAD_REQUEST: too small or too large. */
-static Error choose_stack(size_t asked, size_t *stack)
+#define STACK_ALIGNMENT 16
+
+/* ERROR_BAD_REQUEST: too small or too large, or memory that isn't aligned. */
+static Error choose_stack(const void *memory, size_t asked, size_t *stack)
 {
-    if (asked == 0)
+    if (asked == 0 && !memory)
         asked = PROGRAM_STACK_SIZE;
     else if (asked < THREAD_STACK_LEAST || asked > THREAD_STACK_MOST)
         return ERROR_BAD_REQUEST;
+    if (memory) {
+        *stack = asked;
+        return asked % STACK_ALIGNMENT == 0 && (uintptr_t)memory % STACK_ALIGNMENT == 0 ? OK : ERROR_BAD_REQUEST;
+    }
     *stack = THREAD_STACK_LEAST;
     while (*stack < asked)
         *stack *= 2;
@@ -193,11 +199,13 @@ long call_thread_start(ProcessThread *thread, const long args[6])
     int *number = (int *)args[4]; /* which stays the program's until the end of the call */
     char *name = NULL;
     NewThread new = { .name = thread->process->name, .run = (void (*)(void *))args[1],
-                      .data = (void *)args[2] };
+                      .data = (void *)args[2], .memory = (void *)args[5] };
 
     if (number && !process_memory_ok(thread, number, sizeof *number, true))
         return 0;
-    Error e = choose_stack((size_t)args[3], &new.stack);
+    Error e = choose_stack(new.memory, (size_t)args[3], &new.stack);
+    if (e == OK && new.memory && !process_memory_ok(thread, new.memory, new.stack, true))
+        return 0;
     if (e == OK && from)
         new.name = name = copy_thread_name(thread, from, &e);
     if (e == OK && !new.run)

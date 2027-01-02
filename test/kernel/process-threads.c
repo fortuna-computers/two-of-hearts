@@ -96,6 +96,18 @@ static void test_ends(void)
     wait_programs(0);
 }
 
+static void test_wrong_stacks(void)
+{
+    ProcessEnd end = run_program("w", FILE_PATH, "1");
+
+    check_crashed(&end, "bad address 0x10 in call 43 (thread_start)\n");
+    end = run_program("w", FILE_PATH, "2");
+    check_crashed(&end, "in call 43 (thread_start)\n");
+    end = run_program("w", FILE_PATH, "3");
+    check_crashed(&end, "in call 43 (thread_start)\n");
+    wait_programs(0);
+}
+
 /* At any moment of the start and of the end of its threads. */
 static void test_any_moment(void)
 {
@@ -294,6 +306,8 @@ void kernel_main(void)
     check_works("m", FILE_PATH, one);
     check_works("c", FILE_PATH, "");
     check_works("g", FILE_PATH, "");
+    check_works("o", FILE_PATH, "12"); /* on the Nano more than there are areas */
+    test_wrong_stacks();
     test_ends();
     test_folder();
     test_busy_folder();

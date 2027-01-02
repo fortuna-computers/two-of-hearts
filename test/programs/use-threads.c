@@ -133,6 +133,8 @@ static int errors(void)
     return 0;
 }
 
+static _Alignas(16) char given[2 * SMALL]; /* for stacks */
+
 static int64_t own_memory(void)
 {
     Database *db;
@@ -170,6 +172,18 @@ static int memory_limit(int one)
         sleep_ms(1);
     NEED(thread_start("a", check_number, &number, SMALL, &number) == OK && number == 3);
     wait_finished(2);
+
+    /* On memory that the program has already, only what the kernel adds counts. */
+    while (own_memory() != before)
+        sleep_ms(1);
+    NEED(limit_memory(before + one - SMALL - 1) == OK);
+    NEED(thread_start_on("a", set_to_7, &global, given, SMALL, &number) == ERROR_NO_MEMORY);
+    NEED(limit_memory(before + one - SMALL) == OK);
+    NEED(thread_start("a", set_to_7, &global, SMALL, &number) == ERROR_NO_MEMORY);
+    NEED(thread_start_on("a", check_number, &number, given, SMALL, &number) == OK && number == 4);
+    wait_finished(3);
+    while (own_memory() != before)
+        sleep_ms(1);
     return atomic_load(&wrong);
 }
 
@@ -274,6 +288,145 @@ static int memory_goes(void)
     NEED(thread_start("sender", send_later, &go_on, 0, NULL) == OK);
     NEED(stream_read(stream, (void *)atomic_load(&lent), 1, NULL, FOREVER) == OK);
     return atomic_load(&wrong);
+}
+
+/* ---- On a stack that the program gives ---- */
+
+#ifdef __riscv /* the PC gives the thread another one */
+#define USES_GIVEN true
+#else
+#define USES_GIVEN false
+#endif
+
+typedef struct {
+    char *memory;
+    int number;
+} GivenStack;
+
+static atomic_bool may_end;
+
+static void check_given(void *data)
+{
+    const GivenStack *stack = data;
+    char local = 0;
+    uintptr_t at = (uintptr_t)&local, start = (uintptr_t)stack->memory;
+
+    NEED_HERE(stack->number == thread_number());
+    if (USES_GIVEN)
+        NEED_HERE(at >= start && at < start + SMALL);
+    atomic_fetch_add(&finished, 1);
+    while (!atomic_load(&may_end))
+        sleep_ms(1);
+}
+
+static Error start_given(GivenStack *stack, char *memory)
+{
+    stack->memory = memory;
+    return thread_start_on("given", check_given, stack, memory, SMALL, &stack->number);
+}
+
+/* Until it isn't in the program's list any more. */
+static void wait_gone(int thread)
+{
+    char inside[40], digits[12];
+    size_t count = 0, size = sizeof "/threads/" - 1;
+    Database *db;
+
+    for (int rest = thread; rest; rest /= 10)
+        digits[count++] = (char)('0' + rest % 10);
+    memcpy(inside, "/threads/", size);
+    while (count)
+        inside[size++] = digits[--count];
+    memcpy(inside + size, "/info", sizeof "/info");
+    while (db_open(own_path(inside), OPEN_READ, &db, NULL, 0) == OK) {
+        db_close(db);
+        sleep_ms(1);
+    }
+}
+
+static int given_errors(void)
+{
+    int number = 5;
+
+    NEED(thread_start_on("a", set_to_7, &global, given, 0, &number) == ERROR_BAD_REQUEST);
+    NEED(thread_start_on("a", set_to_7, &global, given, SMALL - 16, &number) == ERROR_BAD_REQUEST);
+    NEED(thread_start_on("a", set_to_7, &global, given, SMALL + 8, &number) == ERROR_BAD_REQUEST);
+    NEED(thread_start_on("a", set_to_7, &global, given, 1024 * 1024 + 16, &number) == ERROR_BAD_REQUEST);
+    NEED(thread_start_on("a", set_to_7, &global, given + 8, SMALL, &number) == ERROR_BAD_REQUEST);
+    NEED(thread_start_on("a", NULL, &global, given, SMALL, &number) == ERROR_BAD_REQUEST);
+    NEED(number == 5);
+    return 0;
+}
+
+/* A read of another thread may still write there after the thread is gone. */
+static int end_during_read(void)
+{
+    static int go_on = 4;
+    int lender, reader;
+    Stream *to;
+
+    atomic_store(&finished, 0);
+    NEED(stream_open(PIPE, OPEN_READ, &stream, 0) == OK && stream_open(PIPE, OPEN_WRITE, &to, 0) == OK);
+    NEED(thread_start_on("lender", lend_stack, &go_on, given, SMALL, &lender) == OK);
+    while (!atomic_load(&lent))
+        sleep_ms(1);
+    NEED(thread_start("reader", read_stream, (void *)atomic_load(&lent), SMALL, &reader) == OK);
+    sleep_ms(20);
+    atomic_store(&global, go_on);
+    if (USES_GIVEN) /* otherwise it waits for the read, since its stack goes away */
+        wait_gone(lender);
+    NEED(stream_write(to, "c", 1, NULL, FOREVER) == OK);
+    wait_finished(1);
+    NEED(atomic_load(&answer) == OK);
+    if (USES_GIVEN)
+        NEED(*(char *)atomic_load(&lent) == 'c');
+    wait_gone(lender);
+    wait_gone(reader);
+    return stream_close(stream) == OK && stream_close(to) == OK ? 0 : __LINE__;
+}
+
+static int on_given(int at_once)
+{
+    static GivenStack stacks[16];
+    void *memory;
+    size_t size;
+    int line = given_errors();
+
+    if (line)
+        return line;
+    NEED(memory_more(&memory, &size) == OK && size >= (size_t)at_once * SMALL);
+    for (int i = 0; i < at_once; i++)
+        NEED(start_given(&stacks[i], (char *)memory + i * SMALL) == OK);
+    NEED(start_given(&stacks[at_once], given) == OK); /* a variable */
+    wait_finished(at_once + 1);
+    atomic_store(&may_end, true);
+    for (int i = 0; i <= at_once; i++)
+        wait_gone(stacks[i].number);
+
+    /* Once it isn't listed, nothing touches the memory. */
+    for (int i = 0; i < 100; i++) {
+        NEED(start_given(&stacks[0], given) == OK);
+        wait_gone(stacks[0].number);
+        memset(given, 0x5a, SMALL);
+        sleep_ms(i % 2);
+        for (int j = 0; j < SMALL; j++)
+            NEED(given[j] == 0x5a);
+    }
+    line = end_during_read();
+    return line ? line : atomic_load(&wrong);
+}
+
+/* Each one ends the program. */
+static int give_wrong(int which)
+{
+    static const _Alignas(16) char constant[SMALL] = { 1 };
+
+    switch (which) {
+    case 1: thread_start_on("a", set_to_7, &global, (void *)16, SMALL, NULL); break;
+    case 2: thread_start_on("a", set_to_7, &global, (void *)constant, SMALL, NULL); break;
+    case 3: thread_start_on("a", set_to_7, &global, given, 1024 * 1024, NULL); break; /* only its start */
+    }
+    return -1;
 }
 
 /* ---- The end of the program ---- */
@@ -434,6 +587,8 @@ int main(int argc, char **argv)
     case 'e': return errors();
     case 'm': return memory_limit(number_in(more));
     case 'c': return common();
+    case 'o': return on_given(number_in(more));
+    case 'w': return give_wrong(number_in(more));
     case 'g': return memory_goes();
     case 'x': return end_with_others(more);
     case 'r': return end_soon(number_in(more));

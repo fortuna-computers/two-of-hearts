@@ -76,4 +76,12 @@ static inline Error thread_start(const char *name, void (*run)(void *), void *da
                               (long)number, 0);
 }
 
+/* The same, with its stack in this memory of the program, which has `size` bytes. Both are multiples of 16. */
+static inline Error thread_start_on(const char *name, void (*run)(void *), void *data, void *memory,
+                                    size_t size, int *number)
+{
+    return (Error)kernel_call(CALL_THREAD_START, (long)name, (long)run, (long)data, (long)size,
+                              (long)number, (long)memory);
+}
+
 #endif

@@ -318,11 +318,15 @@ enum {
 };
 
 /* With memory protection: sp is below the program's part of the stack, and the access that was
- * refused is between the two. */
-static bool IRAM_ATTR ran_out_of_stack(const ProgramState *p)
+ * refused is between the two. Below a given stack is other memory of the program, which the overflow
+ * went through unseen, so there any fault with such an sp is one. */
+static bool IRAM_ATTR ran_out_of_stack(const Thread *t)
 {
+    const ProgramState *p = &t->program;
     uintptr_t sp = registers_of(p)->sp;
 
+    if (t->program_stack.given)
+        return sp < p->program.low;
     return (p->crash_cause == READ_FAULT || p->crash_cause == WRITE_FAULT) &&
            p->crash_address >= sp && p->crash_address < p->program.low;
 }
@@ -337,7 +341,7 @@ bool IRAM_ATTR code_fault(void *frame)
     p->crash_cause = registers->mcause;
     p->crash_address = registers->mtval;
     p->crash_instruction = PROTECT_PROGRAMS ? registers_of(p)->pc : (uintptr_t)registers->mepc;
-    p->crash_overflow = PROTECT_PROGRAMS && ran_out_of_stack(p);
+    p->crash_overflow = PROTECT_PROGRAMS && ran_out_of_stack(thread_self());
     take_out(p, registers);
     return true;
 }
@@ -520,7 +524,8 @@ static void check_may_run(const Thread *t, Code *code)
 static void close_stack(Thread *t, Code *code)
 {
     if (t->program_stack.memory) {
-        code_remove_memory(code, (void *)t->program_stack.limits.low);
+        if (!t->program_stack.given)
+            code_remove_memory(code, (void *)t->program_stack.limits.low);
         t->program_stack.limits.low = 0; /* one store: another thread may be measuring it (thread.c) */
     } else {
         close_first_stack(&code->given_areas);
@@ -555,9 +560,24 @@ static size_t usable(const StackLimits *stack)
     return stack->high - SAVE_AREA - stack->low;
 }
 
-Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
-                           int priority)
+/* It takes no area: the program can use the memory already, and goes on having it. */
+static Thread *create_on_given(const char *name, void (*run)(void *), void *arg, void *memory, size_t stack,
+                               int priority)
 {
+    uintptr_t start = (uintptr_t)memory;
+    ProgramStack its = { .memory = memory, .given = true,
+                         .limits = { start + (PROTECT_PROGRAMS ? 0 : RESERVE), start + stack } };
+
+    memset(memory, STACK_FILL, stack);
+    return thread_create_with(name, run, arg, THREAD_KERNEL_STACK_SIZE, priority, its);
+}
+
+Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, void *memory,
+                           size_t stack, int priority)
+{
+    if (memory)
+        return create_on_given(name, run, arg, memory, stack, priority);
+
     /* Without memory protection registers may be saved below the program's part, and the limits are
      * rounded. */
     size_t below = PROTECT_PROGRAMS ? 0 : RESERVE;
@@ -664,7 +684,10 @@ bool code_owns_memory(const void *pointer, size_t size, bool write)
 
     if (!t || !t->program.code)
         kernel_crash("code_owns_memory called outside code_run");
-    if (size == 0 ||
+    if (size == 0)
+        return true;
+    /* A given stack is looked for as any other memory: it may be in a block that was closed meanwhile. */
+    if (!t->program_stack.given &&
         inside(p, size, t->program.program.low, t->program.program.high - SAVE_AREA))
         return true;
 
@@ -697,9 +720,10 @@ void *code_context(void)
 
 bool code_stack_has(const void *p)
 {
-    const StackLimits *stack = &thread_self()->program.program;
+    const Thread *t = thread_self();
+    const StackLimits *stack = &t->program.program;
 
-    return (uintptr_t)p >= stack->low && (uintptr_t)p < stack->high;
+    return !t->program_stack.given && (uintptr_t)p >= stack->low && (uintptr_t)p < stack->high;
 }
 
 /* ---- Stopping and pausing ----

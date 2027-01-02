@@ -90,7 +90,8 @@ static void run_further(Use *use, const long args[6])
 
     further = (Running){ .code = use->code, .owner = thread_self(),
                          .run = { .run = (void (*)(void *))args[0], .data = (void *)args[1] } };
-    further.thread = code_thread_create(use->code, "further", running_thread, &further, 8192, PRIORITY_NORMAL);
+    further.thread = code_thread_create(use->code, "further", running_thread, &further, NULL, 8192,
+                                        PRIORITY_NORMAL);
     CHECK(further.thread != NULL);
     if (further.thread)
         check_finished(finish(&further), 0);

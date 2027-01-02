@@ -45,10 +45,16 @@ static void remove_living(Thread *t)
     atomic_store(link, atomic_load(&t->next));
 }
 
+static void free_program_stack(const ProgramStack *stack)
+{
+    if (!stack->given)
+        mem_free(stack->memory);
+}
+
 static void thread_free(Thread *t)
 {
     heap_caps_free(t->memory);
-    mem_free(t->program_stack.memory);
+    free_program_stack(&t->program_stack);
     heap_caps_free(t);
 }
 
@@ -110,7 +116,7 @@ Thread *thread_create_with(const char *name, void (*run)(void *), void *arg, siz
     /* FreeRTOS wants the task's struct in the internal memory. */
     Thread *t = heap_caps_calloc(1, sizeof *t, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     if (!t) {
-        mem_free(program_stack.memory);
+        free_program_stack(&program_stack);
         return NULL;
     }
     t->program_stack = program_stack;

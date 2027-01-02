@@ -137,7 +137,7 @@ static void start_further(Further *further, Program *program)
         .code = program->code, .owner = thread_self(),
         .run = { .handler = answer, .context = program, .run = spin,
                  .data = SPIN_CALLS ? program : NULL } } };
-    further->running.thread = code_thread_create(program->code, "further", run_further, further, STACK,
+    further->running.thread = code_thread_create(program->code, "further", run_further, further, NULL, STACK,
                                                  PRIORITY_NORMAL);
     CHECK(further->running.thread != NULL);
     if (!further->running.thread)

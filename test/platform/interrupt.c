@@ -94,7 +94,8 @@ static void run_further(Shared *s, long function)
 {
     s->further = (Running){ .code = s->code, .owner = thread_self(),
                             .run = { .handler = answer_further, .context = s, .run = (void (*)(void *))function } };
-    s->further.thread = code_thread_create(s->code, "further", running_thread, &s->further, 8192, PRIORITY_NORMAL);
+    s->further.thread = code_thread_create(s->code, "further", running_thread, &s->further, NULL, 8192,
+                                           PRIORITY_NORMAL);
     CHECK(s->further.thread != NULL);
     if (s->further.thread)
         CHECK(finish(&s->further).reason == CODE_FINISHED);

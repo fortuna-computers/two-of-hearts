@@ -131,10 +131,13 @@ void code_run(Code *code, const CodeRun *run, CodeEnd *end);
 
 /* As thread_create, for a further thread of a program. stack is what the program gets, and its other
  * threads can use it too, from now until code_run returns. `run` must call code_run with this code, once.
- * NULL: no memory, or too many threads: 64 on the PC, and with memory protection as many as
- * code_add_memory has areas left. */
-Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
-                           int priority);
+ * memory: where the stack is, `stack` bytes that the program can write, from 4 KB, both multiples of 16. What they
+ * had is lost, they stay the program's, and nothing uses them for the stack once code_run has returned. NULL: new
+ * memory. The PC takes new memory always.
+ * Returns NULL: no memory, or too many threads: 64 on the PC, and with memory protection as many as
+ * code_add_memory has areas left, of which one on given memory takes none. */
+Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, void *memory,
+                           size_t stack, int priority);
 
 /* Ends the code_run that t is in, or its next one, with CODE_STOPPED. A call to the kernel is
  * woken, and ends first. t must not have ended; it may be this thread. */
@@ -170,7 +173,8 @@ bool code_owns_memory(const void *p, size_t size, bool write);
 /* What CodeRun's context was, in the code_run that this thread is in. NULL: it is in none. */
 void *code_context(void);
 
-/* After code_run, in the same thread: is this address in the stack that its program had? */
+/* After code_run, in the same thread: is this address in the stack that its program had, if that goes
+ * away with the thread? False for given memory that it used. */
 bool code_stack_has(const void *p);
 
 /* From now on the program may read this memory, and write it if so. start is from mem_alloc_area, and

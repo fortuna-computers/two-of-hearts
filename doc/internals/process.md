@@ -189,10 +189,33 @@ e = thread_start("decode", decode, &song, 0, &number);
   already written when it begins, so `data` may point to it.
 - The stack has from 4 KB to 1 MB, rounded up to a power of two, or 64 KB if the program doesn't say.
 - How many: 64 on the PC, with the main one. On the Nano with [memory protection](nano.md#memory-protection), the others
-  share 8 areas with the program's [pieces of memory](#more-memory) and [mapped blocks](block.md#from-a-program). Beyond that, `ERROR_NO_MEMORY`.
+  share 8 areas with the program's [pieces of memory](#more-memory) and [mapped blocks](block.md#from-a-program), but for
+  those on [a stack of the program's own](#a-stack-of-the-programs-own). Beyond that, `ERROR_NO_MEMORY`.
 - They all have the program's [priority](#settings), and are all [paused](#pausing-one) together.
 
-**How they end:**
+### A stack of the program's own
+
+A program can also give the memory for the stack, such as a part of what its `malloc` has. On the Nano such a thread
+takes none of the 8 areas, so there may be as many as fit in memory:
+
+```c fragment
+static _Alignas(16) char stack[8192];
+
+e = thread_start_on("decode", decode, &song, stack, sizeof stack, &number);
+```
+
+- **The memory stays the program's**, and counts only once for [`memory_limit`](#settings): the thread adds 20 KB, for its
+  calls. What the memory had is lost when the thread starts.
+- **It can be used again or freed when the thread is no longer in [`/proc/12/threads`](#in-proc).**
+  From then on the kernel doesn't touch it. The end of its function is too early: the thread is still on that stack. A call
+  of another thread that was given an address in there still writes to it, and the kernel doesn't wait for that call.
+- **An overflow isn't stopped at once.** Below the stack is other memory of the program, which it damages. If the
+  thread then crashes with its stack pointer below the memory, the log says `stack overflow`.
+- If the memory goes away while the thread runs, such as a mapped block that is closed, the thread crashes.
+- The PC checks the memory in the same way, but gives the thread another stack.
+
+### How threads end
+
 
 | What happens | Then |
 |---|---|

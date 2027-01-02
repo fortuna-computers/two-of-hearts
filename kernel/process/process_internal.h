@@ -144,7 +144,8 @@ typedef struct {
     const char *name;
     void (*run)(void *);
     void *data;
-    size_t stack; /* a power of two */
+    void *memory; /* of the program, for the stack. NULL: new memory */
+    size_t stack; /* a power of two, or the size of `memory` */
 } NewThread;
 
 /* number can be NULL, and is written before the thread runs. ERROR_NO_MEMORY: also beyond the

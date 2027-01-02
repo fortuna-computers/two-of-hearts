@@ -563,8 +563,8 @@ calls of this thread use.
 ### Synopsis
 
 ```c fragment
-Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
-                           int priority);
+Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, void *memory,
+                           size_t stack, int priority);
 ```
 
 ### Description
@@ -577,6 +577,10 @@ is taken here, so `code_run` can't fail later for lack of memory.
 - `code`: from [`code_load`](#code_load), of a program that hasn't ended.
 - `run`, `arg`: a function of the kernel, and its argument. It must call [`code_run`](#code_run) with this `code`,
   once.
+- `memory`: where the stack is, memory that the program can write already, or NULL for new memory. It has `stack` bytes,
+  at least 4 KB, and both are multiples of 16. What it had is lost. It stays the program's, and isn't freed. The PC
+  doesn't use it, and always takes new memory: there the kernel's functions are on the same stack, and need more than a
+  program gives.
 - `stack`: what the program gets, in bytes. The PC gives at least 256 KB. On the Nano `run` itself doesn't use it, but
   has 20 KB of its own; with memory protection it is rounded up to a power of two.
 - `name`, `priority`: as in `thread_create`.
@@ -584,12 +588,13 @@ is taken here, so `code_run` can't fail later for lack of memory.
 ### Return value
 
 The thread, or NULL if there is no memory, or the program has too many: 64 on the PC, with the first. On the Nano
-with memory protection each takes one of the 8 places of [`code_add_memory`](#code_add_memory).
+with memory protection each takes one of the 8 places of [`code_add_memory`](#code_add_memory), unless it has `memory`.
 
 ### Notes
 
 The program's other threads can use this stack until this thread's `code_run` returns. Its memory stays until the
-thread ends: `run` can wait there for calls of other threads that still use an address in it.
+thread ends: `run` can wait there for calls of other threads that still use an address in it. Given memory isn't used
+any more once `code_run` has returned.
 
 ## code_stop
 
@@ -791,7 +796,8 @@ call much.
 
 ### Notes
 
-Only in the thread that was in `code_run`. False if the program never began.
+Only in the thread that was in `code_run`. False if the program never began, and for a stack in
+[memory that the program gave](#code_thread_create), which doesn't go away with the thread.
 
 ## code_add_memory
 

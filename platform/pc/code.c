@@ -870,9 +870,10 @@ void code_run(Code *code, const CodeRun *run, CodeEnd *end)
     }
 }
 
-Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, size_t stack,
-                           int priority)
+Thread *code_thread_create(Code *code, const char *name, void (*run)(void *), void *arg, void *memory,
+                           size_t stack, int priority)
 {
+    (void)memory; /* the kernel's functions use the same stack, and need more than a program gives */
     /* One place is for the first thread. */
     if (atomic_fetch_add(&code->further, 1) < THREADS_MOST - 1) {
         Thread *t = thread_create_for(code, name, run, arg, stack, priority);

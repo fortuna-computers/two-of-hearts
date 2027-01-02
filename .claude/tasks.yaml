@@ -95,11 +95,6 @@
           model: opus
           needs: ["5.8.5", "7.16.4"]
           needs_user: "Andre must be there: to press BOOT, to put the RK302 in pairing mode, to hold it close and then 1 m away (it settles how strong \"close\" is), and to switch it off and on, let it sleep and wake it with a key"
-    - id: "7.36"
-      title: "A thread on a stack that the program gives, which takes no area of memory protection"
-      designed: true
-      planned: true
-      model: opus
     - id: "7.37"
       title: "Why `res_lock` with `res_unlock` takes 79 us on the Nano: measure it, and take out what is easy"
       designed: true

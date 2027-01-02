@@ -538,11 +538,13 @@ Starts a [thread](process.md#threads) of this program, which runs `run(data)` an
   - `data`: any value.
   - the size of its stack in bytes, from 4 KB to 1 MB, rounded up to a power of two. 0: 64 KB.
   - the address for its number, an `int`, or NULL. It is written before the thread begins.
+  - the address of [the memory for its stack](process.md#a-stack-of-the-programs-own), or 0 for new memory. With an
+    address, the size is exactly that of the memory, from 4 KB to 1 MB, and both are multiples of 16.
 - Result: an [`Error`](drivers.md#errors):
-  - `ERROR_BAD_REQUEST`: `run` is NULL, or a wrong name or size.
+  - `ERROR_BAD_REQUEST`: `run` is NULL, or a wrong name, size or alignment.
   - `ERROR_NO_MEMORY`: also beyond the program's [`memory_limit`](process.md#settings), or
     [too many threads](process.md#threads).
-- Errors: a bad address ends the program. If `run` isn't in the program's code, the new thread crashes, and the program
+- Errors: a bad address ends the program, also if only a part of the stack's memory isn't the program's to write. If `run` isn't in the program's code, the new thread crashes, and the program
   with it: `bad function 0x8`.
 
 ## Call 44: thread_number

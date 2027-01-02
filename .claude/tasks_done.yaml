@@ -1414,3 +1414,7 @@
   title: "The values of one name in a folder, with one search, for a faster `stat`"
   parent: "8.3.2"
   done: 2027-01-01
+- id: "7.36"
+  title: "A thread on a stack that the program gives, which takes no area of memory protection"
+  parent: "7"
+  done: 2027-01-01

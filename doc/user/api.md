@@ -132,6 +132,7 @@ A program can also use [standard C](../internals/c-library.md), such as `printf`
 | Call | | |
 |---|---|---|
 | [`thread_start`](#threads) | starts a thread | now |
+| [`thread_start_on`](#threads) | the same, on a stack that the program gives | now |
 | [`thread_number`](#threads) | says which thread this is | now |
 
 **[Memory](#memory)**
@@ -573,18 +574,22 @@ Status: **now**. That `thread_start` takes a pointer isn't certain yet. All the 
 ```c fragment
 Error thread_start(const char *name, void (*run)(void *), void *data,
                    size_t stack, int *number);
+Error thread_start_on(const char *name, void (*run)(void *), void *data,
+                      void *memory, size_t size, int *number);
 int thread_number(void);
 ```
 
 - `thread_start` calls `run(data)` in a new thread, which ends when `run` returns. `name` has up to 31 bytes, and can be
   NULL, as `number` can. `stack` is in bytes, from 4 KB to 1 MB, or 0 for 64 KB.
+- `thread_start_on` is the same, with the stack in
+  [memory that the program gives](../internals/process.md#a-stack-of-the-programs-own).
 - What `data` points to must exist for as long as the thread uses it.
 - `thread_number` is 1 in the main thread. The others follow, and no number is used again.
 
 When `main` returns, or any thread calls `program_exit` or crashes, the whole program ends.
 
 Errors: `ERROR_BAD_REQUEST` for a wrong name or stack, and `ERROR_NO_MEMORY`, also with too many threads: 64 on the PC,
-and on the board 8 besides the main one, less one for each block that the program has mapped.
+and on the board 8 besides the main one, less one for each block that the program has mapped. Those of `thread_start_on` don't count among the 8.
 
 ## Memory
 

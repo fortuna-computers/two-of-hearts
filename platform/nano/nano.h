@@ -66,14 +66,15 @@ typedef struct {
 /* The stack of a further thread of a program, apart from the thread's own, since the program's other
  * threads may write to it. */
 typedef struct {
-    uint8_t *memory;    /* from mem_alloc_area, or NULL: not a further thread */
+    uint8_t *memory;    /* NULL: not a further thread */
+    bool given;         /* the memory is the program's own. Otherwise it is from mem_alloc_area, for this thread */
     StackLimits limits; /* the program's part of it. low is 0 once code_run is over */
 } ProgramStack;
 
 struct Thread {
     StaticTask_t tcb; /* first: gate.S takes FreeRTOS's current task for the Thread */
     ProgramState program;
-    ProgramStack program_stack; /* its memory stays until the thread ends */
+    ProgramStack program_stack; /* its memory stays until the thread ends, if it isn't given */
     TaskHandle_t task;
     void (*run)(void *);
     void *arg;
@@ -193,8 +194,8 @@ Error i2c_bus_exchange(uint8_t address, const void *out, size_t out_size, void *
 
 /* ---- Threads and crashes ---- */
 
-/* thread_create, with the stack of a further thread, whose memory is then the thread's: also freed if
- * there is no thread. */
+/* thread_create, with the stack of a further thread, whose memory, if it isn't given, is then the
+ * thread's: also freed if there is no thread. */
 Thread *thread_create_with(const char *name, void (*run)(void *), void *arg, size_t stack, int priority,
                            ProgramStack program_stack);
 
