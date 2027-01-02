@@ -102,23 +102,39 @@ bool child_group(int number, pid_t *group)
 
 bool child_set_group(int number, pid_t group)
 {
-    const pid_t own = own_group();
-    bool leaves = false;
+    bool changes = false, leaves = false;
 
     __lock(lock);
 
     ChildRecord *child = find(number);
+    const bool was_found = child;
 
     if (child) {
+        changes = child->group != group;
+        leaves = changes && child->in_foreground;
         child->group = group;
-        leaves = child->in_foreground && group != own;
         if (leaves)
             child->in_foreground = false;
     }
     __unlock(lock);
     if (leaves) /* Ctrl-C was for the group that it was in */
         foreground_remove(number);
-    return child != NULL;
+    if (changes && foreground_add(number, group)) {
+        __lock(lock);
+        child = find(number);
+        if (child)
+            child->in_foreground = true;
+        __unlock(lock);
+    }
+    return was_found;
+}
+
+void children_in_front(pid_t group)
+{
+    __lock(lock);
+    for (ChildRecord *child = children; child; child = child->next)
+        child->in_foreground = child->group == group;
+    __unlock(lock);
 }
 
 int child_of_group(pid_t group, int after)

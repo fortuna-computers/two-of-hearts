@@ -167,7 +167,7 @@ int start_program(const StartPlan *plan, int *number)
     const pid_t group = new_group == 0 ? *number : new_program_group();
 
     /* base2h last: only from then on can another thread hear of its end. */
-    child_add(child, *number, group, group == own_group() && foreground_add(*number));
+    child_add(child, *number, group, foreground_add(*number, group));
     if (b2h_process_add_child(*number) != OK) {
         b2h_process_end(*number);
         child_forget(*number);

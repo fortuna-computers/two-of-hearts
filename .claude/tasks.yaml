@@ -114,14 +114,6 @@
       designed: true
       design: .claude/modules/kernel/posix.md
       subtasks:
-        - id: "8.3.1"
-          title: "`posix.1` begins, with what `sh` needs: files and folders, processes, signals, the terminal"
-          subtasks:
-            - id: "8.3.1.5"
-              title: "`posix.1`: the terminal (`termios`, `/dev/tty`, `tcsetpgrp`)"
-              planned: true
-              model: opus
-              needs: ["8.3.1.4"]
         - id: "8.3.2"
           title: "`posix.1`: what the coreutils and vi need: the rest of files and folders, the users, `poll`, `exec`"
           model: opus

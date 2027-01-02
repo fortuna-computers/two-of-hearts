@@ -12,6 +12,7 @@ in parts: this page says what is there now.
 - [Groups](#groups)
 - [Signals](#signals)
 - [Ctrl-C](#ctrl-c)
+- [The terminal](#the-terminal)
 - [A program that uses it](#a-program-that-uses-it)
 - [What differs from Linux](#what-differs-from-linux)
 - [Inside](#inside)
@@ -22,8 +23,10 @@ in parts: this page says what is there now.
 | Header | |
 |---|---|
 | `fcntl.h` | `open`, `openat`, `creat`, `fcntl` |
-| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `fsync`, `fdatasync`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `truncate`, `unlink`, `rmdir`, `link`, `symlink`, `readlink`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid`, `pause` |
+| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `fsync`, `fdatasync`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `truncate`, `unlink`, `rmdir`, `link`, `symlink`, `readlink`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid`, `pause`; `isatty`, `ttyname`, `ttyname_r`, `ctermid`, `tcgetpgrp`, `tcsetpgrp` |
 | `signal.h` | all but `sigqueue`, `pthread_sigmask`, `pthread_kill`, `psiginfo`, and the old `sighold`, `sigignore`, `sigpause`, `sigrelse`, `sigset` and `bsd_signal` |
+| `termios.h` | all of it |
+| `sys/ioctl.h` | `ioctl`, only for [terminals](#the-terminal) |
 | `setjmp.h` | `sigsetjmp`, `siglongjmp`; the rest is in the C library |
 | `spawn.h` | all of it |
 | `sys/wait.h` | `wait`, `waitpid`, `waitid`, `wait3`, `wait4` |
@@ -169,7 +172,7 @@ The kernel says only how a program ended, so the status is made from it:
 | a result | finished, with its last 8 bits |
 | crashed | `SIGSEGV` |
 | stopped, after this program sent it a signal that ends, with `kill` | the last one of those |
-| stopped, while it was in the [list of the terminal](#ctrl-c) by this library | `SIGINT` |
+| stopped, while it was in the [list of the terminal](#ctrl-c) by this library, or by its `tcsetpgrp` | `SIGINT` |
 | stopped | `SIGTERM` |
 | paused, with `WUNTRACED` | the signal that this program paused it with, or `SIGTSTP` |
 | goes on, with `WCONTINUED` | continued |
@@ -250,10 +253,63 @@ Listening costs time in each call that uses a lock, such as `malloc` and `dup2`:
 
 A terminal sends "stop" to the programs in its list [`foreground`](pty.md#settings), which a shell writes. When a program that
 is in that list starts another, the library adds the child, unless it has another group, and takes it out when its end
-was told. So Ctrl-C also ends what a program has started.
+was told. So Ctrl-C also ends what a program has started. A child that joins [the group in front](#the-group-in-front) is
+added too.
 
 - The list has room for 16. One that doesn't fit runs all the same, with a line in the log.
 - For a moment after its start a child isn't there yet.
+
+## The terminal
+
+A number is a terminal if its stream is `input` or `output` of a [pty](pty.md), which has `settings` with `foreground`. It
+is asked once for what is open, and remembered.
+
+**`/dev/tty`** is the terminal of the variable `TERMINAL`, for `open` and also for `fopen`. Without it, or if it is gone:
+`ENXIO`. Opened to read and write, it has two streams, `input` and `output`. It is only a name of the library: `stat` and
+the listing of `/dev` don't find it. `ttyname` gives the real path, such as `/proc/7/shared/pty1/input`.
+
+**`termios`** has four things that a pty has too, in its [settings](pty.md#settings), so all programs there see them:
+
+| `settings` | `termios` |
+|---|---|
+| `lines` | `ICANON` |
+| `echo` | `ECHO` |
+| `ctrl_c_as_key`, turned around | `ISIG` |
+| `newlines` | `OPOST` with `ONLCR` |
+
+- **All the rest** is kept for this program alone, and given back. At the start it is as in a new terminal of Linux. Only
+  `ICRNL`, `VMIN` and `VTIME` do something, [below](#reading-keys).
+- `tcsetattr` writes what differs in one change. `TCSADRAIN` is as `TCSANOW`. `TCSAFLUSH` then throws away what was typed and
+  nobody read, as `tcflush` does.
+- `tcdrain`, `tcflow`, `tcsendbreak` and `tcflush` of the output do nothing.
+- If the terminal is gone, `EIO`.
+
+**`ioctl`** knows `TIOCGWINSZ`, `TIOCSWINSZ`, `TCGETS`, `TCSETS`, `TCSETSW`, `TCSETSF`, `TIOCGPGRP` and `TIOCSPGRP`. Any other
+is `EINVAL`, also `FIONREAD`, since the kernel can't say how much there is to read.
+
+### Reading keys
+
+Without `ICANON`, `read`, and what of `stdio.h` reads, wait so:
+
+| `VMIN` | `VTIME` | |
+|---|---|---|
+| 1 or more | any | until there is something, and give what there is |
+| 0 | 0 | not at all: 0 if there is nothing |
+| 0 | more | that many tenths of a second, and then 0 |
+
+With `ICRNL`, as at the start, Enter is `\n` and not the pty's `\r`.
+
+### The group in front
+
+- **`tcsetpgrp`** writes in `foreground` the programs of the group that this one knows: itself, if it is its own group, and
+  its children. If there is none, `EPERM`. Of more than 16, the log names those left out.
+- **`tcgetpgrp`** gives this program's own group if it is in the list, or else that of the first one there. With an empty list
+  it is `INT_MAX`, which no group has. So `tcgetpgrp(0) == getpgrp()` tells whether one is in front.
+- In the lines of [`vfork`'s child](#starting-programs), which has no number yet, putting its own new group in front is `EPERM`.
+  The parent can do it after the start.
+
+On the Nano `isatty` takes about 1 us, `tcgetattr` 0.47 ms, and a `read` that finds nothing 0.06 ms, or 0.3 with `VMIN` 0, which
+looks at the settings each time.
 
 ## A program that uses it
 
@@ -303,6 +359,17 @@ nothing of it.
 | A function for `SIGTSTP`, and `kill` with it | the program is paused, and the function doesn't run | the function runs |
 | `SIGCHLD` ignored, or with `SA_NOCLDWAIT` | the children must be waited for all the same | they vanish |
 | `system` | changes no signal meanwhile | ignores `SIGINT` and `SIGQUIT`, and blocks `SIGCHLD` |
+| `VMIN` over 1 | counts as 1 | waits for so many bytes |
+| Enter with `ICANON`, without `ICRNL` | `\n` | `\r`, which ends no line |
+| `IXON`, `IGNCR`, `VINTR`, `VEOF` and all else in `termios` that isn't [above](#the-terminal) | changes nothing: Ctrl-S, Ctrl-Z and Ctrl-\\ are keys like the others | works |
+| `TCSAFLUSH`, `tcflush`, with `ICANON` | a line that isn't finished stays, unless `ICANON` changes | goes too |
+| A program behind that reads from the terminal, or changes it | does so | is paused, by `SIGTTIN` or `SIGTTOU` |
+| A new size of the terminal | no `SIGWINCH` yet (8.3.2) | `SIGWINCH` |
+| `ws_xpixel`, `ws_ypixel` | 0 | kept |
+| A size of 0 | `EINVAL` | accepted |
+| `tcsetpgrp` with a group that isn't there | `EPERM`; 0 is `EINVAL` | `ESRCH` |
+| `tcgetsid` | this program's number | its session's |
+| `/dev/tty`, opened for both, given to a new program as 3 or more | it can only read there. As 1 and 2 it can only write | it can do both |
 | The same signal several times while it is blocked, from `SIGRTMIN` on | once | each time |
 | The third argument of a function with `SA_SIGINFO` | NULL | what the processor was doing |
 | `sigaltstack` | kept and given back; functions run on the usual stack | used |
@@ -324,18 +391,19 @@ nothing of it.
 | `library/posix/vfork.c`, `vfork-*.S` | `vfork`, and its jump for each processor |
 | `library/posix/children.c`, `wait.c`, `group.c`, `foreground.c` | what is known of each child; waiting; groups; the terminal's list |
 | `library/posix/signal.c`, `kill.c`, `signal-wait.c`, `signals.h` | what each signal does, and the mask; sending; `pause`, `sigwait` and the jumps |
+| `library/posix/terminal.c`, `terminal.h` | which numbers are terminals, `termios`, the size, `ioctl`. The group in front is in `foreground.c` |
 | `library/posix/own.c` | the program's numbers and its end |
 | `library/posix/posix.h` | for these files only |
 | `library/posix/names.txt` | all the names that it exports, in order |
 | `third_party/musl/src/signal/` | the sets, `siginterrupt` and `sigsetjmp`, unchanged |
-| `third_party/musl/src/misc/`, `src/unistd/`, `src/dirent/` | `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort`, unchanged |
+| `third_party/musl/src/misc/`, `src/unistd/`, `src/dirent/`, `src/termios/` | `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort`, `ctermid`, `cfmakeraw` and the speeds, unchanged |
 
 - Every function gives -1 and `errno`, which comes from the kernel's [`Error`](drivers.md#errors) by `error_to_errno`.
 - A new function has `PUBLIC` before it, and its name in `names.txt`. All else is hidden.
 
 ## Tests
 
-`test/kernel/posix.c`, `posix-programs.c` and `posix-signals.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
+`test/kernel/posix.c`, `posix-programs.c`, `posix-signals.c` and `posix-terminal.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
 
 1. When the tests are built, the same program is compiled for the PC's own Linux and its C library (`-DON_LINUX`), and run. It
    writes a line for each call, such as `close(4): -1 EBADF`, in a new folder of `/tmp`.
@@ -364,6 +432,8 @@ So the Nano is compared too. `test/programs/posix-compare.h` has what they use:
 - Those that start programs also have `posix-children.h`: the program is its own child, by a link `child`.
 - The PC's tests have a small `/bin/sh` in their `/rom`, `posix-sh.c`; the board has none yet, so there `posix-system.c` only checks
   what happens without it.
+- `posix-terminal.c` runs in a terminal, and asks its other side to type and to change the size. On Linux that is
+  `posix-terminal.py`, for which the `Makefile` has `ON_LINUX_posix-terminal`; on our system, `test/kernel/posix-terminal.c`.
 - A new program needs only its line in the `Makefile`, such as
   `LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1`, and the include of its header.
 

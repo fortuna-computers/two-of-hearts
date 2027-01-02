@@ -116,12 +116,13 @@ posix.1_NEEDS := core.1 base2h.1 res2h.1
 posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
     $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c stat.c folder.c listing.c link.c \
         start.c script.c children.c foreground.c group.c wait.c spawn.c exec.c vfork.c shell.c \
-        signal.c kill.c signal-wait.c) \
+        signal.c kill.c signal-wait.c terminal.c) \
     $(addprefix $(MUSL)/src/signal/,sigemptyset.c sigfillset.c sigaddset.c sigdelset.c sigismember.c sigisemptyset.c \
         sigorset.c sigandset.c sigrtmin.c sigrtmax.c siginterrupt.c) \
     $(addprefix $(MUSL)/src/misc/,getopt.c getopt_long.c getsubopt.c basename.c dirname.c get_current_dir_name.c) \
     $(addprefix $(MUSL)/src/dirent/,scandir.c alphasort.c) \
-    $(addprefix $(MUSL)/src/unistd/,sleep.c usleep.c)
+    $(addprefix $(MUSL)/src/unistd/,ctermid.c sleep.c usleep.c) \
+    $(addprefix $(MUSL)/src/termios/,cfgetospeed.c cfmakeraw.c cfsetospeed.c)
 posix.1_FILES_riscv32 := library/posix/vfork-riscv32.S $(MUSL)/src/signal/riscv32/sigsetjmp.s
 posix.1_FILES_x86_64  := library/posix/vfork-x86_64.S $(MUSL)/src/signal/x86_64/sigsetjmp.s
 posix.1_FILES_aarch64 := library/posix/vfork-aarch64.S $(MUSL)/src/signal/aarch64/sigsetjmp.s

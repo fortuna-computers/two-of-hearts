@@ -48,6 +48,7 @@ static const char *error_name(void)
     NAME(EACCES); NAME(EBUSY); NAME(EEXIST); NAME(ENOTDIR); NAME(EISDIR); NAME(EINVAL); NAME(EMFILE); NAME(EFBIG);
     NAME(ENOSPC); NAME(ESPIPE); NAME(EROFS); NAME(EPIPE); NAME(ENAMETOOLONG); NAME(ENOTEMPTY); NAME(ELOOP);
     NAME(ENOTSUP); NAME(EFAULT); NAME(ERANGE); NAME(ESRCH); NAME(ECHILD); NAME(ENOEXEC); NAME(E2BIG);
+    NAME(ENOTTY);
 #undef NAME
     default: snprintf(other, sizeof other, "error %d", errno); return other;
     }

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "../base2h/program.h"
+#include "../base2h/pty.h"
 #include "../res2h/res2h.h"
 #include "calls.h"
 #include "errors.h"
@@ -20,6 +21,9 @@
 /* What numbers point to. After dup2 two of them share one, so it counts them. */
 typedef struct {
     Stream *stream; /* NULL: a folder, or still being opened */
+    Stream *to_write; /* of /dev/tty opened for both, which are two streams; otherwise NULL: the same */
+    void *terminal;
+    bool terminal_known; /* it was asked for */
     char *folder;   /* the full path of an open folder */
     int flags; /* without O_CLOEXEC, which each number has */
     bool is_file;
@@ -173,19 +177,24 @@ static Opened *find(int number)
     return opened;
 }
 
-/* The number is free. Returns the stream to close, if no other number has it. */
-static Stream *take_out(int number)
+/* To be closed without the lock. Each can be NULL. */
+typedef struct {
+    Stream *stream, *to_write;
+} Streams;
+
+/* The number is free. Returns what to close, if no other number has it. */
+static Streams take_out(int number)
 {
     Opened *opened = table->numbers[number].opened;
-    Stream *stream = NULL;
+    Streams old = { 0 };
 
     table->numbers[number].opened = NULL;
     if (--opened->numbers == 0) {
-        stream = opened->stream;
+        old = (Streams){ opened->stream, opened->to_write };
         free(opened->folder);
         free(opened);
     }
-    return stream;
+    return old;
 }
 
 /* The lowest free number from this one on. -1, and errno. */
@@ -211,19 +220,19 @@ static int reserve(int flags, int lowest)
     return number < 0 || put(number, flags) ? number : failed(ENOMEM);
 }
 
-/* Makes `to` another number of what `from` is, which the caller has found. Returns the stream to close. errno, in
- * *error: nothing changed. */
-static Stream *share(Opened *opened, int to, int *error)
+/* Makes `to` another number of what `from` is, which the caller has found. Returns what to close. errno, in *error:
+ * nothing changed. */
+static Streams share(Opened *opened, int to, int *error)
 {
-    Stream *old = NULL;
+    Streams old = { 0 };
 
     if (!ask(to) || !grow(to)) {
         *error = ENOMEM;
-        return NULL;
+        return old;
     }
     if (table->numbers[to].opened && !table->numbers[to].opened->stream && !table->numbers[to].opened->folder) {
         *error = EBUSY; /* another thread is opening it */
-        return NULL;
+        return old;
     }
     opened->numbers++; /* first: `to` may be the same one already */
     if (table->numbers[to].opened)
@@ -336,6 +345,52 @@ static Error open_stream(const char *path, int flags, Stream **stream)
     return e;
 }
 
+static Error close_streams(Streams old)
+{
+    const Error e = old.stream ? res2h_stream_close(old.stream) : OK;
+    const Error other = old.to_write ? res2h_stream_close(old.to_write) : OK;
+
+    return e == OK ? other : e;
+}
+
+static bool is_own_terminal(const char *path)
+{
+    return strcmp(path, "/dev/tty") == 0;
+}
+
+/* One of the two streams of this program's terminal, which is always there, so there is nothing to create or empty. */
+static Error open_in_terminal(const char *name, unsigned how, Stream **stream)
+{
+    const char *terminal = b2h_pty_own();
+    char *path = terminal ? malloc(strlen(terminal) + strlen(name) + 1) : NULL;
+
+    if (!path)
+        return terminal ? ERROR_NO_MEMORY : ERROR_FILE_NOT_FOUND;
+
+    const Error e = res2h_stream_open(strcat(strcpy(path, terminal), name), how, stream, FOREVER);
+
+    free(path);
+    return e;
+}
+
+/* 0, or a number of errno. */
+static int open_own_terminal(int flags, Streams *opened)
+{
+    const int way = flags & O_ACCMODE;
+    Error e = OK;
+
+    *opened = (Streams){ 0 };
+    if (flags & O_CREAT && flags & O_EXCL)
+        return EEXIST;
+    if (way != O_WRONLY)
+        e = open_in_terminal("/input", OPEN_READ, &opened->stream);
+    if (e == OK && way != O_RDONLY)
+        e = open_in_terminal("/output", OPEN_WRITE, way == O_WRONLY ? &opened->stream : &opened->to_write);
+    if (e != OK)
+        close_streams(*opened);
+    return e == ERROR_FILE_NOT_FOUND || e == ERROR_NOT_FOUND || e == ERROR_GONE ? ENXIO : error_to_errno(e);
+}
+
 int descriptor_open(const char *path, int flags)
 {
     if (!*path)
@@ -350,16 +405,19 @@ int descriptor_open(const char *path, int flags)
     if (number < 0)
         return -1;
 
-    Stream *stream = NULL;
-    Error e = open_stream(path, flags, &stream);
+    Streams streams = { 0 };
+    const int error = is_own_terminal(path) ? open_own_terminal(flags, &streams)
+                                            : error_to_errno(open_stream(path, flags, &streams.stream));
 
     lock_table();
-    if (e == OK)
-        fill_in(table->numbers[number].opened, stream, flags);
-    else
+    if (!error) {
+        fill_in(table->numbers[number].opened, streams.stream, flags);
+        table->numbers[number].opened->to_write = streams.to_write;
+    } else {
         take_out(number);
+    }
     UNLOCK(lock);
-    return e == OK ? number : failed(error_to_errno(e));
+    return error ? failed(error) : number;
 }
 
 int descriptor_add(Stream *stream, int flags, int lowest)
@@ -467,7 +525,9 @@ int descriptor_next_given(int from, Stream **stream)
         const Number *number = &table->numbers[i];
 
         if (number->opened && number->opened->stream && !number->close_on_exec) {
-            *stream = number->opened->stream;
+            const bool writes = (i == 1 || i == 2) && number->opened->to_write;
+
+            *stream = writes ? number->opened->to_write : number->opened->stream;
             found = i;
         }
     }
@@ -482,13 +542,13 @@ int descriptor_close(int number)
     lock_table();
 
     bool is_open = find(number) != NULL;
-    Stream *stream = is_open ? take_out(number) : NULL;
+    const Streams old = is_open ? take_out(number) : (Streams){ 0 };
 
     UNLOCK(lock);
     if (!is_open)
         return -1;
 
-    Error e = stream ? res2h_stream_close(stream) : OK;
+    const Error e = close_streams(old);
 
     return e == OK ? 0 : failed(error_to_errno(e));
 }
@@ -501,7 +561,7 @@ int descriptor_share(int from, int to, int lowest)
         return failed(EINVAL);
     lock_table();
 
-    Stream *old = NULL;
+    Streams old = { 0 };
     Opened *opened = find(from);
     int error = opened ? 0 : errno;
 
@@ -514,8 +574,7 @@ int descriptor_share(int from, int to, int lowest)
     UNLOCK(lock);
     if (error)
         return failed(error);
-    if (old)
-        res2h_stream_close(old); /* as dup2: an error of what was written there isn't told */
+    close_streams(old); /* as dup2: an error of what was written there isn't told */
     return to;
 }
 
@@ -535,7 +594,50 @@ int descriptor_replace(int from, int to)
     return to;
 }
 
+/* ---- Terminals ---- */
+
+/* Of a number that was looked at. NULL: it isn't one. Asked without the lock, since it takes calls. */
+static void *terminal_of(int number, const Opened *opened)
+{
+    if (opened->terminal_known || opened->is_file || !opened->stream || !hooks.terminal_of)
+        return opened->terminal;
+
+    void *terminal = hooks.terminal_of(opened->stream);
+
+    lock_table();
+
+    Opened *now = find(number);
+
+    if (now && now->stream == opened->stream) {
+        now->terminal = terminal;
+        now->terminal_known = true;
+    }
+    UNLOCK(lock);
+    return terminal;
+}
+
+void *descriptor_terminal(int number)
+{
+    Opened opened;
+
+    if (!look(number, &opened))
+        return NULL;
+
+    void *terminal = terminal_of(number, &opened);
+
+    if (!terminal)
+        errno = ENOTTY;
+    return terminal;
+}
+
 /* ---- Reading and writing ---- */
+
+static void change_returns(char *bytes, size_t size)
+{
+    for (size_t i = 0; i < size; i++)
+        if (bytes[i] == '\r')
+            bytes[i] = '\n';
+}
 
 ssize_t descriptor_read(int number, void *to, size_t size)
 {
@@ -551,16 +653,21 @@ ssize_t descriptor_read(int number, void *to, size_t size)
     if (size == 0)
         return 0;
 
-    const uint32_t limit = limit_of(&opened);
+    ReadRules rules = { .limit = limit_of(&opened) };
+    void *terminal = terminal_of(number, &opened);
     Error e;
 
+    if (terminal && hooks.reading)
+        hooks.reading(terminal, &rules);
     wait_begins();
     do
-        e = res2h_stream_read(opened.stream, to, size < SSIZE_MAX ? size : SSIZE_MAX, &got, limit);
+        e = res2h_stream_read(opened.stream, to, size < SSIZE_MAX ? size : SSIZE_MAX, &got, rules.limit);
     while (goes_again(e));
-    if (e == ERROR_STREAM_END)
+    if (e == ERROR_STREAM_END || (e == ERROR_TIME_LIMIT && rules.is_end_at_limit))
         return 0;
-    return e == OK ? (ssize_t)got : failed_to_move_bytes(number, &opened, e, limit);
+    if (e == OK && rules.return_as_newline)
+        change_returns(to, got);
+    return e == OK ? (ssize_t)got : failed_to_move_bytes(number, &opened, e, rules.limit);
 }
 
 ssize_t descriptor_write(int number, const void *from, size_t size)
@@ -576,12 +683,13 @@ ssize_t descriptor_write(int number, const void *from, size_t size)
         return 0;
 
     const uint32_t limit = limit_of(&opened);
+    Stream *const stream = opened.to_write ? opened.to_write : opened.stream;
     Error e = opened.move_to_end ? res2h_stream_move(opened.stream, 0, FROM_END, NULL) : OK;
 
     if (e == OK) {
         wait_begins();
         do
-            e = res2h_stream_write(opened.stream, from, size < SSIZE_MAX ? size : SSIZE_MAX, &written, limit);
+            e = res2h_stream_write(stream, from, size < SSIZE_MAX ? size : SSIZE_MAX, &written, limit);
         while (goes_again(e));
     }
     if (e == ERROR_STREAM_NO_READER && hooks.no_reader)

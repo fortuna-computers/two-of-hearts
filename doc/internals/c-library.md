@@ -331,7 +331,7 @@ and so does the [POSIX library](posix.md): they are exported for it. After an er
 
 | Function | |
 |---|---|
-| `descriptor_open` | opens a path with the flags of `fcntl.h`, and gives the lowest free number |
+| `descriptor_open` | opens a path with the flags of `fcntl.h`, and gives the lowest free number. `/dev/tty` is [this program's terminal](posix.md#the-terminal) |
 | `descriptor_add` | gives a number to a stream that is already open, such as one end of a pipe |
 | `descriptor_add_folder` | the same for a folder, which has no stream, only its path |
 | `descriptor_read`, `descriptor_write` | as `read` and `write`, without a time limit, or without waiting after `O_NONBLOCK` |
@@ -343,10 +343,11 @@ and so does the [POSIX library](posix.md): they are exported for it. After an er
 | `descriptor_set_flags` | the same, and also takes them off; `O_NONBLOCK` too |
 | `descriptor_stream`, `descriptor_folder` | its stream, or the path of its folder |
 | `descriptor_is_file` | whether it has an end and a position |
+| `descriptor_terminal` | which terminal it is, as the POSIX library says: for programs without it, none |
 | `descriptors_ask_all` | puts in the table all that the program was started with |
 | `descriptors_begin_copy`, `descriptors_end_copy` | between them, what this thread does is on a copy of the table, for [a new program](posix.md#starting-programs); other threads don't see it |
 | `descriptor_next_given` | goes through the numbers that a new program gets |
-| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and when an interruption ends a read, a write or a sleep |
+| `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and when an interruption ends a read, a write or a sleep; which streams are terminals, and how to read there |
 
 - **At most 1,024**, and the next one is `EMFILE`.
 - **0, 1 and 2** are asked of `base2h` when first used. One that wasn't given is `/dev/null`.

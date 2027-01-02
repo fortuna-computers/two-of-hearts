@@ -163,6 +163,7 @@ LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-files    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-programs := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-signals  := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-terminal := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-vfork    := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-system   := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-sh       := posix.1 core.1 base2h.1 res2h.1
@@ -256,8 +257,11 @@ $(POSIX_PROGRAMS:%=$(BUILD)/test/posix/%): $(BUILD)/test/posix/%: test/programs/
 	$(CC) -std=gnu17 -Wall -Wextra -Werror -g -D_GNU_SOURCE -DON_LINUX -o $@ $<
 $(POSIX_PROGRAMS:%=$(BUILD)/test/%-linux.h): $(BUILD)/test/%-linux.h: $(BUILD)/test/posix/%
 	@rm -f $@
-	$< </dev/null >$<.txt
+	$(ON_LINUX_$*) $< </dev/null >$<.txt
 	@{ echo 'static const char *const linux_lines[] = {'; sed 's/[\\"]/\\&/g; s/.*/    "&",/' $<.txt; echo '};'; } >$@
+# In a terminal, whose other side is this script.
+ON_LINUX_posix-terminal := python3 test/programs/posix-terminal.py
+$(BUILD)/test/posix-terminal-linux.h: test/programs/posix-terminal.py
 $(foreach name,$(POSIX_PROGRAMS),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/programs/$(name).o: C_PROGRAM_CFLAGS += $(ALL_OF_MUSL)))
 $(foreach name,$(POSIX_PROGRAMS),$(eval $(BUILD)/test/programs/$(name).o $(NANO)/programs/$(name).o: $(BUILD)/test/$(name)-linux.h))
 

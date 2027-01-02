@@ -8,13 +8,15 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <sys/types.h>
 
 #include "program-types.h" /* Stream */
 
 #define DESCRIPTORS_MOST 1024
 
-/* A path from the current folder, or a full one. flags: of <fcntl.h>. Returns the lowest free number. */
+/* A path from the current folder, or a full one. flags: of <fcntl.h>. Returns the lowest free number. "/dev/tty" is the
+ * terminal of TERMINAL, its `input` to read and its `output` to write; ENXIO: there is none. */
 int descriptor_open(const char *path, int flags);
 
 /* Waits for the first byte, and gives what there is. 0: the end. */
@@ -53,7 +55,7 @@ int descriptor_add_flags(int number, int flags);
  * O_APPEND can't lose it. */
 int descriptor_set_flags(int number, int flags);
 
-/* NULL, and errno: not open, or a folder (EISDIR). */
+/* NULL, and errno: not open, or a folder (EISDIR). Of /dev/tty, opened for both, the one to read. */
 Stream *descriptor_stream(int number);
 
 /* Its full path. false, and errno: not open, ENOTDIR: not a folder, ERANGE: it doesn't fit in size. */
@@ -61,6 +63,9 @@ bool descriptor_folder(int number, char *path, size_t size);
 
 /* Something with an end and a position, unlike a pipe or a terminal. */
 bool descriptor_is_file(int number);
+
+/* What the hook terminal_of said of it, which is asked once. NULL, and errno: not open, or ENOTTY. */
+void *descriptor_terminal(int number);
 
 /* What the program was started with is in the table only when its number is needed: this puts all of it there. ENOMEM. */
 int descriptors_ask_all(void);
@@ -71,8 +76,16 @@ int descriptors_begin_copy(void);
 void descriptors_end_copy(void);
 
 /* The first number from `from` on that a new program gets: open, a stream, and without O_CLOEXEC. Call
- * descriptors_ask_all first. -1: no more. */
+ * descriptors_ask_all first. -1: no more. A program gets one stream for each number, so of /dev/tty opened for both, 1 and
+ * 2 are the one to write, and all others the one to read. */
 int descriptor_next_given(int from, Stream **stream);
+
+/* How to read from a terminal. */
+typedef struct {
+    uint32_t limit;        /* in ms; 0: don't wait, FOREVER */
+    bool is_end_at_limit;  /* nothing came in time: 0 bytes, and no error */
+    bool return_as_newline; /* each \r becomes \n */
+} ReadRules;
 
 /* For the POSIX library, before main. Each can be NULL. */
 typedef struct {
@@ -80,6 +93,8 @@ typedef struct {
     void (*begin)(void);     /* before a read, a write or a sleep, which may wait */
     bool (*again)(void);     /* an interruption ended a read or a write before it did anything: true repeats it */
     bool (*sleep_on)(void);  /* after each piece of a sleep, also if nothing interrupted it: true goes on with the rest */
+    void *(*terminal_of)(Stream *stream); /* which terminal a stream is of, for the next one. NULL: none */
+    void (*reading)(void *terminal, ReadRules *rules); /* before a read there. rules: as they are without a terminal */
 } DescriptorHooks;
 
 void descriptors_set_hooks(const DescriptorHooks *wanted);

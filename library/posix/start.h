@@ -86,6 +86,9 @@ bool group_has_children(pid_t group);
 /* The first child of this group with a number over `after`. 0: none. */
 int child_of_group(pid_t group, int after);
 
+/* The list of the terminal has this group now, and no other. */
+void children_in_front(pid_t group);
+
 /* Takes the end of one of child_add_ended, which is then forgotten: this number, or ANY_CHILD. Returns its number, or
  * 0: there is none. */
 #define ANY_CHILD 0
@@ -108,8 +111,8 @@ void fill_child_info(siginfo_t *info, const B2hChange *change);
 
 /* ---- The list of the terminal: foreground.c ---- */
 
-/* Adds a child, if this program is in the list. Returns whether it did. */
-bool foreground_add(int number);
+/* Adds a child, if its group is in the list. Returns whether it did. */
+bool foreground_add(int number, pid_t group);
 void foreground_remove(int number);
 
 /* ---- Groups: group.c ---- */

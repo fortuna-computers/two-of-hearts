@@ -1378,3 +1378,11 @@
   title: "`posix.1`: signals"
   parent: "8.3.1"
   done: 2027-01-01
+- id: "8.3.1.5"
+  title: "`posix.1`: the terminal (`termios`, `/dev/tty`, `tcsetpgrp`)"
+  parent: "8.3.1"
+  done: 2027-01-01
+- id: "8.3.1"
+  title: "`posix.1` begins, with what `sh` needs: files and folders, processes, signals, the terminal"
+  parent: "8.3"
+  done: 2027-01-01
