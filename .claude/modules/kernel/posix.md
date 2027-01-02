@@ -258,6 +258,7 @@ Decided: "musl's headers and calculations, our code towards the kernel", below; 
   - The costs: those files change; about 15 variables that programs use directly (`optarg`, `environ`, ...) become macros in the headers; a program can't replace a function inside the library; other ported libraries need the same work, or have a copy for each program; the emulator, where `tp` is Linux's, would load a copy for each program.
 - The shell tools (8.4; the list and the sources are in Decisions). Open:
   - The keys of `/dev/memory`, for `free` and `htop` (`system.md`, Decisions).
+  - What becomes of `dbget`, `dbset` and `dbremove` of our shell, which is put away (11.13), and how it is put away.
   - Exactly which tools of sbase are left out because they could only fail here.
 - **Process groups without the kernel**, for planning: `setpgid`, `tcsetpgrp` and `kill` of a group can only know the programs that the library itself started, in this program. Enough for `sh`, as far as Claude sees; not checked for others.
 - Smaller points for planning, in OPEN_QUESTIONS, each naming 8.3: how locks inside the C library wait, a `FILE` in use at the end, `errno` with many threads, `..` after a link, and how much `base2h` keeps of `signals`.

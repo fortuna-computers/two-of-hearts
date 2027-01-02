@@ -1,6 +1,6 @@
 # `shell`: our own shell, the first version
 
-`programs/shell/` (11.10), to be thrown away when the shell to keep comes (11.11). What it is: `design.md` "Shell"; why it is ours: DECISIONS "The first shell is our own".
+`programs/shell/` (11.10), to be put away when `sh` becomes the system's shell (11.13; DECISIONS, 2027-01-02). What it is: `design.md` "Shell"; why it is ours: DECISIONS "The first shell is our own".
 
 ## Code map
 

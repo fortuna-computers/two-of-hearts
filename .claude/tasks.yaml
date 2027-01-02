@@ -204,6 +204,15 @@
       model: opus
       needs: ["11.10"]
       needs_user: "Andre wants to study the possible shells first, then design it"
+    - id: "11.12"
+      title: "`sh`: wildcards, through `glob`"
+      designed: true
+      model: opus
+      needs: ["11.7"]
+    - id: "11.13"
+      title: "`sh` is the shell that the computer starts into, and our own shell is put away"
+      model: opus
+      needs: ["8.4", "11.12"]
 - id: "14"
   title: Screen and graphics
   subtasks:

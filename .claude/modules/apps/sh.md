@@ -1,6 +1,6 @@
 # `sh`: the Unix shell for ported programs
 
-`programs/sh/` (11.7): the shell of Ace of Clubs on `posix.1`. Why this one, and what it can't do: `modules/kernel/posix.md` "The first port is Ace's `sh` (8.3, 11.7)". The shell to type in is another, ours: `shell.md`.
+`programs/sh/` (11.7): the shell of Ace of Clubs on `posix.1`. Why this one, and what it can't do: `modules/kernel/posix.md` "The first port is Ace's `sh` (8.3, 11.7)". The shell to type in is still another, ours (`shell.md`), until 11.13 makes this one the system's shell (DECISIONS, 2027-01-02), after it gets wildcards (11.12).
 
 ## Code map
 
