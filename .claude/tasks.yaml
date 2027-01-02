@@ -92,6 +92,11 @@
       needs: ["5.7.3", "5.8.5", "7.12.2"]
       needs_user: Postponed; it can't be done without Andre
       later: true
+    - id: "7.38"
+      title: "`system`: `/dev/memory`, how much memory there is and how much is free"
+      designed: true
+      design: .claude/modules/kernel/system.md
+      model: opus
     - id: "7.16"
       title: "`bluetooth`"
       designed: true
@@ -204,9 +209,6 @@
     - id: "11.6"
       title: git
       needs: ["8.3"]
-    - id: "11.8"
-      title: "Coreutils"
-      designed: true
     - id: "11.11"
       title: "The shell to keep, and its language"
       model: opus
