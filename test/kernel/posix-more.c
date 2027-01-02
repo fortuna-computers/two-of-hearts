@@ -1,0 +1,34 @@
+/* The rest of the files of posix.1, by a program that compares it with Linux (test/programs/posix-compare.h). Apart from
+ * posix.c, which is near the board's limit. */
+#include "c-library-tests.h"
+
+#include "fs.h"
+#include "memory-cards.h"
+
+void kernel_main(void)
+{
+    OpenResource *open = NULL;
+
+    make_card(&cards[0], 4000, 1); /* 2 MB */
+    program_tests_init("posix-more-files");
+    drivers_start(drivers);
+    fs_start();
+    put_in(&cards[0]);
+    WAIT_SOON(resolver_open("/sd", OPEN_READ, &open) == OK);
+    CHECK(open != NULL);
+    resolver_close(open);
+
+    use_from_tmp("posix-more-files");
+    for (int i = 0; i < 2; i++) { /* the second time, all files have been there once */
+        const size_t before = settled_memory();
+
+        check_works("c", NULL, NULL);
+        check_works("o", NULL, NULL);
+        check_works(NULL, NULL, NULL); /* what is compared */
+        wait_programs(0);
+        if (i > 0)
+            check_memory(before);
+    }
+    drivers_stop();
+    test_end();
+}

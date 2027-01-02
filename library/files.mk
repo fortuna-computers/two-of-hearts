@@ -74,7 +74,7 @@ res2h.1_FILES_riscv32 := $(addprefix library/c/adapted/riscv32/,setjmp.S longjmp
 
 base2h.1_NEEDS := res2h.1
 base2h.1_FILES := $(LIBRARY_SHARED) \
-    $(addprefix library/base2h/,program.c entry.c folder.c link.c date.c events.c keyboard.c mouse.c settings.c log.c \
+    $(addprefix library/base2h/,program.c entry.c folder.c details.c link.c date.c events.c keyboard.c mouse.c settings.c log.c \
         own.c waiting.c signals.c process.c sound.c notes.c \
         address.c error-words.c network-entry.c connection.c server.c udp.c \
         clock.c power.c random.c wifi.c key-text.c changes.c bluetooth.c pairing.c bluetooth-entry.c \
@@ -114,7 +114,9 @@ core.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
 # POSIX, for ported programs. library/posix/names.txt has what it exports.
 posix.1_NEEDS := core.1 base2h.1 res2h.1
 posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
+    $(addprefix library/base2h/,entry.c details.c date.c) \
     $(addprefix library/posix/,begin.c path.c descriptor.c pipe.c own.c stat.c folder.c listing.c link.c \
+        at.c date.c owner.c space.c \
         start.c script.c children.c foreground.c group.c wait.c spawn.c exec.c vfork.c shell.c \
         signal.c kill.c signal-wait.c terminal.c) \
     $(addprefix $(MUSL)/src/signal/,sigemptyset.c sigfillset.c sigaddset.c sigdelset.c sigismember.c sigisemptyset.c \
@@ -122,7 +124,9 @@ posix.1_FILES := $(LIBRARY_SHARED) library/shared/folder-key.c \
     $(addprefix $(MUSL)/src/misc/,getopt.c getopt_long.c getsubopt.c basename.c dirname.c get_current_dir_name.c) \
     $(addprefix $(MUSL)/src/dirent/,scandir.c alphasort.c) \
     $(addprefix $(MUSL)/src/unistd/,ctermid.c sleep.c usleep.c) \
-    $(addprefix $(MUSL)/src/termios/,cfgetospeed.c cfmakeraw.c cfsetospeed.c)
+    $(addprefix $(MUSL)/src/termios/,cfgetospeed.c cfmakeraw.c cfsetospeed.c) \
+    $(addprefix $(MUSL)/src/,legacy/futimes.c legacy/lutimes.c linux/utimes.c stat/futimesat.c time/utime.c \
+        internal/syscall_ret.c)
 posix.1_FILES_riscv32 := library/posix/vfork-riscv32.S $(MUSL)/src/signal/riscv32/sigsetjmp.s
 posix.1_FILES_x86_64  := library/posix/vfork-x86_64.S $(MUSL)/src/signal/x86_64/sigsetjmp.s
 posix.1_FILES_aarch64 := library/posix/vfork-aarch64.S $(MUSL)/src/signal/aarch64/sigsetjmp.s

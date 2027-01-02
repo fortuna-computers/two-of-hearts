@@ -374,6 +374,7 @@ and so does the [POSIX library](posix.md): they are exported for it. After an er
 | `descriptor_terminal` | which terminal it is, as the POSIX library says: for programs without it, none |
 | `descriptors_ask_all` | puts in the table all that the program was started with |
 | `descriptors_begin_copy`, `descriptors_end_copy` | between them, what this thread does is on a copy of the table, for [a new program](posix.md#starting-programs); other threads don't see it |
+| `descriptor_next` | goes through the open numbers |
 | `descriptor_next_given` | goes through the numbers that a new program gets |
 | `descriptors_set_hooks` | what the POSIX library does when nobody reads a pipe, and when an interruption ends a read, a write or a sleep; which streams are terminals, and how to read there |
 

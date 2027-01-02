@@ -106,9 +106,17 @@ PUBLIC int openat(int folder, const char *path, int flags, ...)
     const mode_t mode = mode_from(flags, more);
 
     va_end(more);
-    if (folder == AT_FDCWD || *path == '/' || !*path)
-        return open_path(path, flags, mode);
-    return descriptor_flags(folder) < 0 ? -1 : failed(ENOTSUP);
+
+    char *full = path_at(folder, path);
+
+    if (!full)
+        return -1;
+
+    const int number = open_path(full, flags, mode), error = errno;
+
+    free(full);
+    errno = error;
+    return number;
 }
 
 PUBLIC int creat(const char *path, mode_t mode)
@@ -118,6 +126,12 @@ PUBLIC int creat(const char *path, mode_t mode)
 
 PUBLIC int close(int number)
 {
+    return descriptor_close(number);
+}
+
+PUBLIC int posix_close(int number, int flags)
+{
+    (void)flags;
     return descriptor_close(number);
 }
 
@@ -203,6 +217,61 @@ PUBLIC off_t lseek(int number, off_t distance, int whence)
     return descriptor_move(number, distance, whence);
 }
 
+/* The file itself, whose position stays. wrong: the way in which it may not be opened. 0, or -1 and errno. */
+static int open_block(int number, int wrong, Block **file)
+{
+    const int flags = descriptor_flags(number);
+
+    if (flags < 0)
+        return -1;
+
+    Stream *stream = descriptor_stream(number);
+
+    if (stream && !descriptor_is_file(number))
+        return failed(ESPIPE);
+    if ((flags & O_ACCMODE) == wrong)
+        return failed(EBADF);
+    return stream ? result_of(res2h_block_from_stream(stream, file)) : failed(EISDIR);
+}
+
+PUBLIC ssize_t pread(int number, void *to, size_t size, off_t position)
+{
+    Block *file;
+    size_t got;
+
+    if (size > SSIZE_MAX || position < 0)
+        return failed(EINVAL);
+    if (open_block(number, O_WRONLY, &file) < 0)
+        return -1;
+
+    const Error e = res2h_block_read(file, (uint64_t)position, to, size, &got);
+
+    res2h_block_close(file);
+    return e == OK ? (ssize_t)got : result_of(e);
+}
+
+/* With O_APPEND it writes at the end, as in Linux. */
+PUBLIC ssize_t pwrite(int number, const void *from, size_t size, off_t position)
+{
+    Block *file;
+    size_t written;
+
+    if (size > SSIZE_MAX || position < 0)
+        return failed(EINVAL);
+    if (open_block(number, O_RDONLY, &file) < 0)
+        return -1;
+
+    const uint64_t at = descriptor_flags(number) & O_APPEND ? AT_END : (uint64_t)position;
+    Error e = res2h_block_write(file, at, from, size, &written);
+    const Error closed = res2h_block_close(file);
+
+    if (e == OK)
+        e = closed;
+    if (e == ERROR_FILE_READ_ONLY) /* given by the parent, only to read */
+        return failed(EBADF);
+    return e == OK || written > 0 ? (ssize_t)written : result_of(e);
+}
+
 /* ---- The file itself ---- */
 
 PUBLIC int ftruncate(int number, off_t size)
@@ -231,6 +300,45 @@ PUBLIC int ftruncate(int number, off_t size)
     return e == ERROR_FILE_READ_ONLY ? failed(EINVAL) : result_of(e); /* given by the parent, only to read */
 }
 
+/* This and the next give the error, and leave errno. */
+PUBLIC int posix_fallocate(int number, off_t position, off_t size)
+{
+    const int before = errno;
+    Block *file;
+    uint64_t now = 0;
+
+    if (open_block(number, O_RDONLY, &file) < 0) {
+        const int error = errno;
+
+        errno = before;
+        return error;
+    }
+
+    Error e = position < 0 || size <= 0 ? ERROR_BAD_REQUEST : res2h_block_size(file, &now);
+
+    if (e == OK && position > INT64_MAX - size)
+        e = ERROR_FILE_TOO_BIG;
+    if (e == OK && (uint64_t)(position + size) > now)
+        e = res2h_block_resize(file, (uint64_t)(position + size));
+
+    const Error closed = res2h_block_close(file);
+
+    return error_to_errno(e == OK ? closed : e);
+}
+
+/* There is nothing to prepare. */
+PUBLIC int posix_fadvise(int number, off_t position, off_t size, int advice)
+{
+    const int before = errno;
+    const bool is_open = descriptor_flags(number) >= 0;
+
+    (void)position;
+    (void)size;
+    (void)advice;
+    errno = before;
+    return is_open ? 0 : EBADF;
+}
+
 PUBLIC int fsync(int number)
 {
     Stream *stream = descriptor_stream(number);
@@ -245,6 +353,24 @@ PUBLIC int fsync(int number)
 PUBLIC int fdatasync(int number)
 {
     return fsync(number);
+}
+
+/* Only what this program has open. Another program's is its own to save. */
+PUBLIC void sync(void)
+{
+    const int before = errno;
+
+    for (int number = descriptor_next(0); number >= 0; number = descriptor_next(number + 1))
+        fsync(number);
+    errno = before;
+}
+
+PUBLIC int syncfs(int number)
+{
+    if (descriptor_flags(number) < 0)
+        return -1;
+    sync();
+    return 0;
 }
 
 /* ---- The numbers ---- */
@@ -297,6 +423,6 @@ PUBLIC int fcntl(int number, int command, ...)
     case F_SETFD: return descriptor_set_flags(number, (flags & kept) | (value & FD_CLOEXEC ? O_CLOEXEC : 0));
     case F_GETFL: return flags & (O_ACCMODE | kept);
     case F_SETFL: return descriptor_set_flags(number, (flags & O_CLOEXEC) | (value & kept));
-    default: return failed(EINVAL); /* locks too, until 8.3.2 */
+    default: return failed(EINVAL); /* locks too, until 8.3.3 */
     }
 }

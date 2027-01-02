@@ -161,6 +161,7 @@ LIBRARIES_c-math         := math.1 core.1 base2h.1 res2h.1
 LIBRARIES_c-text         := text.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-descriptors := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-files    := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_posix-more-files := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-programs := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-signals  := posix.1 core.1 base2h.1 res2h.1
 LIBRARIES_posix-terminal := posix.1 core.1 base2h.1 res2h.1

@@ -111,11 +111,6 @@
         - id: "8.3.2"
           title: "`posix.1`: what the coreutils and vi need: the rest of files and folders, the users, `poll`"
           subtasks:
-            - id: "8.3.2.3"
-              title: "`posix.1`: the `at` functions, dates, free space, `pread`, and a `stat` with one search"
-              planned: true
-              model: opus
-              needs: ["8.3.2.1"]
             - id: "8.3.2.4"
               title: "`posix.1`: `glob`, walking a tree, temporary files"
               planned: true

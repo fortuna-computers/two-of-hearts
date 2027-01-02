@@ -1418,3 +1418,7 @@
   title: "A thread on a stack that the program gives, which takes no area of memory protection"
   parent: "7"
   done: 2027-01-01
+- id: "8.3.2.3"
+  title: "`posix.1`: the `at` functions, dates, free space, `pread`, and a `stat` with one search"
+  parent: "8.3.2"
+  done: 2027-01-01

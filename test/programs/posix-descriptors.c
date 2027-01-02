@@ -137,8 +137,7 @@ static void opening(void)
     CALL(file = openat(-5, "/dev/null", O_RDONLY));
     CALL(close(file));
     CALL(openat(700, "file", O_RDONLY));
-    /* From an open folder only with the other `at` functions (8.3.2). */
-    CALL_OURS("-1 ENOTSUP", openat(folder, "none", O_RDONLY));
+    CALL(openat(folder, "none", O_RDONLY));
     MUST(close(folder) == 0);
 
     MUST(symlink("file", "link") == 0);

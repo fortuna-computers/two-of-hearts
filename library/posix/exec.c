@@ -28,6 +28,17 @@ PUBLIC int execv(const char *path, char *const args[])
     return execve(path, args, environ);
 }
 
+/* What is open must still be at its path, from which it is started. */
+PUBLIC int fexecve(int number, char *const args[], char *const env[])
+{
+    char path[FOLDER_PATH_SIZE];
+    const int found = find_open(number, path);
+
+    if (found < 0)
+        return -1;
+    return found ? execve(path, args, env) : failed(EACCES); /* a stream */
+}
+
 PUBLIC int execvpe(const char *name, char *const args[], char *const env[])
 {
     char *path;

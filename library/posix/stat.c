@@ -5,6 +5,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "../base2h/entry.h"
 #include "calls.h"
 
 #define BLOCK_SIZE 4096
@@ -39,42 +40,6 @@ static void fill(struct stat *to, mode_t type, uint64_t size, int64_t changed_us
                          .st_ctim = changed };
 }
 
-/* What else its folder tells: which file it is, and how long the target of a link is. */
-static void ask_folder(Thing *thing, struct stat *to)
-{
-    typedef struct {
-        char folder[FOLDER_PATH_SIZE], key[FOLDER_KEY_SIZE + sizeof "/device"];
-    } Place;
-    Place *place = malloc(sizeof *place);
-    Database *folder;
-    int64_t id = 0, device = 0;
-
-    if (place && folder_key(thing->path, place->folder, place->key) == OK &&
-        res2h_db_open(place->folder, OPEN_READ, &folder, NULL, 0) == OK) {
-        char *field = place->key + strlen(place->key);
-
-        strcpy(field, "/id");
-        if (res2h_db_get_int(folder, place->key, &id) == OK) {
-            strcpy(field, "/device");
-            res2h_db_get_int(folder, place->key, &device);
-        }
-        if (thing->info.type == B2H_LINK) {
-            char none[1];
-            size_t needed = 1;
-
-            strcpy(field, "/to");
-            res2h_db_get_text(folder, place->key, none, sizeof none, &needed); /* it doesn't fit, and says so */
-            to->st_size = (off_t)needed - 1;
-        }
-        res2h_db_close(folder);
-    }
-    free(place);
-    if (!device)
-        follow_all(thing->path); /* one number for each thing, however it was reached */
-    to->st_ino = device ? (ino_t)id : path_number(thing->path, PATH_NUMBER_START);
-    to->st_dev = (dev_t)device;
-}
-
 static mode_t type_of(B2hFileType type)
 {
     switch (type) {
@@ -94,9 +59,13 @@ static int stat_path(const char *path, bool follow, struct stat *to)
         return -1;
 
     const B2hFileInfo *info = &thing->info;
+    const uint64_t size = info->type == B2H_LINK ? strlen(thing->target) : info->size;
 
-    fill(to, type_of(info->type), info->size, info->changed_us, info->executable, info->read_only);
-    ask_folder(thing, to);
+    fill(to, type_of(info->type), size, info->changed_us, info->executable, info->read_only);
+    if (!thing->device)
+        follow_all(thing->path); /* one number for each thing, however it was reached */
+    to->st_ino = thing->device ? (ino_t)thing->id : path_number(thing->path, PATH_NUMBER_START);
+    to->st_dev = (dev_t)thing->device;
     free(thing);
     return 0;
 }
@@ -124,6 +93,34 @@ static int look_at_open(int number, ResourceInfo *info, char path[FOLDER_PATH_SI
         return -1;
     info->type = RESOURCE_FOLDER;
     return 0;
+}
+
+int path_of_open(int number, char path[FOLDER_PATH_SIZE], int64_t *device)
+{
+    ResourceInfo info;
+
+    if (look_at_open(number, &info, path) < 0)
+        return -1;
+    *device = (int64_t)info.device;
+    return 0;
+}
+
+int find_open(int number, char path[FOLDER_PATH_SIZE])
+{
+    ResourceInfo info;
+    struct stat there;
+
+    if (look_at_open(number, &info, path) < 0)
+        return -1;
+    if (info.type == RESOURCE_STREAM)
+        return 0;
+    if (info.type == RESOURCE_FOLDER)
+        return 1;
+    if (stat(path, &there) < 0)
+        return -1;
+    if (info.device && (there.st_ino != (ino_t)info.id || there.st_dev != (dev_t)info.device))
+        return failed(ENOENT);
+    return 1;
 }
 
 PUBLIC int fstat(int number, struct stat *to)
@@ -155,22 +152,38 @@ static bool is_in_rom(Thing *thing)
            (!thing->path[4] || thing->path[4] == '/');
 }
 
-PUBLIC int access(const char *path, int how)
+int access_thing(const char *path, int how, bool follow)
 {
     if (how & ~(R_OK | W_OK | X_OK))
         return failed(EINVAL);
 
-    Thing *thing = find_thing(path, true);
+    Thing *thing = find_thing(path, follow);
     int error = 0;
 
     if (!thing)
         return -1;
-    if (how & X_OK && !thing->info.executable && thing->info.type != B2H_FOLDER)
+    if (how & X_OK && !thing->info.executable && thing->info.type != B2H_FOLDER && thing->info.type != B2H_LINK)
         error = EACCES;
     if (how & W_OK && (thing->info.read_only || strcmp(thing->path, "/rom") == 0))
         error = is_in_rom(thing) ? EROFS : EACCES;
     free(thing);
     return error ? failed(error) : 0;
+}
+
+PUBLIC int access(const char *path, int how)
+{
+    return access_thing(path, how, true);
+}
+
+/* There is only one user, so the other one that these ask for is the same. */
+PUBLIC int eaccess(const char *path, int how)
+{
+    return access(path, how);
+}
+
+PUBLIC int euidaccess(const char *path, int how)
+{
+    return access(path, how);
 }
 
 /* ---- The marks ---- */
@@ -188,80 +201,56 @@ mode_t mode_of_new(mode_t mode)
     return mode & ~not_for_new;
 }
 
-typedef struct {
-    char folder[FOLDER_PATH_SIZE], key[FOLDER_KEY_SIZE + sizeof "/executable"];
-} Marked;
-
-static Error set_mark(Database *folder, char *key, const char *mark, bool value)
-{
-    char *field = key + strlen(key);
-
-    strcpy(field, mark);
-
-    Error e = res2h_db_set_bool(folder, key, value);
-
-    *field = '\0';
-    return e;
-}
-
 /* Only what changed is written. */
-static Error change_marks(const Thing *thing, Marked *marked, mode_t mode)
+static Error change_marks(const Thing *thing, mode_t mode)
 {
     const bool read_only = !(mode & S_IWUSR), executable = mode & S_IXUSR;
     const bool runs_changes = thing->info.type == B2H_FILE && executable != thing->info.executable;
     const bool write_changes = read_only != thing->info.read_only;
-    Database *folder;
+    Entry *entry;
 
     if (!runs_changes && !write_changes)
         return OK;
 
-    Error e = folder_key(thing->path, marked->folder, marked->key);
+    Error e = entry_open(thing->path, OPEN_WRITE, &entry);
 
-    if (e == OK)
-        e = res2h_db_open(marked->folder, OPEN_WRITE, &folder, NULL, 0);
     if (e != OK)
         return e;
     if (runs_changes)
-        e = set_mark(folder, marked->key, "/executable", executable);
+        e = res2h_db_set_bool(entry->folder, entry_key(entry, "/executable"), executable);
     if (e == OK && write_changes)
-        e = set_mark(folder, marked->key, "/read_only", read_only);
-    if (e != OK)
-        res2h_db_undo(folder);
+        e = res2h_db_set_bool(entry->folder, entry_key(entry, "/read_only"), read_only);
+    return entry_close(entry, e);
+}
 
-    Error closed = res2h_db_close(folder);
+static int chmod_path(const char *path, mode_t mode, bool follow)
+{
+    Thing *thing = find_thing(path, follow);
 
-    return e == OK ? closed : e;
+    if (!thing)
+        return -1;
+
+    /* A link's permissions are always all. */
+    const Error e = thing->info.type == B2H_LINK ? ERROR_NOT_SUPPORTED : change_marks(thing, mode);
+
+    free(thing);
+    return result_of(e);
 }
 
 PUBLIC int chmod(const char *path, mode_t mode)
 {
-    Thing *thing = find_thing(path, true);
-    Marked *marked = thing ? malloc(sizeof *marked) : NULL;
-    Error e = marked ? change_marks(thing, marked, mode) : ERROR_NO_MEMORY;
-    const bool was_found = thing;
-
-    free(marked);
-    free(thing);
-    return was_found ? result_of(e) : -1;
+    return chmod_path(path, mode, true);
 }
 
-/* The mark is its folder's, so what is open must still be at its path. */
+PUBLIC int lchmod(const char *path, mode_t mode)
+{
+    return chmod_path(path, mode, false);
+}
+
 PUBLIC int fchmod(int number, mode_t mode)
 {
     char path[FOLDER_PATH_SIZE];
-    ResourceInfo info;
+    const int found = find_open(number, path);
 
-    if (look_at_open(number, &info, path) < 0)
-        return -1;
-    if (info.type == RESOURCE_STREAM)
-        return 0; /* has none */
-    if (info.type != RESOURCE_FOLDER) {
-        struct stat there;
-
-        if (stat(path, &there) < 0)
-            return -1;
-        if (info.device && (there.st_ino != (ino_t)info.id || there.st_dev != (dev_t)info.device))
-            return failed(ENOENT);
-    }
-    return chmod(path, mode);
+    return found > 0 ? chmod(path, mode) : found;
 }

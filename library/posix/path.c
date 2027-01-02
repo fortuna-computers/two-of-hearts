@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../base2h/details.h"
+#include "../base2h/entry.h"
 #include "../base2h/program.h"
 #include "calls.h"
 
@@ -45,6 +47,57 @@ bool must_be_folder(const char *path)
     return length > 0 && path[length - 1] == '.' && (length == 1 || path[length - 2] == '/');
 }
 
+/* ---- What is there ---- */
+
+/* Fills in all but the path, from one listing of its values in its folder, which finds the name once. */
+static Error ask_folder(Thing *thing)
+{
+    Entry *entry;
+    Keys *values;
+
+    details_clear(&thing->info);
+    *thing->target = '\0';
+    thing->id = thing->device = 0;
+    if (strcmp(thing->path, "/") == 0) { /* in no folder */
+        thing->info.type = B2H_FOLDER;
+        return OK;
+    }
+    if (strcmp(thing->path, "/dev/tty") == 0) { /* a name of ours, which the kernel doesn't know */
+        thing->info.type = B2H_STREAM;
+        return OK;
+    }
+
+    Error e = entry_open(thing->path, OPEN_READ, &entry);
+
+    if (e != OK)
+        return e;
+    e = res2h_db_keys_start(entry->folder, entry_key(entry, ""), &values);
+    if (e == ERROR_NOT_FOUND)
+        e = ERROR_FILE_NOT_FOUND;
+    if (e == OK) {
+        do {
+            char field[64], text[FOLDER_PATH_SIZE]; /* the longest text is where a link leads */
+            DbValue value = { .text = text, .text_size = sizeof text };
+
+            e = res2h_db_keys_next(values, field, sizeof field, &value);
+            if (e != OK)
+                break;
+            if (value.type == DB_INT && strcmp(field, "id") == 0)
+                thing->id = value.integer;
+            else if (value.type == DB_INT && strcmp(field, "device") == 0)
+                thing->device = value.integer;
+            else if (value.type == DB_TEXT && strcmp(field, "to") == 0)
+                strcpy(thing->target, text);
+            else
+                details_take(&thing->info, field, &value);
+        } while (true);
+        res2h_db_keys_end(values);
+        if (e == ERROR_KEYS_END)
+            e = OK;
+    }
+    return entry_close(entry, e);
+}
+
 /* ---- Links ---- */
 
 /* Changes the path of a link to where it leads, which its folder's place decides if the target isn't a full path. */
@@ -56,13 +109,8 @@ static Error follow(char path[FOLDER_PATH_SIZE], const char *target)
     return path_join(path, target, path);
 }
 
-typedef struct {
-    char prefix[FOLDER_PATH_SIZE], target[FOLDER_PATH_SIZE];
-    B2hFileInfo info;
-} Walk;
-
 /* Name by name from the first, and again from the start after each link. */
-static Error walk(char path[FOLDER_PATH_SIZE], Walk *w)
+static Error walk(char path[FOLDER_PATH_SIZE], Thing *step)
 {
     size_t at = 1;
     int links = 0;
@@ -70,26 +118,24 @@ static Error walk(char path[FOLDER_PATH_SIZE], Walk *w)
     while (path[at]) {
         const size_t end = at + strcspn(path + at, "/");
 
-        memcpy(w->prefix, path, end);
-        w->prefix[end] = '\0';
+        memcpy(step->path, path, end);
+        step->path[end] = '\0';
 
-        Error e = b2h_file_info(w->prefix, &w->info);
+        Error e = ask_folder(step);
 
-        if (e == OK && w->info.type != B2H_LINK) {
+        if (e == OK && step->info.type != B2H_LINK) {
             at = end + (path[end] == '/');
             continue;
         }
         if (e == OK && ++links > MOST_LINKS)
             e = ERROR_FILE_TOO_MANY_LINKS;
         if (e == OK)
-            e = b2h_link_target(w->prefix, w->target, sizeof w->target);
-        if (e == OK)
-            e = follow(w->prefix, w->target);
+            e = follow(step->path, step->target);
         if (e == OK && path[end])
-            e = path_join(w->prefix, path + end + 1, w->prefix);
+            e = path_join(step->path, path + end + 1, step->path);
         if (e != OK)
             return e;
-        strcpy(path, w->prefix);
+        strcpy(path, step->path);
         at = 1;
     }
     return OK;
@@ -97,33 +143,27 @@ static Error walk(char path[FOLDER_PATH_SIZE], Walk *w)
 
 Error follow_all(char path[FOLDER_PATH_SIZE])
 {
-    Walk *w = malloc(sizeof *w);
-    Error e = w ? walk(path, w) : ERROR_NO_MEMORY;
+    Thing *step = malloc(sizeof *step);
+    Error e = step ? walk(path, step) : ERROR_NO_MEMORY;
 
-    free(w);
+    free(step);
     return e;
 }
 
 /* From a link to the next thing. */
 static Error follow_thing(Thing *thing)
 {
-    char *target = malloc(FOLDER_PATH_SIZE);
-    Error e = target ? b2h_link_target(thing->path, target, FOLDER_PATH_SIZE) : ERROR_NO_MEMORY;
+    if (*thing->target == '/' || !strstr(thing->target, ".."))
+        return follow(thing->path, thing->target);
 
-    if (e == OK && *target != '/' && strstr(target, "..")) {
-        /* `..` takes a name from where the folder really is, which may have been reached by another link. */
-        char *name = strrchr(thing->path, '/');
+    /* `..` takes a name from where the folder really is, which may have been reached by another link. */
+    char *name = strrchr(thing->path, '/');
+    Error e = OK;
 
-        *name = '\0';
-        if (name != thing->path)
-            e = follow_all(thing->path);
-        if (e == OK)
-            e = path_join(*thing->path ? thing->path : "/", target, thing->path);
-    } else if (e == OK) {
-        e = follow(thing->path, target);
-    }
-    free(target);
-    return e;
+    *name = '\0';
+    if (name != thing->path)
+        e = follow_all(thing->path);
+    return e == OK ? path_join(*thing->path ? thing->path : "/", thing->target, thing->path) : e;
 }
 
 /* In / and /dev all say that they are folders, and have no date: only opening one tells. */
@@ -146,11 +186,11 @@ static void look_closer(Thing *thing)
 static Error look(Thing *thing, bool follow)
 {
     for (int links = 0; links <= MOST_LINKS; links++) {
-        Error e = b2h_file_info(thing->path, &thing->info);
+        Error e = ask_folder(thing);
 
         if (e != OK)
             return e;
-        if (thing->info.type == B2H_FOLDER && thing->info.changed_us == 0 && strcmp(thing->path, "/") != 0)
+        if (thing->info.type == B2H_FOLDER && !thing->device && thing->info.changed_us == 0 && strcmp(thing->path, "/") != 0)
             look_closer(thing);
         if (thing->info.type != B2H_LINK || !follow)
             return OK;

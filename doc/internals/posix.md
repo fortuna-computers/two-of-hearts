@@ -22,16 +22,18 @@ in parts: this page says what is there now.
 
 | Header | |
 |---|---|
-| `fcntl.h` | `open`, `openat`, `creat`, `fcntl` |
-| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `fsync`, `fdatasync`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `truncate`, `unlink`, `rmdir`, `link`, `symlink`, `readlink`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid`, `pause`; `isatty`, `ttyname`, `ttyname_r`, `ctermid`, `tcgetpgrp`, `tcsetpgrp` |
+| `fcntl.h` | `open`, `openat`, `creat`, `fcntl`, `posix_fadvise`, `posix_fallocate` |
+| `unistd.h` | `read`, `write`, `lseek`, `close`, `dup`, `dup2`, `dup3`, `pipe`, `pipe2`, `ftruncate`, `pread`, `pwrite`, `fsync`, `fdatasync`, `sync`, `syncfs`, `posix_close`, `getpid`, `getppid`, `_exit`, `sleep`, `usleep`, `getopt`; `access`, `eaccess`, `euidaccess`, `faccessat`, `truncate`, `unlink`, `unlinkat`, `rmdir`, `link`, `linkat`, `symlink`, `symlinkat`, `readlink`, `readlinkat`, `chown`, `fchown`, `lchown`, `fchownat`, `pathconf`, `fpathconf`, `chdir`, `fchdir`, `getcwd`, `get_current_dir_name`; `vfork`, `execl`, `execle`, `execlp`, `execv`, `execve`, `execvp`, `execvpe`, `fexecve`, `setpgid`, `getpgid`, `getpgrp`, `setsid`, `getsid`, `pause`; `isatty`, `ttyname`, `ttyname_r`, `ctermid`, `tcgetpgrp`, `tcsetpgrp` |
 | `signal.h` | all but `sigqueue`, `pthread_sigmask`, `pthread_kill`, `psiginfo`, and the old `sighold`, `sigignore`, `sigpause`, `sigrelse`, `sigset` and `bsd_signal` |
 | `termios.h` | all of it |
 | `sys/ioctl.h` | `ioctl`, only for [terminals](#the-terminal) |
 | `setjmp.h` | `sigsetjmp`, `siglongjmp`; the rest is in the C library |
 | `spawn.h` | all of it |
 | `sys/wait.h` | `wait`, `waitpid`, `waitid`, `wait3`, `wait4` |
-| `stdio.h` | `popen`, `pclose`; the rest is in the C library |
-| `sys/stat.h` | `stat`, `lstat`, `fstat`, `chmod`, `fchmod`, `umask`, `mkdir` |
+| `stdio.h` | `popen`, `pclose`, `renameat`; the rest is in the C library |
+| `sys/stat.h` | `stat`, `lstat`, `fstat`, `fstatat`, `chmod`, `fchmod`, `lchmod`, `fchmodat`, `umask`, `mkdir`, `mkdirat`, `futimens`, `utimensat` |
+| `sys/time.h`, `utime.h` | `utimes`, `futimes`, `lutimes`, `futimesat`; `utime` |
+| `sys/statvfs.h`, `sys/statfs.h` | `statvfs`, `fstatvfs`; `statfs`, `fstatfs` |
 | `dirent.h` | `opendir`, `fdopendir`, `readdir`, `rewinddir`, `closedir`, `dirfd`, `scandir`, `alphasort` |
 | `sys/uio.h` | `readv`, `writev` |
 | `getopt.h` | `getopt_long`, `getopt_long_only` |
@@ -41,7 +43,7 @@ in parts: this page says what is there now.
 The headers are musl's, and have all of POSIX: a program that calls anything else compiles, and the linker then says
 which function is missing. What is standard C is in the [C library](c-library.md).
 
-On the Nano it takes 41 KB of a program's memory, and its file has 53 KB.
+On the Nano it takes 56 KB of a program's memory, and its file has 69 KB.
 
 ## Descriptors
 
@@ -86,20 +88,36 @@ What is done to a file by its path is done to [its folder](folder.md#a-folder-as
 - **In `/dev`** the folder calls everything a folder, so `stat` opens what is there to know its type.
   `readdir` doesn't, and gives `DT_UNKNOWN`.
 - **Links**: at most 8 for one path, and then `ELOOP`. `realpath` gives a path without any.
-- **An open folder** is only its path. After it is renamed or removed, `fstat`, `fchdir` and `readdir` after
-  `rewinddir` don't find it.
+- **An open folder** is only its path. After it is renamed or removed, `fstat`, `fchdir`, `readdir` after
+  `rewinddir`, and the functions with `at` don't find it.
+- **The functions with `at`**, such as `openat` and `fstatat`, put that path before theirs, and then are those without
+  `at`. A flag that isn't for the function is `EINVAL`, and `AT_EMPTY_PATH` is only for `fstatat`. `fchmodat` and `lchmod`
+  of a link itself are `ENOTSUP`, as in Linux.
+- **Dates**: there is one, when the thing was changed. `utimensat`, `futimens` and the older ones check that of reading and
+  forget it, so nothing is written if only that one is given. It is kept to the microsecond, and [less exactly on a
+  card](folder.md#a-folder-as-a-database). A stream has no date: 0, and nothing happens.
+- **Owners**: `chown` to 1000, or -1, does nothing, if the thing is there. To another it is `EPERM`.
+- **`pread` and `pwrite`** open [a block of the same file](block.md#block_from_stream) for each call, and the position stays.
+  What isn't a file is `ESPIPE`.
+- **What is open is found by its path** in `fchmod`, `futimens` and `fexecve`. After it was renamed or removed, or if another
+  file has its name now, `ENOENT`.
+- **`sync` and `syncfs`** save the files that this program has open, and no others.
+- **Free space**: `statvfs` and its companions give that of the card where the thing is, from its
+  [`settings`](fs.md#the-raw-card), in blocks of 4096 bytes. The size is that of the whole card. `/rom` has 0 and
+  `ST_RDONLY`. `/tmp` and all other places have 0 for all, which means "not known".
+- **`pathconf`** knows `_PC_NAME_MAX` (255), `_PC_PATH_MAX` (1024), `_PC_LINK_MAX` (1), `_PC_PIPE_BUF` (4096),
+  `_PC_NO_TRUNC` and `_PC_CHOWN_RESTRICTED` (1). The others are -1, without an error.
 - **`access`** to write something read-only is `EACCES`, and `EROFS` in `/rom`.
 
 On the Nano, of 100 files in one folder:
 
 | | `/tmp` | The card |
 |---|---|---|
-| `stat` of one | 1.3 ms | 13 ms |
+| `stat` of one | 1.0 ms | 4.9 ms |
 | All the names | 59 ms | 450 ms |
-| The names, with `lstat` of each, as `ls -l` does | 189 ms | 1.8 s |
+| The names, with `lstat` of each, as `ls -l` does | 152 ms | 0.94 s |
 
-`stat` makes the kernel look for the name in the folder three times: once for most values, and once each for `id` and
-`device`. Of a link, twice more, for where it leads.
+`stat` makes the kernel look for the name in the folder once, for all its values, and for each link once more.
 
 ## Starting programs
 
@@ -266,8 +284,8 @@ A number is a terminal if its stream is `input` or `output` of a [pty](pty.md), 
 is asked once for what is open, and remembered.
 
 **`/dev/tty`** is the terminal of the variable `TERMINAL`, for `open` and also for `fopen`. Without it, or if it is gone:
-`ENXIO`. Opened to read and write, it has two streams, `input` and `output`. It is only a name of the library: `stat` and
-the listing of `/dev` don't find it. `ttyname` gives the real path, such as `/proc/7/shared/pty1/input`.
+`ENXIO`. Opened to read and write, it has two streams, `input` and `output`. It is only a name of the library: the listing
+of `/dev` doesn't have it. `stat` and `access` always find it, a device, also without a terminal, as in Linux. `ttyname` gives the real path, such as `/proc/7/shared/pty1/input`.
 
 **`termios`** has four things that a pty has too, in its [settings](pty.md#settings), so all programs there see them:
 
@@ -329,17 +347,25 @@ nothing of it.
 | `st_nlink` | 1, also of a folder and of what was removed | the number of names |
 | `d_ino` of `readdir` | made from the path: not the `st_ino` of `stat` | the same |
 | A name of more than 255 bytes | `readdir` leaves it out, with a line in the log | can't exist |
-| `fchmod` after the file was renamed or removed | `ENOENT` | works |
+| `fchmod`, `futimens`, `fexecve` after the file was renamed or removed | `ENOENT` | works |
 | Links in one path | 8 | 40 |
 | Names on a card | `A.txt` is `a.txt`; with `: * ? " < > \|` in it, `EINVAL` | any, but `/` |
-| `openat` from an open folder | `ENOTSUP`. A full path and `AT_FDCWD` work | works |
+| `openat` and the others with `at`, after the folder was renamed or removed | `ENOENT`, or what has its name now | work in the same folder |
+| The date of reading | that of the last change; setting it does nothing | its own |
+| `utimensat` of a stream, such as `/dev/null` | 0, and nothing | `EPERM` |
+| `pread` of a device, such as `/dev/null` | `ESPIPE` | works |
+| `sync` | only the files of this program | all |
+| `statvfs` outside of a card | 0 for all | its room |
+| `pathconf` of `_PC_PATH_MAX`, though `PATH_MAX` is 4096 | 1024 | 4096 |
+| `AT_NO_AUTOMOUNT`, and `AT_EMPTY_PATH` outside of `fstatat` | `EINVAL` | accepted |
+| `/dev/tty/x` | `ENOENT` | `ENOTDIR` |
 | `O_SYNC`, `O_DSYNC` | `EINVAL`. Call `fsync` | each write waits for the disk |
 | `O_SEARCH`, `O_PATH` | only for a folder; otherwise `ENOTDIR` | for anything |
 | `O_APPEND` taken off with `F_SETFL` | `EINVAL` if the file was opened with it | works |
 | `O_NONBLOCK` | of this program alone | of all that share what is open |
 | A write with `O_NONBLOCK` in a pipe that has little room | a part may go in, also of a small one | up to 4,096 bytes, all or nothing |
 | `lseek` in a folder | `ESPIPE` | works |
-| Locks of files, `F_SETLK` | `EINVAL` | work |
+| Locks of files, `F_SETLK` | `EINVAL`, until 8.3.3 | work |
 | A size over `SSIZE_MAX` in `read` or `write` | `EINVAL` | `EFAULT` |
 | `getppid` after the parent ended | 0 | 1 |
 | `..` in a path | takes away the name before it, also that of a link, or one that isn't there | goes up from where the link leads |
@@ -384,6 +410,8 @@ nothing of it.
 |---|---|
 | `library/posix/begin.c` | before `main`: what the C library does when nobody reads, and at interruptions |
 | `library/posix/descriptor.c`, `pipe.c` | opening, reading, writing, `dup`, `fcntl`; pipes |
+| `library/posix/at.c` | the functions with `at`: a path from an open folder, and then those without |
+| `library/posix/date.c`, `owner.c`, `space.c` | dates; `chown`; `statvfs` and `pathconf` |
 | `library/posix/path.c` | a path from the current folder, and its errors; following links; what is at a path |
 | `library/posix/stat.c`, `folder.c`, `listing.c`, `link.c` | what a thing is, and its marks; creating and removing, and the current folder; `readdir`; links |
 | `library/posix/start.c`, `start.h` | what a new program gets, and its start: all ways end here |
@@ -395,8 +423,10 @@ nothing of it.
 | `library/posix/terminal.c`, `terminal.h` | which numbers are terminals, `termios`, the size, `ioctl`. The group in front is in `foreground.c` |
 | `library/posix/own.c` | the program's numbers and its end |
 | `library/posix/posix.h` | for these files only |
+| `library/base2h/entry.c`, `details.c`, `date.c` | a thing in its folder, and its values: also compiled into `posix.1`, hidden |
 | `library/posix/names.txt` | all the names that it exports, in order |
 | `third_party/musl/src/signal/` | the sets, `siginterrupt` and `sigsetjmp`, unchanged |
+| `third_party/musl/src/legacy/`, `src/linux/`, `src/stat/`, `src/time/utime.c` | the older functions of dates, unchanged, on `utimensat` |
 | `third_party/musl/src/misc/`, `src/unistd/`, `src/dirent/`, `src/termios/` | `getopt` and its companions, `basename`, `dirname`, `get_current_dir_name`, `sleep`, `usleep`, `scandir`, `alphasort`, `ctermid`, `cfmakeraw` and the speeds, unchanged |
 
 - Every function gives -1 and `errno`, which comes from the kernel's [`Error`](drivers.md#errors) by `error_to_errno`.
@@ -404,7 +434,7 @@ nothing of it.
 
 ## Tests
 
-`test/kernel/posix.c`, `posix-programs.c`, `posix-signals.c` and `posix-terminal.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
+`test/kernel/posix.c`, `posix-more.c`, `posix-programs.c`, `posix-signals.c` and `posix-terminal.c`, on both, start the programs `test/programs/posix-*.c`. Each of them is **compared with Linux**:
 
 1. When the tests are built, the same program is compiled for the PC's own Linux and its C library (`-DON_LINUX`), and run. It
    writes a line for each call, such as `close(4): -1 EBADF`, in a new folder of `/tmp`.

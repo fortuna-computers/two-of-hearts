@@ -535,6 +535,17 @@ int descriptor_next_given(int from, Stream **stream)
     return found;
 }
 
+int descriptor_next(int from)
+{
+    lock_table();
+    while (from < table->size && !table->numbers[from].opened)
+        from++;
+    if (from >= table->size)
+        from = -1;
+    UNLOCK(lock);
+    return from;
+}
+
 /* ---- Closing and sharing ---- */
 
 int descriptor_close(int number)

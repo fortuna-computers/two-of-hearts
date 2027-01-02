@@ -70,6 +70,9 @@ void *descriptor_terminal(int number);
 /* What the program was started with is in the table only when its number is needed: this puts all of it there. ENOMEM. */
 int descriptors_ask_all(void);
 
+/* The first open number from `from` on. -1: no more. What was handed over, and nothing has used yet, isn't among them. */
+int descriptor_next(int from);
+
 /* From here until descriptors_end_copy, all that this thread does with numbers is on a copy, and the other threads don't
  * see it: what a new program is to get. Waits while another thread has one. EINVAL: this thread has one already. */
 int descriptors_begin_copy(void);

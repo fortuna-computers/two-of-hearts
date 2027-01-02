@@ -45,7 +45,9 @@ bool must_be_folder(const char *path);
 /* What is at a path. Much for the stack of a thread, so it comes from malloc. */
 typedef struct {
     char path[FOLDER_PATH_SIZE]; /* full; after links were followed, where they lead */
-    B2hFileInfo info;
+    char target[FOLDER_PATH_SIZE]; /* of a link, where it leads */
+    B2hFileInfo info;              /* without the name */
+    int64_t id, device;            /* together, which file it is. device 0: not known */
 } Thing;
 
 /* follow: if it is a link, what it leads to. NULL, and errno: to be freed after use. */
@@ -63,11 +65,30 @@ int failed_to_create(const char *full, Error e);
 #define PATH_NUMBER_START 0xcbf29ce484222325
 uint64_t path_number(const char *path, uint64_t start);
 
+/* For the functions with `at`: the path, if it is a full one or folder is AT_FDCWD, and otherwise the same from this open
+ * folder. NULL, and errno: to be freed after use. */
+char *path_at(int folder, const char *path);
+
 /* ---- Locks ---- */
 
 /* musl's (library/c/lock.c), for what several threads may change: only for a moment, never while a call waits. */
 void __lock(volatile int *lock);
 void __unlock(volatile int *lock);
+
+/* ---- What is done to a thing ---- */
+
+/* What is done to something open is done to its name in its folder, so it must still be at its path, which this gives.
+ * 1: it is. 0: a stream, for which nothing is kept. -1, and errno. stat.c */
+int find_open(int number, char path[FOLDER_PATH_SIZE]);
+
+/* The path that something was opened with, which may not be there any more, and its device. 0, or -1 and errno. stat.c */
+int path_of_open(int number, char path[FOLDER_PATH_SIZE], int64_t *device);
+
+/* access, and also of a link itself. stat.c */
+int access_thing(const char *path, int how, bool follow);
+
+/* utimensat of a path. date.c */
+int set_dates(const char *path, bool follow, const struct timespec times[2]);
 
 /* ---- The marks: stat.c ---- */
 
