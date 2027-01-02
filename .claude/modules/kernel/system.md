@@ -67,3 +67,7 @@ The small devices, in one module: `/dev/clock`, `/dev/power`, `/dev/random`, `/d
   - `message_shown_for_test` (before, `crash_shown_for_test`) is called after this message too (Claude). Why: nothing else can look at the screen then.
   - A new function of the platform, `platform_power_off`. Why: what comes after the saving is all that differs.
 - **2027-01-02, `/dev/memory` says how much memory there is and how much is free (8.4).** (Andre.) A database that can't be changed, with the PSRAM, where programs live, and the internal memory, which the kernel and the drivers use. Not built yet. Why: `free` and `htop` need it, and no program can ask today; the internal memory shows when the radio is running short (5.12). Rejected: only the PSRAM (Claude's pick); nothing in the kernel. Its keys, in bytes (Claude's pick, Andre agreed): `total` and `free`, of the memory of programs, and `internal/total` and `internal/free`, which the emulator doesn't have. Task 7.38.
+- **2027-01-02, The small choices of `/dev/memory` (7.38).** (Claude's picks; Andre agreed to the first two.)
+  - `statvfs` of `/tmp`, so `df /tmp`, and `sysconf` of `_SC_PHYS_PAGES` and `_SC_AVPHYS_PAGES` read it. Why: until then they could only say "not known".
+  - Nobody is told of changes. Why: the free memory changes all the time; who shows it looks again, as `htop` each second.
+  - The platform gets `mem_internal_free_size`, as `mem_free_size` (from planning, not discussed). Why: `mem_info` goes through the whole heap on the Nano, too slow for something read each second.

@@ -589,7 +589,7 @@ Planned on 2026-12-31 as 11.9.1 and 11.9.2. What the planning settled, such as t
 
 ### Shell
 
-**Since 2027-01-02 the system's shell will be `sh`, and ours is put away** (DECISIONS "`sh` becomes the system's shell"; 11.12, 11.13). Until 11.13 what is below is what runs, and afterwards only "The one to keep" and `PATH` hold.
+**Since 2027-01-02 the system's shell will be `sh`, and ours is put away** (DECISIONS "`sh` becomes the system's shell"; 11.12, 11.13). Until 11.13.2 what is below is what runs, and afterwards only "The one to keep" and `PATH` hold.
 
 Ours, written with "Our C library", above (DECISIONS "The first shell is our own"). In two steps (Andre, 2026-12-31):
 - **The first version** (11.10): much like DOS. It basically only runs commands, at first perhaps without scripts, not even as simple as `.BAT` files. It is mostly for testing. It has pipes and redirection (Andre). Editing the line with the arrows, and the earlier commands, are inside it, not in our C library (Andre). Why: this shell is temporary. Rejected: a function of the library that reads a line, for any program (Claude's pick).

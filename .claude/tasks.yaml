@@ -118,7 +118,9 @@
       title: "`system`: `/dev/memory`, how much memory there is and how much is free"
       designed: true
       design: .claude/modules/kernel/system.md
+      planned: true
       model: opus
+      needs: ["7.39"]
     - id: "7.39"
       title: "Nano: `heap` of kshell also shows the free SRAM, now and at the lowest since the start, and `/audit` checks it"
       designed: true
@@ -268,13 +270,29 @@
     - id: "11.12"
       title: "`sh`: wildcards, through `glob`"
       designed: true
+      planned: true
       model: opus
       needs: ["11.7"]
     - id: "11.13"
-      title: "`sh` is the shell that the computer starts into, and our own shell is deleted, with the git tag `own-shell`"
+      title: "`sh` is the system's shell, in place of our own"
+      designed: true
+      subtasks:
+        - id: "11.13.1"
+          title: "`sh` gets what the system's shell needs: the screen and the mouse put back after a program, a prompt in a row of its own, \"stop\" for all that it started, and `help`"
+          planned: true
+          model: opus
+          needs: ["11.12"]
+        - id: "11.13.2"
+          title: "`sh` is the shell that the computer starts into, and our own shell is deleted, with the git tag `own-shell`"
+          planned: true
+          model: opus
+          needs: ["8.4", "11.13.1"]
+          conflicts_with: ["3.13", "3.14", "3.15", "3.16"]
+    - id: "11.14"
+      title: "`sh`: `&&` and `||`"
       designed: true
       model: opus
-      needs: ["8.4", "11.12"]
+      needs: ["11.13.1"]
 - id: "14"
   title: Screen and graphics
   subtasks:

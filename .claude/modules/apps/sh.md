@@ -41,3 +41,14 @@ How it behaves: `doc/user/sh.md`.
 - **2027-01-01, The typing, as built (11.7.2).** (Claude.) Sizes and times: `reports/11.7.2.md`.
   - `PS1` gets its default only in a terminal. Why: with `-c` and scripts every program would find it in its variables.
   - The test in a pty is one of its own, `sh-typing`, and not in `posix`. Why: that one takes 27 of its 30 s on the board.
+- **2027-01-02, Wildcards (11.12).** (Claude's picks, Andre agreed.) That a word that fits nothing is passed on as typed: DECISIONS "`sh` becomes the system's shell".
+  - In the name of a file after `<` or `>`: one that fits is used, several are an error, and with none it is the name as typed.
+  - `$X` with a wildcard in its value is expanded where it is used, `"$X"` isn't, and `X=*.txt` keeps the `*`. Why: as in Unix.
+  - What comes out of wildcards has no limit but the kernel's 16 KB for all arguments and variables, roughly 1,000 short names. Why: with 256 words `rm *` would fail in a folder of 300 files. Beyond it, an error, and `find` or `xargs`.
+- **2027-01-02, The prompt of `sh` stays `/home$ ` (11.13).** (Andre.) Rejected: the red heart of our own shell, `/home ♥> ` (Claude's pick), chosen on 2026-12-31 so that it clearly isn't a Linux shell.
+- **2027-01-02, What `sh` gets as the system's shell (11.13.1).** (Claude's picks, Andre agreed.) A task of its own before the switch, which waits for all of 8.4.
+  - After each program in a terminal it puts back the colors, the cursor and the normal screen, and turns the mouse off. Why: a program that crashed put nothing back.
+  - When it is asked to stop, it stops what it started, also in the background. Why: `do init stop` must leave nothing running. `exit` still leaves the background running.
+  - `help` lists its own commands and says where the programs are. No line about it at the start, which our own shell had.
+  - The prompt always begins a row (from planning, not discussed). Why: after a text without a new line at its end the editor counts the columns wrong.
+- **2027-01-02, `&&` and `||` come as a task of their own, 11.14.** (Claude's pick, Andre agreed.) Why: one misses them when typing every day, but the switch to `sh` doesn't wait for them.
