@@ -103,7 +103,7 @@ def test_tar(computer):
 @only_emulator
 @not_threads
 def test_tar_filter(computer):
-    """Any program is a filter for tar. gzip itself comes with 8.4.5."""
+    """Any program is a filter for tar. The real gzip: tools-gzip.py."""
     computer.make_folder("/tmp/filter")
     for name, text in (("gzip", "#!/bin/sh\ntr a-z b-za\n"), ("compress", "#!/bin/sh\ncat\nexit 3\n")):
         computer.write_file(f"/tmp/filter/{name}", text.encode())

@@ -13,9 +13,12 @@ What they do: `doc/user/tools.md`. How they are built and tested: `doc/internals
 | `third_party/sbase/` | sbase, with our changes marked `Two of Hearts:`, listed below |
 | `programs/db/` | `db`, our own: `db.c` the commands, `values.c` reading and setting a value, `toml.c` writing TOML. The last two began as copies of the shell's, which go with it (11.13) |
 | `test/user/db.py` | Its tests; the board has one |
-| `rom/bin/` | Links: `[` to `test` |
+| `programs/gzip/gzip.c` | `gzip` and `gunzip` |
+| `third_party/zlib/` | zlib, unchanged, inside `gzip` |
+| `rom/bin/` | Links: `[` to `test`, `gunzip` to `gzip` |
 | `test/user/tools.py` | The tables of command lines, compared with Linux, what depends on the computer, and the board's smoke test |
 | `test/user/tools-files.py` | The same for `cp`, `mv`, `find`, `xargs` and `tar`, in an emulator of its own |
+| `test/user/tools-gzip.py` | `gzip`, `gunzip` and `tar -z`, against Python's `gzip` and Linux's `tar` |
 | `test/tools-linux.c` | Linked into the tools that the PC runs: UTF-8, as here |
 
 Our changes in sbase:

@@ -344,6 +344,7 @@ LIBRARIES_play := soundfiles.1 core.1 base2h.1 res2h.1
 LIBRARIES_terminal := core.1 base2h.1 res2h.1
 LIBRARIES_shell    := core.1 base2h.1 res2h.1
 LIBRARIES_sh       := posix.1 core.1 base2h.1 res2h.1
+LIBRARIES_gzip     := posix.1 core.1 base2h.1 res2h.1
 
 ROM_PROGRAM_CFLAGS = $(filter-out -ffreestanding -Ikernel -Ilibrary,$(PROGRAM_CFLAGS:-Og=-Os)) -nostdinc \
                      -iquote kernel -iquote library
@@ -381,6 +382,17 @@ $(1)/bin/shell: $(SHELL_KSHELL_FILES:%.c=$(1)/bin/objects/shell/shared/%.o)
 $(1)/bin/init: $(1)/bin/objects/shell/words.o $(1)/bin/objects/shell/shared/kernel/utilities/utf8.o
 endef
 
+# $(eval $(call gzip-rules,FOLDER,PROCESSOR,COMPILER)): gzip has zlib inside, and only what it uses of it.
+define gzip-rules
+$(1)/bin/objects/$(ZLIB)/%.o: $(ZLIB)/%.c Makefile programs/tools.mk | $(1)/lib/include/bits/alltypes.h $(1)/lib/include/bits/syscall.h
+	@mkdir -p $$(@D)
+	$(3) $$(ROM_PROGRAM_CFLAGS) $$(ZLIB_CFLAGS) $$(call musl-headers,$(1),$(2)) -MMD -MP -c -o $$@ $$<
+
+$(1)/bin/objects/gzip/%.o: ROM_PROGRAM_CFLAGS += -I$(ZLIB)/include
+$(1)/bin/gzip: private PROGRAM_LDFLAGS += -Wl,--gc-sections
+$(1)/bin/gzip: $(ZLIB_FILES:%.c=$(1)/bin/objects/%.o)
+endef
+
 # make itself would call yacc for a .c beside a .y, such as bc.c, which is committed.
 %.c: %.y
 
@@ -407,6 +419,7 @@ define all-rom-program-rules
 $(eval $(call c-start-rule,$(1),$(2),$(3),$(1)/bin/objects))
 $(foreach program,$(PROGRAM_NAMES),$(eval $(call rom-program-rules,$(1),$(2),$(3),$(4),$(program),$(5))))
 $(eval $(call shell-rules,$(1),$(2),$(3)))
+$(eval $(call gzip-rules,$(1),$(2),$(3)))
 $(eval $(call tool-rules,$(1),$(2),$(3),$(4),$(5),$(6)))
 endef
 $(call all-rom-program-rules,$(BUILD),$(shell uname -m),$(CC),,-lgcc,$(AR))
@@ -828,7 +841,7 @@ $(NANO)/lib.made: Makefile library/files.mk $(shell find library/c library/res2h
 	@touch $@
 
 # The same for the programs of /rom/bin.
-$(NANO)/bin.made: Makefile $(shell find programs $(SBASE) -type f) $(wildcard kernel/*.h kshell/*.h library/terminal/*.[ch]) $(SHELL_KSHELL_FILES) $(TERMINAL_FILES) $(NANO)/lib.made
+$(NANO)/bin.made: Makefile $(shell find programs $(SBASE) $(ZLIB) -type f) $(wildcard kernel/*.h kshell/*.h library/terminal/*.[ch]) $(SHELL_KSHELL_FILES) $(TERMINAL_FILES) $(NANO)/lib.made
 	@mkdir -p $(NANO)/bin/small
 	@$(IDF_ENV) && $(MAKE) --no-print-directory nano-rom-programs && \
 	    for name in $(ROM_BIN_NAMES); do riscv32-esp-elf-strip -o $(NANO)/bin/small/$$name $(NANO)/bin/$$name || exit 1; done

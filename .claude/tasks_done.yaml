@@ -1483,3 +1483,7 @@
   title: "`posix.1`: local sockets and named pipes"
   parent: "8.3.3"
   done: 2027-01-02
+- id: "8.4.5"
+  title: "`gzip` and `gunzip`, on zlib, and `tar -z`"
+  parent: "8.4"
+  done: 2027-01-02

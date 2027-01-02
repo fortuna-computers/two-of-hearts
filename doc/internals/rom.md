@@ -22,7 +22,7 @@ and start the emulator again. For the Nano, run `make nano-flash`.
 
 - The date is that of the PC's file. So is the executable mark, from the owner's permission.
 - `rom/settings` has the defaults of [the settings](settings.md#the-two-layers), a file for each database.
-- A link stays a link, with the same target. `rom/bin` has only those of the tools, such as `[`, which leads to `test`.
+- A link stays a link, with the same target. `rom/bin` has only those of the tools: `[` leads to `test`, and `gunzip` to `gzip`.
 - What starts with a dot is left out.
 - `/rom/lib`, with the [libraries of programs](c-library.md), and `/rom/bin`, with [the programs](#the-programs), aren't
   in `rom/`, but for links: the build makes them, and adds them with `--add`.
@@ -44,7 +44,10 @@ A program that names `posix.1`, as `sh` does, is a [ported one](posix.md#a-progr
 musl's headers.
 
 One with [the terminal's core](../developer/terminal.md#using-it) inside is also named in `terminal-rules` of the
-`Makefile`, as `terminal` is. `shell` has files of [kshell](kernel-kshell.md) inside, which `SHELL_KSHELL_FILES` names, and `init` has the shell's `words.c`.
+`Makefile`, as `terminal` is. `gzip` has zlib inside, from
+`third_party/zlib`, of which `programs/tools.mk` names the files and the options (`ZLIB_FILES`, `ZLIB_CFLAGS`), and
+`gzip-rules` of the `Makefile` links only what it uses. `rom/bin/gunzip` is a link to it, and it looks at the name that it was started with.
+`shell` has files of [kshell](kernel-kshell.md) inside, which `SHELL_KSHELL_FILES` names, and `init` has the shell's `words.c`.
 
 They are compiled as [any program](c-library.md#a-program-that-uses-it), with `-Os`, to `build/pc/bin/` and
 `build/nano/bin/`. The board's image has those of `build/nano/bin/small/`, without symbols; the others stay for

@@ -23,3 +23,9 @@ BC_LIBRARY := $(SBASE)/bc.library
 TOOL_NAMES := $(SBASE_TOOLS)
 # Each names only those that it uses, but for posix.1.
 TOOL_LIBRARIES := posix.1 text.1 math.1 core.1 base2h.1 res2h.1
+
+# What programs/gzip has of third_party/zlib. Z_TESTW=0: the checksum has one small table and not five, for 4.5 KB less
+# on the Nano.
+ZLIB := third_party/zlib
+ZLIB_FILES := $(patsubst %,$(ZLIB)/src/%.c,adler32 crc32 deflate inflate inftrees inffast trees zutil gzlib gzread gzwrite gzclose)
+ZLIB_CFLAGS := -w -I$(ZLIB)/include -DHAVE_UNISTD_H -DHAVE_STDARG_H -DZ_TESTW=0 -D_POSIX_C_SOURCE=200809L -ffunction-sections -fdata-sections

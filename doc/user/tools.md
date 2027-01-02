@@ -22,6 +22,7 @@ option shows the usage.
 - [Colors of ls](#colors-of-ls)
 - [Finding, and running](#finding-and-running)
 - [Archives](#archives)
+- [Compressing](#compressing)
 - [bc](#bc)
 - [Deep folders](#deep-folders)
 - [What is different here](#what-is-different-here)
@@ -40,6 +41,7 @@ and `test` give 1 for "no" and 2 for an error. Texts are UTF-8.
 | `dirname` | a path without its last part | `dirname PATH` |
 | `du` | how much room files and folders take | `du [-a \| -s] [-d DEPTH] [-h] [-k] [-H \| -L \| -P] [-x] [FILE...]` |
 | `find` | finds files in folders by name, type, size or date, and runs programs on them ([examples](#finding-and-running)) | `find [-H \| -L] PATH... [EXPRESSION]` |
+| `gzip`, `gunzip` | [compresses](#compressing) files, and takes them out again | `gzip [-cdfk] [-1...-9] [FILE...]`, `gunzip [-cfk] [FILE...]` |
 | `install` | copies, with the mode, and makes folders | `install [-m MODE] [-D] SOURCE... DEST`, `install [-m MODE] -t DEST SOURCE...`, `install [-m MODE] -d DIR...` |
 | `ln` | makes links: always with `-s` here | `ln [-f] -s TARGET [NAME]`, `ln [-f] -s TARGET... DIR` |
 | `ls` | lists folders, a name in each line, [with colors](#colors-of-ls) | `ls [-1AacdFfHhiLlnpqRrtUu] [FILE...]` |
@@ -53,7 +55,7 @@ and `test` give 1 for "no" and 2 for an error. Texts are UTF-8.
 | `rmdir` | removes empty folders | `rmdir [-p] DIR...` |
 | `split` | cuts a file into several | `split [-a N] [-b SIZE \| -l LINES] [-d] [FILE [PREFIX]]` |
 | `sync` | does [nothing](#what-is-different-here) | `sync` |
-| `tar` | joins files and folders in one [archive](#archives), lists it, and takes them out | `tar c [-C DIR] [-f FILE] [-h] [-v] PATH...`, `tar x\|t [-C DIR] [-f FILE] [-m] [-v] [FILE...]` |
+| `tar` | joins files and folders in one [archive](#archives), lists it, and takes them out | `tar c [-C DIR] [-f FILE] [-h] [-v] [-z] PATH...`, `tar x\|t [-C DIR] [-f FILE] [-m] [-v] [-z] [FILE...]` |
 | `touch` | makes a file, or changes its date | `touch [-acm] [-d TIME \| -r FILE \| -t TIME \| -T SECONDS] FILE...` |
 | `unlink` | removes one file | `unlink FILE` |
 | `which` | where a program is | `which [-a] NAME...` |
@@ -164,6 +166,8 @@ tar cf songs.tar songs      # makes it
 tar tf songs.tar            # lists it
 tar xf songs.tar -C /sd/old # takes all out there
 tar xf songs.tar songs/one.mp3
+tar czf songs.tgz songs     # compressed, by gzip
+tar xzf songs.tgz           # the -z is needed here too
 ```
 
 The archives are those of other systems, both ways. What is different:
@@ -171,7 +175,35 @@ The archives are those of other systems, both ways. What is different:
 - A name may have up to 1,023 bytes, and the target of a link 99: a longer one is cut.
 - Devices and pipes in an archive are left out, with an error, and the rest comes out.
 - A hard link in it, which our cards don't have, ends `tar` with an error.
-- `-z` and the other letters for compressed archives need the program of that name, such as `gzip`, which isn't there yet.
+- `-z` starts [`gzip`](#compressing). The other letters for compressed archives, `-j`, `-J`, `-Z` and `-a`, need programs that
+  aren't here.
+
+## Compressing
+
+```sh
+gzip letter.txt              # makes letter.txt.gz, and removes letter.txt
+gunzip letter.txt.gz         # the other way round
+gzip -k -9 letter.txt        # keeps it, and compresses as much as it can
+gunzip -c letter.txt.gz | wc # only writes what is inside
+ls -l /sd | gzip >list.gz
+```
+
+The files are those of other systems, both ways.
+
+| Option | |
+|---|---|
+| `-c` | writes to the output, and leaves the file as it is |
+| `-d` | takes out, as `gunzip` does |
+| `-f` | writes over a file that is there, and compressed data to a terminal. With `-c`, passes on what isn't compressed |
+| `-k` | keeps the old file |
+| `-1` to `-9` | from fast to small. Without it, 6 |
+
+- The new file has the date and the marks of the old one, which is removed only when the new one is complete. After an
+  error or Ctrl-C the old one is still there, and nothing of the new one.
+- `gunzip` takes names that end with `.gz`, and with `.tgz`, which becomes `.tar`.
+- Several compressed files joined in one come out as one.
+- A file that is damaged or was cut is an error. With `-c`, what came before it is already written.
+- 1 MB of text takes the Nano 1.5 s to compress, 0.8 with `-1`, and 0.3 to take out, in `/tmp`; on a card 1.6 and 0.5.
 
 ## bc
 

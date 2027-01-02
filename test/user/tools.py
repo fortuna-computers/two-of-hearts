@@ -495,6 +495,7 @@ def test_smoke(computer):
     says(computer, "echo '2^70; l(1)' | bc -l", "1180591620717411303424\n0\n")
     says(computer, "mkdir -p one/two; printf 'b\\na\\n' >letters; cp letters one/two; cp -r one three; find three -type f -exec cat {} ';'", "b\na\n")
     says(computer, "tar -cf one.tar one; rm -r one three; tar -tf one.tar; echo one.tar | xargs rm", "one\none/two\none/two/letters\n")
+    says(computer, "gzip letters; gunzip <letters.gz; tar -czf one.tgz letters.gz; rm letters.gz; tar -xzf one.tgz; gunzip letters.gz; cat letters", "b\\na\\nb\\na\\n")
     says(computer, "[ a = a ]", "")
     says(computer, "[ a = b ]", "", 1)
     says(computer, "[ a = a", "", 2, rb"\[: no matching \]\n")
